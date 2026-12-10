@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Logo from '@/shared/ui/Logo';
 import IconButton from '@/shared/ui/Button/IconButton';
 import HomeButton from '@/shared/ui/Button/HomeButton';
@@ -21,6 +21,8 @@ interface EditorHeaderProps {
 }
 
 export function EditorHeader({ productName = '' }: EditorHeaderProps) {
+  const [inPipeline, setInPipeline] = useState(false);
+  useEffect(() => setInPipeline(new URLSearchParams(window.location.search).get('pipeline') === '1'), []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // 수동 저장
@@ -175,6 +177,16 @@ export function EditorHeader({ productName = '' }: EditorHeaderProps) {
             />
           }
         />
+        {/* 윙스팜AI 자동화 안에서 열렸으면: 다음 단계(쿠팡 자동 등록)로 */}
+        {inPipeline && (
+          <IconButton
+            icon="rocket_launch"
+            textClassName="p"
+            text="쿠팡 자동 등록"
+            className="btn-dark"
+            onClick={() => window.parent.postMessage({ type: 'wingsfarm:pipeline-next' }, window.location.origin)}
+          />
+        )}
         <a
           href="https://adaptive-bucket-63a.notion.site/LeverPage-2ef3d7ccabd980789146d8889a005f51"
           target="_blank"

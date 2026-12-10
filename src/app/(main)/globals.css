@@ -226,3 +226,14 @@ input[type="number"]::-webkit-outer-spin-button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 자동화 화면 팝업(iframe) 안: 앱 메뉴 숨김 */
+html.in-frame body > aside,
+html.in-frame body > div > nav:first-child {
+  display: none !important;
+}
+/* 쇼핑숏폼 스튜디오는 팝업 안에서 화면 끝까지 */
+html.in-frame main:has(.wings-shopping-v2) {
+  max-width: none;
+  padding: 0;
+}

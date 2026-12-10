@@ -1,0 +1,1822 @@
+{
+ "P001": {
+  "name": "[⭐단독 상품⭐] 국내산 골드키위 특대과 2kg",
+  "query": "국내산 골드키위 특대과 1kg",
+  "kg": 1,
+  "n": 3,
+  "sameWeight": true,
+  "median": 11000,
+  "min": 9900,
+  "max": 12900
+ },
+ "P002": {
+  "name": "[★무료배송★] 국내산 후포리 세종호 홍게 (자숙)",
+  "query": "국내산 후포리 세종호 A급 홍게 + 홍게",
+  "kg": 2,
+  "n": 10,
+  "sameWeight": false,
+  "median": 29900,
+  "min": 16900,
+  "max": 38700
+ },
+ "P003": {
+  "name": "조생 노지감귤",
+  "query": "조생 노지감귤 2kg 소과 3S-2S",
+  "kg": 2,
+  "n": 10,
+  "sameWeight": false,
+  "median": 17400,
+  "min": 11760,
+  "max": 44200
+ },
+ "P004": {
+  "name": "급냉 손질삼치 (여수)",
+  "query": "급냉 손질삼치 300g내외",
+  "kg": 0.3,
+  "n": 4,
+  "sameWeight": true,
+  "median": 19900,
+  "min": 11900,
+  "max": 26900
+ },
+ "P005": {
+  "name": "국내산 방어 필렛(중방어) + 초장",
+  "query": "국내산 방어 필렛",
+  "kg": 0.3,
+  "n": 10,
+  "sameWeight": false,
+  "median": 29900,
+  "min": 22800,
+  "max": 53690
+ },
+ "P006": {
+  "name": "생물 고등어 1kg",
+  "query": "생물 고등어 1kg + 고등어",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 20800,
+  "min": 14250,
+  "max": 27900
+ },
+ "P007": {
+  "name": "꽁치 과메기 야채세트",
+  "query": "꽁치과메기 5미 야채세트",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 16900,
+  "min": 12500,
+  "max": 23900
+ },
+ "P008": {
+  "name": "꽁치 과메기",
+  "query": "한지 종이말이 1두룸 + 과메기",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 32040,
+  "min": 16800,
+  "max": 39900
+ },
+ "P009": {
+  "name": "복태구이",
+  "query": "복태구이 1미 40g 내외",
+  "kg": 0.04,
+  "n": 4,
+  "sameWeight": false,
+  "median": 14900,
+  "min": 8300,
+  "max": 19900
+ },
+ "P010": {
+  "name": "⭐신안 활 흰다리새우 1kg (45미내외)⭐",
+  "query": "신안 활 흰다리새우 1kg",
+  "kg": 1,
+  "n": 6,
+  "sameWeight": true,
+  "median": 26900,
+  "min": 24900,
+  "max": 36900
+ },
+ "P011": {
+  "name": "⭐신안 활 흰다리새우 1kg (30미내외)⭐",
+  "query": "신안 활 흰다리새우 1kg",
+  "kg": 1,
+  "n": 6,
+  "sameWeight": true,
+  "median": 26900,
+  "min": 24900,
+  "max": 36900
+ },
+ "P012": {
+  "name": "굴무침 300g",
+  "query": "굴무침 300g",
+  "kg": 0.3,
+  "n": 7,
+  "sameWeight": false,
+  "median": 12900,
+  "min": 9900,
+  "max": 28960
+ },
+ "P013": {
+  "name": "리뷰용 택배",
+  "query": "리뷰용 상자",
+  "kg": null,
+  "n": 1,
+  "sameWeight": false,
+  "median": 19260,
+  "min": 19260,
+  "max": 19260
+ },
+ "P014": {
+  "name": "활 주꾸미 1kg (18미 내외)",
+  "query": "활 주꾸미 1kg + 주꾸미",
+  "kg": 1,
+  "n": 5,
+  "sameWeight": false,
+  "median": 27900,
+  "min": 23220,
+  "max": 36900
+ },
+ "P015": {
+  "name": "수생 홍가리비 1kg",
+  "query": "홍가리비 23미 내외",
+  "kg": 1,
+  "n": 6,
+  "sameWeight": true,
+  "median": 11900,
+  "min": 4000,
+  "max": 26400
+ },
+ "P016": {
+  "name": "김장포기김치",
+  "query": "김장포기김치 1kg + 포기김치",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 23480,
+  "min": 15900,
+  "max": 55900
+ },
+ "P017": {
+  "name": "전라도열무자박이",
+  "query": "전라도열무자박이 1kg + 열무",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 8800,
+  "min": 2980,
+  "max": 32500
+ },
+ "P018": {
+  "name": "전라도열무얼갈이",
+  "query": "전라도열무얼갈이 1kg + 열무",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 8800,
+  "min": 2980,
+  "max": 32500
+ },
+ "P019": {
+  "name": "양파김치",
+  "query": "양파김치 1kg",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 11800,
+  "min": 9900,
+  "max": 14890
+ },
+ "P020": {
+  "name": "전라도매운실비배추김치",
+  "query": "전라도매운실비배추김치 1kg + 배추",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 11830,
+  "min": 2490,
+  "max": 21000
+ },
+ "P021": {
+  "name": "전라도총각김치",
+  "query": "전라도총각김치 1kg + 총각김치",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 15500,
+  "min": 9620,
+  "max": 24750
+ },
+ "P022": {
+  "name": "실비파김치",
+  "query": "실비파김치 1kg + 김치",
+  "kg": 1,
+  "n": 11,
+  "sameWeight": false,
+  "median": 27800,
+  "min": 8710,
+  "max": 47700
+ },
+ "P023": {
+  "name": "전라도파김치",
+  "query": "전라도파김치 1kg + 김치",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 30320,
+  "min": 8710,
+  "max": 47700
+ },
+ "P024": {
+  "name": "전라도열무김치",
+  "query": "전라도열무김치 1kg + 김치",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 30320,
+  "min": 8710,
+  "max": 47700
+ },
+ "P025": {
+  "name": "(산소포장) 전복",
+  "query": "전복",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 36900,
+  "min": 12630,
+  "max": 145000
+ },
+ "P026": {
+  "name": "한입오징어",
+  "query": "한입오징어 + 오징어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P027": {
+  "name": "[⭐제주도 산지 배송⭐] 제주 노지 감귤",
+  "query": "제주 노지 감귤",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 11130,
+  "min": 7400,
+  "max": 29900
+ },
+ "P028": {
+  "name": "육포 선물세트",
+  "query": "육포 선물세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 67720,
+  "min": 40800,
+  "max": 93400
+ },
+ "P029": {
+  "name": "한돈 돼지고기 선물세트",
+  "query": "한돈 돼지고기 선물세트",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 58900,
+  "min": 39000,
+  "max": 133800
+ },
+ "P030": {
+  "name": "[⭐단독 선물세트⭐] 모듬 선물세트",
+  "query": "모듬 선물세트",
+  "kg": null,
+  "n": 1,
+  "sameWeight": false,
+  "median": 180000,
+  "min": 180000,
+  "max": 180000
+ },
+ "P031": {
+  "name": "[⭐단독 선물세트⭐] 오징어 선물세트",
+  "query": "오징어 선물세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 60000,
+  "min": 27500,
+  "max": 115000
+ },
+ "P032": {
+  "name": "[⭐단독 선물세트⭐] 브라질 애플망고 랜덤 4kg",
+  "query": "브라질 애플망고 랜덤 4kg + 망고",
+  "kg": 4,
+  "n": 11,
+  "sameWeight": false,
+  "median": 21510,
+  "min": 14200,
+  "max": 55900
+ },
+ "P033": {
+  "name": "[⭐단독 선물세트⭐] 브라질 애플망고 6입",
+  "query": "브라질 애플망고 6입",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 52800,
+  "min": 33900,
+  "max": 69900
+ },
+ "P034": {
+  "name": "⭐단독 선물세트⭐ 한지사각2호",
+  "query": "선물세트 한지사각2호",
+  "kg": null,
+  "n": 2,
+  "sameWeight": false,
+  "median": 14370,
+  "min": 13000,
+  "max": 14370
+ },
+ "P035": {
+  "name": "⭐단독 선물세트⭐ 한지사각1호",
+  "query": "선물세트 한지사각1호",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P036": {
+  "name": "⭐단독 선물세트⭐ 고급 정치망멸치",
+  "query": "선물세트 고급 정치망멸치",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 44000,
+  "min": 31000,
+  "max": 107500
+ },
+ "P037": {
+  "name": "황금향 선물세트",
+  "query": "황금향 선물세트",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 27900,
+  "min": 11080,
+  "max": 49900
+ },
+ "P038": {
+  "name": "샤인머스켓 선물세트",
+  "query": "샤인머스켓 선물세트",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 42900,
+  "min": 21390,
+  "max": 59900
+ },
+ "P039": {
+  "name": "햇 배 선물세트",
+  "query": "햇 배 선물세트",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 43700,
+  "min": 25900,
+  "max": 65000
+ },
+ "P040": {
+  "name": "당근",
+  "query": "당근",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 8900,
+  "min": 990,
+  "max": 12900
+ },
+ "P041": {
+  "name": "봄동",
+  "query": "봄동",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 8910,
+  "min": 3480,
+  "max": 11680
+ },
+ "P042": {
+  "name": "부추(1단 500g내외)",
+  "query": "부추",
+  "kg": 0.5,
+  "n": 10,
+  "sameWeight": false,
+  "median": 7600,
+  "min": 1580,
+  "max": 52800
+ },
+ "P043": {
+  "name": "깐쪽파 (1단 1kg 내외)",
+  "query": "깐쪽파",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 9570,
+  "min": 3480,
+  "max": 20500
+ },
+ "P044": {
+  "name": "자색양파",
+  "query": "자색양파",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 10140,
+  "min": 6600,
+  "max": 19010
+ },
+ "P045": {
+  "name": "청피망",
+  "query": "청피망",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 20800,
+  "min": 9800,
+  "max": 39800
+ },
+ "P046": {
+  "name": "비트",
+  "query": "비트",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 11500,
+  "min": 7150,
+  "max": 12550
+ },
+ "P047": {
+  "name": "파프리카",
+  "query": "파프리카",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 7700,
+  "min": 1490,
+  "max": 12400
+ },
+ "P048": {
+  "name": "가시오이",
+  "query": "가시오이",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 11520,
+  "min": 3990,
+  "max": 34500
+ },
+ "P049": {
+  "name": "애호박",
+  "query": "애호박",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 11900,
+  "min": 970,
+  "max": 24700
+ },
+ "P050": {
+  "name": "알배기 배추",
+  "query": "알배기 배추",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 9410,
+  "min": 1780,
+  "max": 15820
+ },
+ "P051": {
+  "name": "가지",
+  "query": "가지",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 4990,
+  "min": 1710,
+  "max": 22800
+ },
+ "P052": {
+  "name": "브로콜리",
+  "query": "브로콜리",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 9700,
+  "min": 1990,
+  "max": 10900
+ },
+ "P053": {
+  "name": "청양고추",
+  "query": "청양고추",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 7980,
+  "min": 1280,
+  "max": 18900
+ },
+ "P054": {
+  "name": "다다기오이",
+  "query": "다다기오이 + 오이",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 8800,
+  "min": 3300,
+  "max": 27340
+ },
+ "P055": {
+  "name": "건조 송화버섯 선물세트 (건조)",
+  "query": "건조 송화버섯 선물세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 59300,
+  "min": 42010,
+  "max": 74500
+ },
+ "P056": {
+  "name": "송화고버섯 프리미엄 선물용 1kg (명품)",
+  "query": "송화고버섯 프리미엄 선물용 1kg + 버섯",
+  "kg": 1,
+  "n": 14,
+  "sameWeight": false,
+  "median": 2980,
+  "min": 980,
+  "max": 70100
+ },
+ "P057": {
+  "name": "송화고버섯 고급선물용 1kg (특품)",
+  "query": "송화고버섯 고급선물용 1kg + 버섯",
+  "kg": 1,
+  "n": 14,
+  "sameWeight": false,
+  "median": 2980,
+  "min": 980,
+  "max": 85000
+ },
+ "P058": {
+  "name": "송화고버섯 실속선물용 1kg (상품)",
+  "query": "송화고버섯 실속선물용 1kg + 버섯",
+  "kg": 1,
+  "n": 10,
+  "sameWeight": false,
+  "median": 1980,
+  "min": 980,
+  "max": 4280
+ },
+ "P059": {
+  "name": "고창 풍천장어 선물세트",
+  "query": "고창 풍천장어 선물세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 54580,
+  "min": 32600,
+  "max": 285000
+ },
+ "P060": {
+  "name": "참기름 선물세트",
+  "query": "참기름 선물세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 23290,
+  "min": 12600,
+  "max": 69300
+ },
+ "P061": {
+  "name": "참가자미 3미",
+  "query": "참가자미 3미",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 10900,
+  "min": 7900,
+  "max": 29880
+ },
+ "P062": {
+  "name": "참가자미 2미",
+  "query": "참가자미 2미",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 21800,
+  "min": 17900,
+  "max": 27000
+ },
+ "P063": {
+  "name": "한우 투쁠 알찬 가족 선물세트",
+  "query": "한우 투쁠 알찬 가족 선물세트",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 116460,
+  "min": 101400,
+  "max": 139240
+ },
+ "P064": {
+  "name": "한우 투쁠 가족 선물세트",
+  "query": "한우 투쁠 가족 선물세트",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 137050,
+  "min": 67900,
+  "max": 218000
+ },
+ "P065": {
+  "name": "곶감 &곶감호두말이 선물세트",
+  "query": "곶감 &곶감호두말이 선물세트",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 34900,
+  "min": 30600,
+  "max": 61200
+ },
+ "P066": {
+  "name": "특왕 민물장어 선물세트",
+  "query": "특왕 민물장어 선물세트",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 41840,
+  "min": 37900,
+  "max": 93450
+ },
+ "P067": {
+  "name": "프리미엄 LA꽃갈비 2kg 선물세트",
+  "query": "프리미엄 LA꽃갈비 2kg 선물세트",
+  "kg": 2,
+  "n": 4,
+  "sameWeight": true,
+  "median": 89000,
+  "min": 49000,
+  "max": 142250
+ },
+ "P068": {
+  "name": "VIP 굴비 선물세트",
+  "query": "VIP 굴비 선물세트",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 52300,
+  "min": 45000,
+  "max": 90000
+ },
+ "P069": {
+  "name": "프리미엄 떡 선물세트",
+  "query": "프리미엄 떡 선물세트 + 떡",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 16780,
+  "min": 9900,
+  "max": 48930
+ },
+ "P070": {
+  "name": "머스크 메론",
+  "query": "머스크 메론",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 13100,
+  "min": 6750,
+  "max": 26770
+ },
+ "P071": {
+  "name": "양념먹태채(버터맛)",
+  "query": "양념먹태채 + 먹태",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 21400,
+  "min": 10050,
+  "max": 54000
+ },
+ "P072": {
+  "name": "양념먹태채(매운맛)",
+  "query": "양념먹태채 + 먹태",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 21400,
+  "min": 10050,
+  "max": 54000
+ },
+ "P073": {
+  "name": "양념먹태채(간장맛)",
+  "query": "양념먹태채 + 먹태",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 21400,
+  "min": 10050,
+  "max": 54000
+ },
+ "P074": {
+  "name": "[★단독 온라인 최저가★] 연안 활 숫게 1kg / 3-6미",
+  "query": "연안 활 숫게 1kg 3-6미 + 숫게",
+  "kg": 1,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P075": {
+  "name": "S급 러시아 박달대게  (자숙)",
+  "query": "S급 러시아 박달대게 + 대게",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 51210,
+  "min": 39900,
+  "max": 105000
+ },
+ "P076": {
+  "name": "★초특가 루비에스 미니사과",
+  "query": "루비에스 미니사과",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 15800,
+  "min": 7660,
+  "max": 32900
+ },
+ "P077": {
+  "name": "[★단독★]  고노와다(냉동)",
+  "query": "고노와다",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 28500,
+  "min": 10920,
+  "max": 54900
+ },
+ "P078": {
+  "name": "[★신제품 기획세트★] 해산물 캠핑세트",
+  "query": "해산물 캠핑세트",
+  "kg": null,
+  "n": 1,
+  "sameWeight": false,
+  "median": 29980,
+  "min": 29980,
+  "max": 29980
+ },
+ "P079": {
+  "name": "반건조 나막스",
+  "query": "반건조 나막스",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 16900,
+  "min": 8600,
+  "max": 40300
+ },
+ "P080": {
+  "name": "햇 양파 특대",
+  "query": "햇 양파 특대",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 13900,
+  "min": 8880,
+  "max": 31200
+ },
+ "P081": {
+  "name": "햇 배",
+  "query": "햇 배",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 9980,
+  "min": 7490,
+  "max": 16250
+ },
+ "P082": {
+  "name": "양념먹태채 3종",
+  "query": "양념먹태채 3종 + 먹태",
+  "kg": null,
+  "n": 13,
+  "sameWeight": false,
+  "median": 21000,
+  "min": 10050,
+  "max": 54000
+ },
+ "P083": {
+  "name": "[★단독 특가★]  노포 스지도가니탕 500g",
+  "query": "노포 스지도가니탕 500g",
+  "kg": 0.5,
+  "n": 8,
+  "sameWeight": true,
+  "median": 9900,
+  "min": 3400,
+  "max": 25990
+ },
+ "P084": {
+  "name": "[★단독 특가★]  노포 짬뽕탕 600g",
+  "query": "노포 짬뽕탕 600g",
+  "kg": 0.6,
+  "n": 6,
+  "sameWeight": true,
+  "median": 11500,
+  "min": 4300,
+  "max": 30500
+ },
+ "P085": {
+  "name": "완숙 토마토 혼합과",
+  "query": "완숙 토마토 혼합과",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 21400,
+  "min": 12100,
+  "max": 44800
+ },
+ "P086": {
+  "name": "가정용 샤인머스켓",
+  "query": "가정용 샤인머스켓",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 12400,
+  "min": 9300,
+  "max": 15700
+ },
+ "P087": {
+  "name": "찐 불향 오징어제육볶음 300g",
+  "query": "찐 불향 오징어제육볶음 300g + 오징어",
+  "kg": 0.3,
+  "n": 3,
+  "sameWeight": true,
+  "median": 6300,
+  "min": 6300,
+  "max": 12050
+ },
+ "P088": {
+  "name": "청어회필렛",
+  "query": "청어회필렛 + 청어",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 31900,
+  "min": 10000,
+  "max": 108000
+ },
+ "P089": {
+  "name": "손질 오징어 2미",
+  "query": "손질 오징어 2미",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 12900,
+  "min": 7080,
+  "max": 42120
+ },
+ "P090": {
+  "name": "해물모둠",
+  "query": "해물모둠 + 해물",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 11670,
+  "min": 5100,
+  "max": 18620
+ },
+ "P091": {
+  "name": "반건조오징어(적도)",
+  "query": "반건조오징어 + 오징어",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 15110,
+  "min": 4500,
+  "max": 25900
+ },
+ "P092": {
+  "name": "노르웨이고등어구이",
+  "query": "노르웨이고등어구이 + 고등어",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 20800,
+  "min": 14250,
+  "max": 27900
+ },
+ "P093": {
+  "name": "만난새우 - 양념&간장",
+  "query": "만난새우 - 양념&간장 + 새우",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 9490,
+  "min": 3280,
+  "max": 24900
+ },
+ "P094": {
+  "name": "매콤달콩오징어볶음",
+  "query": "매콤달콩오징어볶음 + 오징어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P095": {
+  "name": "동태탕",
+  "query": "동태탕",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 17490,
+  "min": 11190,
+  "max": 41700
+ },
+ "P096": {
+  "name": "백합칼국수",
+  "query": "백합칼국수",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 23580,
+  "min": 5200,
+  "max": 125900
+ },
+ "P097": {
+  "name": "알탕",
+  "query": "알탕",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 22420,
+  "min": 12790,
+  "max": 31650
+ },
+ "P098": {
+  "name": "꽃게탕",
+  "query": "꽃게탕",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 19900,
+  "min": 9990,
+  "max": 30840
+ },
+ "P099": {
+  "name": "세꼬시 야채세트",
+  "query": "세꼬시 야채세트",
+  "kg": null,
+  "n": 3,
+  "sameWeight": false,
+  "median": 23000,
+  "min": 13200,
+  "max": 26000
+ },
+ "P100": {
+  "name": "통찜용오징어",
+  "query": "통찜용오징어 + 오징어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P101": {
+  "name": "진미채",
+  "query": "진미채",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 21240,
+  "min": 10810,
+  "max": 25900
+ },
+ "P102": {
+  "name": "홍무화과",
+  "query": "홍무화과",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 21700,
+  "min": 12900,
+  "max": 25200
+ },
+ "P103": {
+  "name": "봉지곶감",
+  "query": "봉지곶감 + 곶감",
+  "kg": null,
+  "n": 14,
+  "sameWeight": false,
+  "median": 17490,
+  "min": 11680,
+  "max": 34720
+ },
+ "P104": {
+  "name": "캠벨얼리 포도",
+  "query": "캠벨얼리 포도",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 15400,
+  "min": 4900,
+  "max": 38000
+ },
+ "P105": {
+  "name": "전어",
+  "query": "전어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 15900,
+  "min": 7900,
+  "max": 31000
+ },
+ "P106": {
+  "name": "참기름, 들기름 세트",
+  "query": "참기름, 들기름 세트",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 20610,
+  "min": 14800,
+  "max": 24900
+ },
+ "P107": {
+  "name": "한돈 1+등급 뒷고기",
+  "query": "한돈 1+등급 뒷고기",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 14700,
+  "min": 8900,
+  "max": 43500
+ },
+ "P108": {
+  "name": "듀록 삼겹살",
+  "query": "듀록 삼겹살",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 22980,
+  "min": 6900,
+  "max": 26800
+ },
+ "P109": {
+  "name": "[냉동] 목살",
+  "query": "목살",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 13950,
+  "min": 11780,
+  "max": 14770
+ },
+ "P110": {
+  "name": "프리미엄 콩물(콩 100%)",
+  "query": "프리미엄 콩물",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 62000,
+  "min": 52880,
+  "max": 246560
+ },
+ "P111": {
+  "name": "명란젓 2종",
+  "query": "명란젓 2종 + 명란",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 13900,
+  "min": 4450,
+  "max": 29800
+ },
+ "P112": {
+  "name": "가리시 / 낙지젓",
+  "query": "가리시 낙지젓 + 낙지",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 52800,
+  "min": 13230,
+  "max": 195000
+ },
+ "P113": {
+  "name": "명태알 / 회무침 2종",
+  "query": "명태알 회무침 2종 + 명태",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 15740,
+  "min": 7900,
+  "max": 29900
+ },
+ "P114": {
+  "name": "가오리 무침",
+  "query": "가오리 무침",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 23900,
+  "min": 11550,
+  "max": 37000
+ },
+ "P115": {
+  "name": "가자미 식해",
+  "query": "가자미 식해",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 23100,
+  "min": 9230,
+  "max": 39500
+ },
+ "P116": {
+  "name": "가리비젓갈",
+  "query": "가리비젓갈 + 가리비",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 18500,
+  "min": 11510,
+  "max": 28900
+ },
+ "P117": {
+  "name": "오징어젓갈 2종 (국산/중국산)",
+  "query": "오징어젓갈 2종 + 오징어",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 15110,
+  "min": 3300,
+  "max": 56810
+ },
+ "P118": {
+  "name": "청어알 젓갈",
+  "query": "청어알 젓갈",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 11000,
+  "min": 4400,
+  "max": 22800
+ },
+ "P119": {
+  "name": "멍게젓갈",
+  "query": "멍게젓갈",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 22900,
+  "min": 16300,
+  "max": 33900
+ },
+ "P120": {
+  "name": "갈치쌈 젓갈",
+  "query": "갈치쌈 젓갈 + 갈치",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 21800,
+  "min": 7920,
+  "max": 79800
+ },
+ "P121": {
+  "name": "연안 급냉 황석어 500g",
+  "query": "연안 급냉 황석어 500g",
+  "kg": 0.5,
+  "n": 8,
+  "sameWeight": true,
+  "median": 10760,
+  "min": 5000,
+  "max": 23800
+ },
+ "P122": {
+  "name": "[★신제품 단독★] 고등어회필렛270g내외",
+  "query": "고등어회필렛270g내외 + 고등어",
+  "kg": 0.27,
+  "n": 10,
+  "sameWeight": false,
+  "median": 20800,
+  "min": 14250,
+  "max": 27900
+ },
+ "P123": {
+  "name": "만능 10-14미 전복 1kg",
+  "query": "만능 10-14미 전복 1kg",
+  "kg": 1,
+  "n": 6,
+  "sameWeight": true,
+  "median": 46500,
+  "min": 42470,
+  "max": 50200
+ },
+ "P124": {
+  "name": "[★온라인 단독★ ]  1L 파우치 냉동 100% 과육주스",
+  "query": "1L 파우치 냉동 100% 과육주스",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P125": {
+  "name": "[★신제품★] 국내산 갑오징어 2-3미 손질후 중량 200g",
+  "query": "국내산 갑오징어 2-3미 손질후 중량",
+  "kg": 0.2,
+  "n": 8,
+  "sameWeight": false,
+  "median": 29900,
+  "min": 11900,
+  "max": 66300
+ },
+ "P126": {
+  "name": "(생물) 알도루묵 1팩",
+  "query": "알도루묵 1팩",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 35340,
+  "min": 17680,
+  "max": 74900
+ },
+ "P127": {
+  "name": "프리미엄 5지 왕갈치 1팩",
+  "query": "프리미엄 5지 왕갈치 1팩",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 17260,
+  "min": 11100,
+  "max": 41900
+ },
+ "P128": {
+  "name": "제주 미니 밤호박 보우짱",
+  "query": "제주 미니 밤호박 보우짱",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 22800,
+  "min": 11900,
+  "max": 39900
+ },
+ "P129": {
+  "name": "편대구포  대싸이즈 5미",
+  "query": "편대구포 대싸이즈 5미",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P130": {
+  "name": "월드컵 맥주 안주세트 맛있는 오징어 3종",
+  "query": "월드컵 맥주 안주세트 맛있는 오징어 + 오징어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P131": {
+  "name": "맥반석오징어",
+  "query": "맥반석오징어",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 23500,
+  "min": 9580,
+  "max": 38630
+ },
+ "P132": {
+  "name": "쥐포",
+  "query": "쥐포",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 19700,
+  "min": 7600,
+  "max": 29800
+ },
+ "P133": {
+  "name": "생물 갑오징어1kg 2-4미",
+  "query": "생물 갑오징어1kg 2-4미 + 오징어",
+  "kg": 1,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P134": {
+  "name": "꼬리아귀포 250g",
+  "query": "꼬리아귀포 250g",
+  "kg": 0.25,
+  "n": 3,
+  "sameWeight": true,
+  "median": 29500,
+  "min": 14960,
+  "max": 35600
+ },
+ "P135": {
+  "name": "소면(아카소면) 200g",
+  "query": "소면 200g",
+  "kg": 0.2,
+  "n": 2,
+  "sameWeight": false,
+  "median": 16440,
+  "min": 3680,
+  "max": 16440
+ },
+ "P136": {
+  "name": "국내산 손질 갈치 순살",
+  "query": "국내산 손질 갈치 순살 + 갈치",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 27000,
+  "min": 8990,
+  "max": 79800
+ },
+ "P137": {
+  "name": "국내산 손질 반건조 갈치 3미 (1미 100g)",
+  "query": "국내산 손질 반건조 갈치 3미 + 갈치",
+  "kg": 0.1,
+  "n": 11,
+  "sameWeight": false,
+  "median": 21800,
+  "min": 8990,
+  "max": 79800
+ },
+ "P138": {
+  "name": "버터오징어입(입제거) 200g",
+  "query": "버터오징어입 200g + 오징어",
+  "kg": 0.2,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P139": {
+  "name": "숏다리 200g",
+  "query": "숏다리 200g",
+  "kg": 0.2,
+  "n": 6,
+  "sameWeight": false,
+  "median": 12500,
+  "min": 5900,
+  "max": 31140
+ },
+ "P140": {
+  "name": "가정용 하우스 수박",
+  "query": "가정용 하우스 수박 + 수박",
+  "kg": null,
+  "n": 12,
+  "sameWeight": false,
+  "median": 17900,
+  "min": 10200,
+  "max": 33400
+ },
+ "P141": {
+  "name": "[★단독★] 검정새조개 (생물)",
+  "query": "검정새조개",
+  "kg": null,
+  "n": 3,
+  "sameWeight": false,
+  "median": 32900,
+  "min": 16480,
+  "max": 33900
+ },
+ "P142": {
+  "name": "[★신규상품★] 손질통오징어 (냉동)",
+  "query": "손질통오징어 + 오징어",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 15110,
+  "min": 4500,
+  "max": 19500
+ },
+ "P143": {
+  "name": "[★단독★]  총알 한치 500g (냉동)",
+  "query": "총알 한치 500g",
+  "kg": 0.5,
+  "n": 3,
+  "sameWeight": true,
+  "median": 10900,
+  "min": 7400,
+  "max": 25900
+ },
+ "P144": {
+  "name": "[★단독★]  반건조 오징어",
+  "query": "반건조 오징어",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 25900,
+  "min": 10900,
+  "max": 95900
+ },
+ "P145": {
+  "name": "[★단독★]  국내산 통찜 오징어 (급냉)",
+  "query": "국내산 통찜 오징어",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 19500,
+  "min": 9900,
+  "max": 22500
+ },
+ "P146": {
+  "name": "칼국수 & 비빔칼국수",
+  "query": "칼국수 & 비빔칼국수",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P147": {
+  "name": "소바 & 비빔소바",
+  "query": "소바 & 비빔소바",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P148": {
+  "name": "서해안 보령 A급 횟감용 실치 실치회 300g",
+  "query": "서해안 보령 A급 횟감용 실치",
+  "kg": 0.3,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P149": {
+  "name": "백용과",
+  "query": "백용과",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 10900,
+  "min": 7220,
+  "max": 23900
+ },
+ "P150": {
+  "name": "제주 레드비트",
+  "query": "제주 레드비트",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 10400,
+  "min": 6900,
+  "max": 30900
+ },
+ "P151": {
+  "name": "한돈 돼지 등뼈",
+  "query": "한돈 돼지 등뼈",
+  "kg": null,
+  "n": 8,
+  "sameWeight": false,
+  "median": 14120,
+  "min": 9600,
+  "max": 24210
+ },
+ "P152": {
+  "name": "밥새우",
+  "query": "밥새우",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 9500,
+  "min": 2590,
+  "max": 19700
+ },
+ "P153": {
+  "name": "황태채",
+  "query": "황태채",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 23890,
+  "min": 13340,
+  "max": 38900
+ },
+ "P154": {
+  "name": "누드오징어몸통",
+  "query": "누드오징어몸통 + 오징어",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 13870,
+  "min": 4500,
+  "max": 19500
+ },
+ "P155": {
+  "name": "호롱낙지",
+  "query": "호롱낙지",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 24900,
+  "min": 12990,
+  "max": 48460
+ },
+ "P156": {
+  "name": "곱창돌김",
+  "query": "곱창돌김",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 22900,
+  "min": 16770,
+  "max": 31590
+ },
+ "P157": {
+  "name": "건딱새우",
+  "query": "건딱새우 + 새우",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 16550,
+  "min": 5390,
+  "max": 27500
+ },
+ "P158": {
+  "name": "사각조각다시마",
+  "query": "사각조각다시마 + 다시마",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 11420,
+  "min": 4390,
+  "max": 17900
+ },
+ "P159": {
+  "name": "보리숭어 300g (활)",
+  "query": "보리숭어 300g",
+  "kg": 0.3,
+  "n": 4,
+  "sameWeight": true,
+  "median": 26900,
+  "min": 17900,
+  "max": 29000
+ },
+ "P160": {
+  "name": "국내산 생물 갯장어",
+  "query": "국내산 생물 갯장어",
+  "kg": null,
+  "n": 5,
+  "sameWeight": false,
+  "median": 25900,
+  "min": 21880,
+  "max": 53130
+ },
+ "P161": {
+  "name": "삼점 암 꽃게장 (냉동)",
+  "query": "삼점 암 꽃게장",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 21900,
+  "min": 13100,
+  "max": 38800
+ },
+ "P162": {
+  "name": "국내산 왕우렁이( 급냉)",
+  "query": "국내산 왕우렁이",
+  "kg": null,
+  "n": 2,
+  "sameWeight": false,
+  "median": 16000,
+  "min": 13610,
+  "max": 16000
+ },
+ "P163": {
+  "name": "A급 러시아 대게  (자숙)",
+  "query": "A급 러시아 대게 + 대게",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 51210,
+  "min": 39900,
+  "max": 105000
+ },
+ "P164": {
+  "name": "오리주물럭",
+  "query": "오리주물럭",
+  "kg": null,
+  "n": 9,
+  "sameWeight": false,
+  "median": 28620,
+  "min": 11900,
+  "max": 46340
+ },
+ "P165": {
+  "name": "더바른 안동식 쪼림닭",
+  "query": "더바른 안동식 쪼림닭",
+  "kg": null,
+  "n": 2,
+  "sameWeight": false,
+  "median": 8020,
+  "min": 7800,
+  "max": 8020
+ },
+ "P166": {
+  "name": "더바른 안동식 순살찜닭",
+  "query": "더바른 안동식 순살찜닭",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P167": {
+  "name": "무뼈닭발",
+  "query": "무뼈닭발",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P168": {
+  "name": "더바른 쫄깃살구이",
+  "query": "더바른 쫄깃살구이",
+  "kg": null,
+  "n": 4,
+  "sameWeight": false,
+  "median": 26900,
+  "min": 12900,
+  "max": 26900
+ },
+ "P169": {
+  "name": "더바른 목살구이",
+  "query": "더바른 목살구이",
+  "kg": null,
+  "n": 7,
+  "sameWeight": false,
+  "median": 21000,
+  "min": 11900,
+  "max": 24900
+ },
+ "P170": {
+  "name": "정담은 춘천닭갈비",
+  "query": "정담은 춘천닭갈비 + 갈비",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 19900,
+  "min": 13300,
+  "max": 53910
+ },
+ "P171": {
+  "name": "더바른 닭다리살 춘천닭갈비",
+  "query": "더바른 닭다리살 춘천닭갈비 + 갈비",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 29800,
+  "min": 15900,
+  "max": 53910
+ },
+ "P172": {
+  "name": "생물 호래기",
+  "query": "생물 호래기",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 19900,
+  "min": 15500,
+  "max": 38100
+ },
+ "P173": {
+  "name": "랜덤지리멸치밥새우 1박스",
+  "query": "랜덤지리멸치밥새우 1박스 + 새우",
+  "kg": null,
+  "n": 11,
+  "sameWeight": false,
+  "median": 16550,
+  "min": 5390,
+  "max": 24900
+ },
+ "P174": {
+  "name": "자연산 해삼 (활)",
+  "query": "자연산 해삼",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 31800,
+  "min": 17000,
+  "max": 55000
+ },
+ "P175": {
+  "name": "참치 오마카세 한판",
+  "query": "참치 오마카세 한판",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 59000,
+  "min": 29900,
+  "max": 124900
+ },
+ "P176": {
+  "name": "1++ 끝판왕 투뿔 꽃등심",
+  "query": "1++ 끝판왕 투뿔 꽃등심",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 28600,
+  "min": 25200,
+  "max": 30920
+ },
+ "P177": {
+  "name": "북해도 대게 3.5kg (자숙)",
+  "query": "북해도 대게 3.5kg + 대게",
+  "kg": 3.5,
+  "n": 7,
+  "sameWeight": false,
+  "median": 51210,
+  "min": 39900,
+  "max": 105000
+ },
+ "P178": {
+  "name": "자숙문어 900g급",
+  "query": "자숙문어 900g급 + 문어",
+  "kg": 0.9,
+  "n": 4,
+  "sameWeight": true,
+  "median": 28100,
+  "min": 19460,
+  "max": 28900
+ },
+ "P179": {
+  "name": "햇 반건조한치 5미",
+  "query": "햇 반건조한치 5미",
+  "kg": null,
+  "n": 0,
+  "sameWeight": false,
+  "median": null,
+  "min": null,
+  "max": null
+ },
+ "P180": {
+  "name": "반건조 양미리",
+  "query": "반건조 양미리",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 17900,
+  "min": 14500,
+  "max": 42500
+ },
+ "P181": {
+  "name": "양념 새꼬막무침",
+  "query": "양념 새꼬막무침 + 꼬막",
+  "kg": null,
+  "n": 10,
+  "sameWeight": false,
+  "median": 13800,
+  "min": 10800,
+  "max": 19900
+ },
+ "P182": {
+  "name": "제주 흑돼지 항정살",
+  "query": "제주 흑돼지 항정살",
+  "kg": null,
+  "n": 6,
+  "sameWeight": false,
+  "median": 29800,
+  "min": 15680,
+  "max": 58000
+ }
+}

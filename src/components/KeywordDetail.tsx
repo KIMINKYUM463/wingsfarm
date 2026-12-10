@@ -37,6 +37,7 @@ export function KeywordDetail({
   periods,
   today,
   onClose,
+  onOpen,
 }: {
   item: TrendItem;
   /** 인기 순위 계산용 전체 품목 */
@@ -45,7 +46,14 @@ export function KeywordDetail({
   periods: string[];
   today: Date;
   onClose: () => void;
+  /** 주면 정밀 분석·마진 계산 링크를 이 화면 안 팝업으로 연다 (자동화 화면) */
+  onOpen?: (href: string) => void;
 }) {
+  const open = (href: string) => (e: React.MouseEvent) => {
+    if (!onOpen) return;
+    e.preventDefault();
+    onOpen(href);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const prevOverflow = document.body.style.overflow;
@@ -175,7 +183,7 @@ export function KeywordDetail({
             </Section>
           )}
 
-          <RelatedSection index={6} keyword={keyword} />
+          <RelatedSection index={6} keyword={keyword} open={open} />
 
           <Section index={7} title="제철 달력">
             <div className="grid grid-cols-12 gap-1">
@@ -207,11 +215,12 @@ export function KeywordDetail({
             </a>
             <Link
               href={keywordHref(keyword)}
+              onClick={open(keywordHref(keyword))}
               className="rounded-full border border-amber-300 bg-amber-50 px-5 py-2.5 text-sm font-medium text-amber-800 transition hover:-translate-y-0.5 hover:bg-amber-100"
             >
               키워드 정밀 분석
             </Link>
-            <Link href="/margin" className="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-medium text-stone-700 transition hover:-translate-y-0.5 hover:bg-stone-50">
+            <Link href="/margin" onClick={open("/margin")} className="rounded-full border border-stone-300 px-5 py-2.5 text-sm font-medium text-stone-700 transition hover:-translate-y-0.5 hover:bg-stone-50">
               마진 계산하기
             </Link>
           </div>
@@ -223,7 +232,7 @@ export function KeywordDetail({
 
 const RELATED_PREVIEW = 12;
 
-function RelatedSection({ index, keyword }: { index: number; keyword: string }) {
+function RelatedSection({ index, keyword, open }: { index: number; keyword: string; open: (href: string) => (e: React.MouseEvent) => void }) {
   const { data, loading } = useKeywordReport(keyword);
   const related = data?.related.slice(0, RELATED_PREVIEW) ?? [];
 
@@ -254,6 +263,7 @@ function RelatedSection({ index, keyword }: { index: number; keyword: string }) 
                 <Link
                   key={k.keyword}
                   href={keywordHref(k.keyword)}
+                  onClick={open(keywordHref(k.keyword))}
                   className="animate-fade-up rounded-full border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-700 transition hover:-translate-y-0.5 hover:border-amber-300 hover:text-stone-900 hover:shadow-md"
                   style={stagger(i, 0, 30)}
                 >

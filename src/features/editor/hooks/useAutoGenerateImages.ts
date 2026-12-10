@@ -71,6 +71,11 @@ export const useAutoGenerateImages = (
     hasStartedRef.current = true;
 
     // 만들지 물어본 뒤 AI 이미지 생성 실행 (토스트는 훅 내부에서 처리)
+    // 윙스팜AI 자동화(파이프라인)에서 열면 묻지 않고 바로 사진을 만든다 (사용자가 '자동으로'를 고른 흐름)
+    if (new URLSearchParams(window.location.search).get('pipeline') === '1') {
+      void generateAIImages(imageElements);
+      return;
+    }
     void confirmAiImages({
       count: imageElements.length,
       hint: '만들지 않으면 사진 자리는 비워 두고, 나중에 이미지 탭에서 직접 만들 수 있어요.',

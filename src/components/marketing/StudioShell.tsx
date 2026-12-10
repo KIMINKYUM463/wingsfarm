@@ -67,7 +67,7 @@ export function StudioShell({
       <section className="max-h-[min(72vh,760px)] overflow-y-auto bg-[#faf8f6] p-5">
         {result && !pending && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-stone-400">보관함에 자동 저장됨</span>
+            <span />
             <CopyButton text={marketingToText(result)} label="전체 복사" />
           </div>
         )}

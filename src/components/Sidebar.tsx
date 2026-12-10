@@ -14,8 +14,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "",
     items: [
       { href: "/", label: "대시보드", short: "홈", icon: "🏠" },
-      { href: "/roadmap", label: "수강생 로드맵", short: "로드맵", icon: "🎓" },
-      { href: "/archive", label: "보관함", short: "보관함", icon: "🗂️" },
+      { href: "/pipeline", label: "윙스팜AI 자동화", short: "자동화", icon: "🚀" },
     ],
   },
   {
@@ -44,7 +43,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/ads", label: "쿠팡 광고 분석", short: "광고", icon: "🎯" },
       { href: "/cs", label: "CS 도우미", short: "CS", icon: "💬" },
       { href: "/reviews", label: "리뷰 분석", short: "리뷰", icon: "⭐" },
+      { href: "/order", label: "윙스팜 B2B", short: "B2B", icon: "📦" },
       { href: "/ops", label: "운영 체크리스트", short: "체크", icon: "✅" },
+      { href: "/coupang-center", label: "윙스팜 쿠팡센터", short: "쿠팡센터", icon: "🚚" },
     ],
   },
   {

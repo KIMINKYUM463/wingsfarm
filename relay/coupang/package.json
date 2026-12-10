@@ -1,0 +1,7 @@
+{
+  "name": "wingsfarm-coupang-relay",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs --serve", "test": "node --test" }
+}

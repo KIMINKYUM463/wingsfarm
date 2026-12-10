@@ -63,3 +63,8 @@ yarn-error.log*
 next-env.d.ts
 
 .vercel
+
+# 숏폼 ver2(리믹스) 작업 파일·저장한 키
+/data/wings-shopping-v2/
+/data/shotform-*
+/data/*-key.txt

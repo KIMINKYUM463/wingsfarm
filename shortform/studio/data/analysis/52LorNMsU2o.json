@@ -22,8 +22,13 @@
    "shot": "hook",
    "text": "",
    "purpose": "파인애플을 바닥에 내리치는 독특한 시작으로 시청자의 호기심을 유발한다",
-   "seconds": 3.0,
-   "note": "주방에서 안경 쓴 남성이 파인애플을 손으로 내리치는 모습, 얼굴과 손 클로즈업"
+   "seconds": 1.9,
+   "note": "주방에서 안경 쓴 남성이 파인애플을 손으로 내리치는 모습, 얼굴과 손 클로즈업",
+   "t0": 0,
+   "t1": 1.9,
+   "keyframe": "52LorNMsU2o/scene_00.jpg",
+   "file": "52LorNMsU2o/scene_00.jpg",
+   "measured": true
   },
   {
    "role": "STEP",
@@ -31,8 +36,27 @@
    "shot": "prep",
    "text": "",
    "purpose": "내리친 후 파인애플 겉면의 알맹이를 손으로 뽑아내는 방법을 보여준다",
-   "seconds": 8.0,
-   "note": "추정: 파인애플 껍질의 돌기 부분을 손가락으로 뽑아내는 클로즈업, 동일 구도 반복"
+   "seconds": 0.97,
+   "note": "추정: 파인애플 껍질의 돌기 부분을 손가락으로 뽑아내는 클로즈업, 동일 구도 반복",
+   "t0": 1.9,
+   "t1": 2.87,
+   "keyframe": "52LorNMsU2o/scene_01.jpg",
+   "file": "52LorNMsU2o/scene_01.jpg",
+   "measured": true
+  },
+  {
+   "role": "STEP",
+   "label": "1",
+   "shot": "prep",
+   "text": "",
+   "purpose": "내리친 후 파인애플 겉면의 알맹이를 손으로 뽑아내는 방법을 보여준다",
+   "seconds": 1.37,
+   "note": "추정: 파인애플 껍질의 돌기 부분을 손가락으로 뽑아내는 클로즈업, 동일 구도 반복",
+   "t0": 2.87,
+   "t1": 4.24,
+   "keyframe": "52LorNMsU2o/scene_02.jpg",
+   "file": "52LorNMsU2o/scene_02.jpg",
+   "measured": true
   },
   {
    "role": "SHOW",
@@ -40,8 +64,27 @@
    "shot": "hold",
    "text": "파인애플을 바닥에",
    "purpose": "완성된 파인애플과 뽑아낸 알맹이 조각을 카메라에 보여준다",
-   "seconds": 10.0,
-   "note": "주방 배경에서 남성이 파인애플을 들고 있고, 화면 하단에 자막 표시"
+   "seconds": 1.3,
+   "note": "주방 배경에서 남성이 파인애플을 들고 있고, 화면 하단에 자막 표시",
+   "t0": 4.24,
+   "t1": 5.54,
+   "keyframe": "52LorNMsU2o/scene_03.jpg",
+   "file": "52LorNMsU2o/scene_03.jpg",
+   "measured": true
+  },
+  {
+   "role": "SHOW",
+   "label": "",
+   "shot": "hold",
+   "text": "파인애플을 바닥에",
+   "purpose": "완성된 파인애플과 뽑아낸 알맹이 조각을 카메라에 보여준다",
+   "seconds": 17.48,
+   "note": "주방 배경에서 남성이 파인애플을 들고 있고, 화면 하단에 자막 표시",
+   "t0": 5.54,
+   "t1": 23.02,
+   "keyframe": "52LorNMsU2o/scene_04.jpg",
+   "file": "52LorNMsU2o/scene_04.jpg",
+   "measured": true
   },
   {
    "role": "REVEAL",
@@ -49,8 +92,27 @@
    "shot": "crave",
    "text": "뽕!",
    "purpose": "뽑아낸 파인애플 알맹이 하나를 손에 들어 먹음직스럽게 보여준다",
-   "seconds": 8.0,
-   "note": "남성이 노란 파인애플 조각을 손에 들고 있고, 의성어 자막으로 강조"
+   "seconds": 5.64,
+   "note": "남성이 노란 파인애플 조각을 손에 들고 있고, 의성어 자막으로 강조",
+   "t0": 23.02,
+   "t1": 28.66,
+   "keyframe": "52LorNMsU2o/scene_05.jpg",
+   "file": "52LorNMsU2o/scene_05.jpg",
+   "measured": true
+  },
+  {
+   "role": "REVEAL",
+   "label": "",
+   "shot": "crave",
+   "text": "뽕!",
+   "purpose": "뽑아낸 파인애플 알맹이 하나를 손에 들어 먹음직스럽게 보여준다",
+   "seconds": 1.87,
+   "note": "남성이 노란 파인애플 조각을 손에 들고 있고, 의성어 자막으로 강조",
+   "t0": 28.66,
+   "t1": 30.53,
+   "keyframe": "52LorNMsU2o/scene_06.jpg",
+   "file": "52LorNMsU2o/scene_06.jpg",
+   "measured": true
   },
   {
    "role": "CTA",
@@ -58,8 +120,13 @@
    "shot": "hold",
    "text": "파인애플을 바닥에",
    "purpose": "완성된 결과물과 방법을 다시 한번 강조하며 마무리한다",
-   "seconds": 7.0,
-   "note": "추정: 썸네일 화면으로 전체 파인애플과 일부 뽑아낸 모습을 함께 보여주며 정리"
+   "seconds": 5.12,
+   "note": "추정: 썸네일 화면으로 전체 파인애플과 일부 뽑아낸 모습을 함께 보여주며 정리",
+   "t0": 30.53,
+   "t1": 35.65,
+   "keyframe": "52LorNMsU2o/scene_07.jpg",
+   "file": "52LorNMsU2o/scene_07.jpg",
+   "measured": true
   }
  ],
  "pacing": "빠름",
@@ -82,5 +149,10 @@
   "views": 6600000,
   "description": "#파인애플  #자취요리  #레시피 #밀프랩 #도시락 #브이로그 #육아 #부부\n\n**품종에 따라 안되는 파인애플도 있어요**"
  },
- "via": "fal"
+ "via": "fal",
+ "capture": {
+  "mode": "scene_detect",
+  "count": 8,
+  "total": 35.65
+ }
 }

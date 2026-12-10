@@ -6,7 +6,11 @@ const nextConfig: NextConfig = {
   // 프로덕션만 React Compiler — 개발에 켜면 탭마다 Compiling이 크게 늘어난다
   reactCompiler: !isDev,
   // 네이티브 바이너리는 번들하지 않고 node_modules에서 그대로 불러온다 (ffmpeg 경로 계산·canvas 네이티브 바인딩)
-  serverExternalPackages: ["ffmpeg-static", "@napi-rs/canvas"],
+  // 발주 데모(public/b2b-app)는 화면 주소가 많은 SPA → 새로고침해도 index.html 로
+  async rewrites() {
+    return { beforeFiles: [], afterFiles: [], fallback: [{ source: "/b2b-app/:path*", destination: "/b2b-app/index.html" }] };
+  },
+  serverExternalPackages: ["ffmpeg-static", "@napi-rs/canvas", "ffprobe-static", "@google/genai", "ali-oss"],
   // 큰 패키지는 쓰는 모듈만 불러 컴파일 범위를 줄인다
   experimental: {
     optimizePackageImports: ["@deck.gl/core", "@deck.gl/layers", "@deck.gl/react", "@dnd-kit/core", "@dnd-kit/sortable"],
