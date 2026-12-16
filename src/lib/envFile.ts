@@ -1,0 +1,28 @@
+/** 설정 화면 "연결 상태" 카드별 환경변수 — 화면에서 입력·저장할 수 있는 키는 이것뿐 */
+export const ENV_GROUPS = {
+  openai: ["OPENAI_API_KEY"],
+  naverDatalab: ["NAVER_CLIENT_ID", "NAVER_CLIENT_SECRET"],
+  naverAd: ["NAVER_AD_API_KEY", "NAVER_AD_SECRET_KEY", "NAVER_AD_CUSTOMER_ID"],
+  kamis: ["KAMIS_CERT_KEY", "KAMIS_CERT_ID"],
+  farmMap: ["DATA_GO_KR_KEY"],
+  pexels: ["PEXELS_API_KEY"],
+  pixabay: ["PIXABAY_API_KEY"],
+  coupangWing: ["COUPANG_VENDOR_ID", "COUPANG_ACCESS_KEY", "COUPANG_SECRET_KEY"],
+  supabase: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
+  passwordLock: ["APP_PASSWORD"],
+} as const;
+
+export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat());
+
+/** .env 파일 글에서 KEY=값 줄을 바꾸거나 없으면 끝에 붙인다. 주석·다른 줄은 그대로 둔다. */
+export function upsertEnv(text: string, values: Record<string, string>): string {
+  let out = text;
+  for (const [key, value] of Object.entries(values)) {
+    // Next가 .env를 읽을 때 $VAR를 다른 값으로 바꾸므로 $는 \$로 적는다
+    const line = `${key}=${value.replaceAll("$", "\\$")}`;
+    const re = new RegExp(`^${key}=.*$`, "m");
+    if (re.test(out)) out = out.replace(re, () => line);
+    else out = `${out}${out && !out.endsWith("\n") ? "\n" : ""}${line}\n`;
+  }
+  return out;
+}
