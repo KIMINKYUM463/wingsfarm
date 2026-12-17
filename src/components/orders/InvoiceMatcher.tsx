@@ -61,6 +61,10 @@ export function InvoiceMatcher({ orders, headers, orderLoader }: { orders: Order
   return (
     <div className="space-y-5">
       <Card title="1. 거래처 송장 파일 올리기">
+        <p className="mb-3 text-sm leading-relaxed text-stone-600">
+          거래처(공급처)가 보낸 송장 엑셀을 올리면 주문번호로 내 주문과 맞춰서, 쿠팡에는 송장을 한 번에 등록하고 다른 마켓은 업로드용 엑셀을 만들어 드려요.
+          어드민플러스처럼 <b>거래처주문번호·택배사·운송장번호</b> 열이 있는 파일이면 고치지 않고 그대로 올리면 돼요.
+        </p>
         <TableLoader multiple onLoad={addReplies} hint="공급처마다 받은 회신 파일을 한꺼번에 올려도 돼요. 송장번호 열만 있으면 됩니다." />
         {badFiles.length > 0 && (
           <Notice tone="loss" className="mt-3">
