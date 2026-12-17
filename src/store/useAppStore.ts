@@ -41,6 +41,8 @@ interface AppActions {
   setSupplyPrice: (skuId: string, price: number) => void;
   /** price가 null이면 해당 채널 판매 중지 */
   setListing: (skuId: string, channelId: ChannelId, price: number | null) => void;
+  /** 주문의 상품명·옵션 표기를 SKU에 기억시켜 다음부터 자동 매칭 */
+  addSkuAlias: (skuId: string, alias: string) => void;
   setWorkingProduct: (name: string) => void;
   setCsSettings: (patch: Partial<Pick<AppData, "csPolicy" | "csTone">>) => void;
   addRecentKeyword: (keyword: string) => void;
@@ -138,6 +140,19 @@ export const useAppStore = create<AppData & AppActions>()(
             return { ...x, listings };
           }),
         })),
+
+      addSkuAlias: (skuId, alias) =>
+        set((s) => {
+          const value = alias.trim();
+          if (!value) return {};
+          return {
+            skus: s.skus.map((x) => {
+              // 같은 표기가 다른 SKU에 기억돼 있으면 옮긴다 (한 표기 = 한 SKU)
+              const others = x.aliases.filter((a) => a !== value);
+              return x.id === skuId ? { ...x, aliases: [...others, value] } : others.length === x.aliases.length ? x : { ...x, aliases: others };
+            }),
+          };
+        }),
 
       setWorkingProduct: (name) => set({ workingProduct: name }),
 

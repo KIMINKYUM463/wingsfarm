@@ -17,6 +17,34 @@ export interface Supplier {
   name: string;
   /** 담당자 연락처·메일 (선택) */
   contact?: string;
+  /** 발주서 엑셀 열 순서 (없으면 기본 양식) */
+  template?: TemplateColumn[];
+}
+
+/** 발주서 양식에서 사용할 수 있는 표준 필드 */
+export type OrderField =
+  | "orderNo"
+  | "channel"
+  | "orderer"
+  | "receiver"
+  | "phone"
+  | "zipcode"
+  | "address"
+  | "productName"
+  | "optionName"
+  | "skuCode"
+  | "qty"
+  | "message"
+  | "bundleGroup"
+  | "supplyPrice"
+  | "payAmount"
+  | "constant";
+
+export interface TemplateColumn {
+  header: string;
+  field: OrderField;
+  /** field가 constant일 때 출력할 고정값 */
+  value?: string;
 }
 
 export interface PricePoint {
@@ -38,7 +66,7 @@ export interface Sku {
   taxFree: boolean;
   /** 채널별 판매가 (미판매 채널은 키 없음) */
   listings: Record<ChannelId, number>;
-  /** 마켓에 등록한 다른 상품명 — 광고 보고서의 상품명과 매칭할 때 쓴다 */
+  /** 마켓에 등록한 다른 상품명 — 주문·광고 보고서의 상품명과 매칭할 때 쓴다 */
   aliases: string[];
   priceHistory: PricePoint[];
 }

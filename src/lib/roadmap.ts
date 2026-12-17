@@ -96,8 +96,8 @@ export const ROADMAP: RoadmapStage[] = [
     title: "6. 첫 주문 처리",
     goal: "실수 없이 출고하고 첫 정산 받기",
     steps: [
-      { id: "op-order", title: "공급처에 발주 보내기", detail: "마켓 주문을 공급처 양식에 맞춰 발주 마감시각 전에 보내세요." },
-      { id: "op-invoice", title: "송장 회신 받아 마켓에 등록", detail: "받는 분·주문번호가 맞는지 확인하고 당일 안에 송장을 등록하세요." },
+      { id: "op-order", title: "공급처에 발주 보내기", detail: "마켓 주문을 공급처 양식에 맞춰 발주 마감시각 전에 보내세요.", href: "/orders" },
+      { id: "op-invoice", title: "송장 회신 받아 마켓에 등록", detail: "받는 분·주문번호가 맞는지 확인하고 당일 안에 송장을 등록하세요.", href: "/orders" },
       { id: "op-cs", title: "첫 CS 응대", detail: "캡처를 붙여넣으면 답변 초안이 나와요.", href: "/cs" },
     ],
   },

@@ -40,6 +40,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "운영",
     items: [
+      { href: "/orders", label: "발주 자동화", short: "발주", icon: "📦" },
       { href: "/margin", label: "가격·마진", short: "마진", icon: "🧮" },
       { href: "/ads", label: "쿠팡 광고 분석", short: "광고", icon: "🎯" },
       { href: "/cs", label: "CS 도우미", short: "CS", icon: "💬" },

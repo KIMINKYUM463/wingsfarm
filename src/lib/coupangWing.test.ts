@@ -59,3 +59,40 @@ describe("쿠팡 윙 매출 집계", () => {
     assert.equal(totalSalesView(1_000_000, 0, 0, 400).healthy, null);
   });
 });
+
+describe("쿠팡 발주서 → 주문 표", () => {
+  it("발주서 도우미가 머리글을 모두 알아보고, 중복·전부 취소된 상품을 뺀다", async () => {
+    const { orderSheetsToTable } = await import("./coupangWing.ts");
+    const { detectMapping, missingRequired, toOrders } = await import("./orders.ts");
+    const sheet: WingOrderSheet = {
+      orderId: 2001,
+      shipmentBoxId: 9001,
+      orderer: { name: "김주문" },
+      receiver: { name: "이받음", safeNumber: "0503-1234-5678", addr1: "서울 강남구 테헤란로 1", addr2: "101호", postCode: "06236" },
+      parcelPrintMessage: "문 앞",
+      orderItems: [
+        { sellerProductName: "청송 사과", sellerProductItemName: "5kg", externalVendorSkuCode: "AP-5", shippingCount: 2, orderPrice: 50000 },
+        { sellerProductName: "청송 사과", sellerProductItemName: "10kg", shippingCount: 1, cancelCount: 1, salesPrice: 40000 },
+      ],
+    };
+    const table = orderSheetsToTable([sheet, sheet]);
+    assert.equal(table.length, 2);
+
+    const mapping = detectMapping(table[0]);
+    assert.deepEqual(missingRequired(mapping), []);
+    const [order] = toOrders(table.slice(1), mapping);
+    assert.equal(order.orderNo, "2001");
+    assert.equal(order.receiver, "이받음");
+    assert.equal(order.phone, "0503-1234-5678");
+    assert.equal(order.address, "서울 강남구 테헤란로 1 101호");
+    assert.equal(order.zipcode, "06236");
+    assert.equal(order.productName, "청송 사과");
+    assert.equal(order.optionName, "5kg");
+    assert.equal(order.skuCode, "AP-5");
+    assert.equal(order.qty, 2);
+    assert.equal(order.message, "문 앞");
+    assert.equal(order.orderer, "김주문");
+    assert.equal(order.channel, "쿠팡");
+    assert.equal(order.payAmount, 50000);
+  });
+});

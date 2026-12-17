@@ -1,10 +1,11 @@
 /**
  * 쿠팡 윙 Open API 호출 (HMAC 서명). 키 발급: 윙 → 판매자정보 → 추가판매자정보 → OPEN API 키 발급.
  * 환경변수 COUPANG_VENDOR_ID(업체코드)·COUPANG_ACCESS_KEY·COUPANG_SECRET_KEY. 키는 180일마다 재발급.
- * 발주서에는 주문자·수취인 개인정보가 들어 있으므로 합계만 돌려주고 원본은 내보내지 않는다.
+ * 매출 합계(getWingSales)는 개인정보 없이 합계만 돌려준다.
+ * 발주 자동화(getWingOrderRows)는 발주서를 만들려고 받는 분·주소를 브라우저에 넘기되 서버에 남기지 않는다(캐시 없음).
  */
 import { createHmac } from "node:crypto";
-import { ORDER_STATUSES, dateChunks, summarizeOrderSheets, type WingOrderSheet, type WingSales } from "../coupangWing.ts";
+import { NEW_ORDER_STATUSES, ORDER_STATUSES, dateChunks, orderSheetsToTable, summarizeOrderSheets, type WingOrderSheet, type WingSales } from "../coupangWing.ts";
 
 const HOST = "https://api-gateway.coupang.com";
 const KEYS = ["COUPANG_VENDOR_ID", "COUPANG_ACCESS_KEY", "COUPANG_SECRET_KEY"] as const;
@@ -52,15 +53,10 @@ async function getOrderSheets(from: string, to: string, status: string, nextToke
   return { data: json.data ?? [], nextToken: json.nextToken ?? "" };
 }
 
-/** 기간(한국 날짜, 양 끝 포함)의 살아 있는 주문을 상태별·30일 단위로 모두 받아 합계를 낸다 */
-export async function getWingSales(from: string, to: string): Promise<WingSales> {
-  const key = `${from}~${to}`;
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
-
+async function collectSheets(from: string, to: string, statuses: readonly string[]) {
   const sheets: WingOrderSheet[] = [];
   for (const [start, end] of dateChunks(from, to)) {
-    for (const status of ORDER_STATUSES) {
+    for (const status of statuses) {
       let token = "";
       for (let page = 0; page < MAX_PAGES; page++) {
         const { data, nextToken } = await getOrderSheets(start, end, status, token);
@@ -70,8 +66,21 @@ export async function getWingSales(from: string, to: string): Promise<WingSales>
       }
     }
   }
+  return sheets;
+}
 
-  const body = summarizeOrderSheets(sheets, from, to);
+/** 기간 안에 들어온, 아직 발송하지 않은 주문(결제완료·상품준비중)을 주문 표로 */
+export async function getWingOrderRows(from: string, to: string) {
+  return orderSheetsToTable(await collectSheets(from, to, NEW_ORDER_STATUSES));
+}
+
+/** 기간(한국 날짜, 양 끝 포함)의 살아 있는 주문을 상태별·30일 단위로 모두 받아 합계를 낸다 */
+export async function getWingSales(from: string, to: string): Promise<WingSales> {
+  const key = `${from}~${to}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
+
+  const body = summarizeOrderSheets(await collectSheets(from, to, ORDER_STATUSES), from, to);
   cache.set(key, { at: Date.now(), body });
   return body;
 }

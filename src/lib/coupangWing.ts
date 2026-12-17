@@ -9,7 +9,13 @@ type Money = number | { units?: number; nanos?: number } | null | undefined;
 
 export interface WingOrderItem {
   sellerProductName?: string;
+  /** 옵션명 */
+  sellerProductItemName?: string;
   vendorItemName?: string;
+  /** 판매자가 등록한 상품코드 */
+  externalVendorSkuCode?: string;
+  /** 결제금액(수량 반영) */
+  orderPrice?: Money;
   shippingCount?: number;
   cancelCount?: number;
   holdCountForCancel?: number;
@@ -22,6 +28,9 @@ export interface WingOrderSheet {
   orderedAt?: string;
   paidAt?: string;
   orderItems?: WingOrderItem[];
+  orderer?: { name?: string };
+  receiver?: { name?: string; safeNumber?: string; receiverNumber?: string; addr1?: string; addr2?: string; postCode?: string };
+  parcelPrintMessage?: string;
 }
 
 export interface WingDay {
@@ -139,3 +148,50 @@ export function totalSalesView(adCost: number, adRevenue: number, totalSales: nu
     healthy: tacos !== null && limit !== null ? tacos <= limit : null,
   };
 }
+
+// ── 발주 자동화: 새 주문 가져오기 ─────────────────────────────
+
+/** 발주할 주문 = 결제완료(ACCEPT)·상품준비중(INSTRUCT) */
+export const NEW_ORDER_STATUSES = ["ACCEPT", "INSTRUCT"] as const;
+
+/** lib/orders.ts가 그대로 알아보는 머리글 (쿠팡 주문 엑셀과 같은 순서·이름) */
+export const WING_ORDER_HEADERS = ["주문번호", "묶음배송번호", "판매채널", "구매자명", "수취인명", "수취인연락처", "우편번호", "수취인주소", "상품명", "옵션명", "판매자상품코드", "수량", "배송메시지", "결제금액"];
+
+/**
+ * 발주서 목록 → 주문 표(첫 줄 머리글, 상품 한 줄씩). 발주서 도우미가 마켓 엑셀과 똑같이 처리한다.
+ * 상태별로 따로 받은 목록을 합치므로 같은 배송번호는 한 번만, 전부 취소된 상품은 뺀다.
+ */
+export function orderSheetsToTable(sheets: WingOrderSheet[]): string[][] {
+  const seen = new Set<string>();
+  const rows: string[][] = [WING_ORDER_HEADERS];
+  for (const sheet of sheets) {
+    const id = String(sheet.shipmentBoxId ?? sheet.orderId);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const r = sheet.receiver ?? {};
+    for (const item of sheet.orderItems ?? []) {
+      const units = liveUnits(item);
+      if (!units) continue;
+      const paid = money(item.orderPrice) || money(item.salesPrice) * units;
+      rows.push([
+        String(sheet.orderId),
+        String(sheet.shipmentBoxId ?? ""),
+        "쿠팡",
+        sheet.orderer?.name ?? "",
+        r.name ?? "",
+        r.safeNumber || r.receiverNumber || "",
+        r.postCode ?? "",
+        [r.addr1, r.addr2].filter(Boolean).join(" "),
+        item.sellerProductName || item.vendorItemName || "",
+        item.sellerProductItemName ?? "",
+        item.externalVendorSkuCode ?? "",
+        String(units),
+        sheet.parcelPrintMessage ?? "",
+        paid ? String(Math.round(paid)) : "",
+      ]);
+    }
+  }
+  return rows;
+}
+
+export type WingOrdersResponse = { configured: false } | { configured: true; error: string } | { configured: true; from: string; to: string; rows: string[][] };
