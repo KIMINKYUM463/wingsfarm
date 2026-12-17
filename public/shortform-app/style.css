@@ -487,3 +487,13 @@ details summary { cursor: pointer; margin-top: 6px; }
 }
 .pub-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 .pub-item { font-size: 13px; }
+.pub-next { display: inline-block; margin-top: 12px; }
+.pub-layout { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 16px; align-items: start; }
+@media (max-width: 760px) { .pub-layout { grid-template-columns: 1fr; } }
+.pub-list { display: grid; gap: 6px; margin-top: 8px; max-height: 70vh; overflow: auto; }
+.pub-vid { display: flex; gap: 10px; align-items: center; padding: 6px; border-radius: 10px; border: 1px solid transparent; color: inherit; text-decoration: none; font-size: 13px; }
+.pub-vid:hover { background: #f4f2ea; }
+.pub-vid.on { border-color: #b5cb2a; background: rgba(200, 224, 56, .15); }
+.pub-vid video { width: 44px; height: 78px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
+.pub-preview { display: block; width: 100%; max-width: 260px; aspect-ratio: 9 / 16; margin-top: 8px; border-radius: 12px; background: #111; }
+.pub-layout .panel, #pub-box .panel { padding: 16px 18px; }

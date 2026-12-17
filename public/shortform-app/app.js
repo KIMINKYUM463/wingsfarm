@@ -100,7 +100,7 @@ function route() {
   clearInterval(S.previewTimer);
   const modal = $("#modal");
   if (!modal.hidden) { modal.hidden = true; modal.innerHTML = ""; }
-  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : "refs";
+  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : path.startsWith("/publish") ? "publish" : "refs";
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === nav));
   if (nav === "make") {
     const M = S.make;
@@ -113,6 +113,7 @@ function route() {
     renderMake();
   } else if (nav === "templates") renderTemplates();
   else if (nav === "jobs") renderJobs();
+  else if (nav === "publish") renderPublishPage(q.job);
   else renderRefs();
   window.scrollTo(0, 0);
 }
@@ -1290,10 +1291,10 @@ function resultHtml(j) {
         <button class="btn yellow" id="post-btn">📋 올릴 글 만들기</button>
         <button class="btn" id="hooks-btn">첫 문장만 다른 3편 (A/B)</button>
       </div>
+      <a class="btn primary pub-next" href="#/publish?job=${encodeURIComponent(j.id)}">🚀 다음: 플랫폼에 올리기 →</a>
       <div class="muted" style="margin-top:6px">휴대폰에 옮길 때: 저장한 mp4를 카카오톡 ‘나와의 채팅’이나 휴대폰 연결로 보내면 돼요.</div>
       ${sourcesHtml}
       <div id="post-box">${j.post ? postHtml(j.post, []) : ""}</div>
-      <div id="pub-box"></div>
       ${r.script ? `<details style="margin-top:12px"><summary>대본 보기</summary><div class="script">${esc(r.script)}</div></details>` : ""}
     </div></div>`;
 }
@@ -1311,6 +1312,38 @@ function bindCopy() {
     try { await navigator.clipboard.writeText(b.dataset.copy); toast("복사했어요"); }
     catch (e) { toast("복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요", true); }
   });
+}
+
+/* ---------- 업로드 화면: 완성 영상 고르기 → 플랫폼에 올리기 ---------- */
+async function renderPublishPage(jobId) {
+  $("#app").innerHTML = `<h1>업로드</h1><p class="lead">완성된 영상을 골라 유튜브 쇼츠·인스타 릴스·틱톡에 바로 올리거나 예약해요.</p><div id="pub-page"><div class="loading">불러오는 중…</div></div>`;
+  const el = $("#pub-page");
+  let jobs;
+  try { jobs = (await api("/api/jobs")).filter((j) => j.status === "done" && j.result && j.result.type === "video"); }
+  catch (e) { el.innerHTML = `<div class="empty panel">목록을 불러오지 못했어요: ${esc(e.message)}</div>`; return; }
+  if (!jobs.length) { el.innerHTML = `<div class="empty panel">올릴 완성 영상이 없어요. <a href="#/make">영상 제작</a>에서 먼저 만들어 주세요.</div>`; return; }
+  const j = jobs.find((x) => x.id === jobId) || jobs[0];
+  S.lastJob = j;
+  el.innerHTML = `<div class="pub-layout">
+    <div class="panel pub-pick">
+      <b>1. 올릴 영상</b>
+      <div class="pub-list">${jobs.map((x) => `<a class="pub-vid${x.id === j.id ? " on" : ""}" href="#/publish?job=${encodeURIComponent(x.id)}">
+        <video src="${x.result.file}#t=1" preload="metadata" muted></video>
+        <span><b>${esc(x.product)}</b><br><span class="muted">${esc(x.template_name)} · ${esc(x.finished || x.created || "")}</span></span></a>`).join("")}</div>
+    </div>
+    <div>
+      <div class="panel"><b>2. 미리보기</b><video class="pub-preview" src="${j.result.file}" controls playsinline preload="metadata"></video>
+        ${j.post ? "" : `<button class="btn small" id="pub-postgen" style="margin-top:8px">📋 올릴 글 자동으로 쓰기</button>`}</div>
+      <div id="pub-box"></div>
+    </div>
+  </div>`;
+  const gen = $("#pub-postgen");
+  if (gen) gen.onclick = async () => {
+    gen.disabled = true; gen.innerHTML = `<span class="spin"></span> 쓰는 중…`;
+    try { const d = await api("/api/post", { job: j.id }); j.post = d.post; gen.remove(); renderPublish(j, true); }
+    catch (e) { toast(e.message, true); gen.disabled = false; gen.textContent = "📋 올릴 글 자동으로 쓰기"; }
+  };
+  renderPublish(j);
 }
 
 /* ---------- 플랫폼에 올리기 (유튜브 쇼츠·인스타 릴스·틱톡) ---------- */
@@ -1349,15 +1382,15 @@ async function renderPublish(j, refill = false) {
     return `<label class="pub-row"><input type="checkbox" data-pub="${k}" ${s.connected ? "checked" : "disabled"}> <b>${name}</b> ${state}</label>`;
   };
   const mine = (st.queue || []).filter((q) => q.file === file);
-  box.innerHTML = `<div class="post-card" style="margin-top:14px">
-    <div class="post-head"><b>🚀 플랫폼에 올리기</b><span class="muted">선택한 곳에 영상과 글을 바로 올려요</span></div>
+  box.innerHTML = `<div class="panel" style="margin-top:14px">
+    <div class="post-head"><b>3. 올릴 곳과 글</b><span class="muted">선택한 곳에 영상과 글을 바로 올려요</span></div>
     <div style="display:grid;gap:6px;margin:8px 0">${row("youtube", "유튜브 쇼츠")}${row("instagram", "인스타 릴스")}${row("tiktok", "틱톡")}</div>
     ${st.tiktok.ready && !st.tiktok.connected ? `<div class="field" style="margin-bottom:8px"><label>틱톡 로그인 후 주소창 주소 붙여넣기</label>
       <div style="display:flex;gap:6px"><input type="text" id="tt-url" placeholder="https://...?code=..." style="flex:1"><button class="btn small" id="tt-finish">연결 마치기</button></div>
       <span class="hint">틱톡은 https 주소로만 돌아와서, 로그인 뒤 열린 페이지의 주소를 복사해 넣어야 해요.</span></div>` : ""}
     ${st.youtube.ready && !st.youtube.connected ? `<div class="hint muted" style="margin-bottom:8px">구글 클라우드 OAuth 클라이언트의 ‘승인된 리디렉션 URI’에 <code>${esc(st.youtubeRedirect)}</code> 를 넣어 두세요.</div>` : ""}
     <div class="field"><label>제목 <span class="muted">유튜브용 · 100자</span></label><input type="text" id="pub-title" maxlength="100" value="${esc(v.title)}"></div>
-    <div class="field" style="margin-top:8px"><label>설명·캡션 <span class="muted">${j.post ? "‘올릴 글’에서 채웠어요" : "‘📋 올릴 글 만들기’를 누르면 채워져요"}</span></label><textarea id="pub-caption" rows="5">${esc(v.caption)}</textarea></div>
+    <div class="field" style="margin-top:8px"><label>설명·캡션 <span class="muted">${j.post ? "‘올릴 글’에서 채웠어요" : "위 ‘올릴 글 자동으로 쓰기’로 채울 수 있어요"}</span></label><textarea id="pub-caption" rows="5">${esc(v.caption)}</textarea></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
       <label><input type="radio" name="pub-when" value="now" checked> 지금 올리기</label>
       <label><input type="radio" name="pub-when" value="later"> 예약</label>
@@ -1467,7 +1500,6 @@ function useMyPhoto(shot) {
 
 function bindResult(j) {
   const M = S.make;
-  S.lastJob = j;
   bindCopy();
   document.querySelectorAll("[data-myphoto]").forEach((b) => b.onclick = () => {
     const n = useMyPhoto(b.dataset.myphoto);
@@ -1479,13 +1511,12 @@ function bindResult(j) {
   const pbtn = $("#post-btn");
   if (pbtn) pbtn.onclick = async () => {
     pbtn.disabled = true; pbtn.innerHTML = `<span class="spin"></span> 쓰는 중…`;
-    try { const d = await api("/api/post", { job: j.id }); j.post = d.post; $("#post-box").innerHTML = postHtml(d.post, d.lint); bindCopy(); renderPublish(j, true); }
+    try { const d = await api("/api/post", { job: j.id }); j.post = d.post; $("#post-box").innerHTML = postHtml(d.post, d.lint); bindCopy(); }
     catch (e) { toast(e.message, true); }
     pbtn.disabled = false; pbtn.textContent = "📋 올릴 글 다시 쓰기";
   };
   const hbtn = $("#hooks-btn");
   if (hbtn) hbtn.onclick = () => makeHookAB(hbtn);
-  renderPublish(j);
   document.querySelectorAll("[data-reshoot]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try {
@@ -1599,7 +1630,7 @@ async function renderJobs() {
         ${Array.isArray(r.sources) && r.sources.length ? `<details style="margin-top:6px"><summary class="muted">영상 출처 ${r.sources.length}장면</summary><ol class="sources-list">${r.sources.map((s) => `<li><b>${s.scene}.</b> ${esc(s.label)}${s.attribution ? ` — ${esc(s.attribution)}` : ""}</li>`).join("")}</ol></details>` : ""}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-        ${r.type === "video" ? `<a class="btn small" href="${r.file}" target="_blank">보기</a><a class="btn small" href="${r.file}" download>저장</a>` : ""}
+        ${r.type === "video" ? `<a class="btn small" href="${r.file}" target="_blank">보기</a><a class="btn small" href="${r.file}" download>저장</a><a class="btn small primary" href="#/publish?job=${encodeURIComponent(j.id)}">올리기</a>` : ""}
         ${r.type === "cards" ? `<a class="btn small" href="${r.files[0]}" target="_blank">카드 보기</a>` : ""}
         ${j.status === "drafting" ? "" : `<button class="btn small" data-again="${esc(j.id)}">열어서 고치기</button>`}
         ${["done", "error"].includes(j.status) ? `<button class="btn small ghost" data-hide="${esc(j.id)}" title="영상 파일은 output 폴더에 남아요">목록에서 빼기</button>` : ""}
