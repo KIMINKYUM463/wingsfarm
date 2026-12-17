@@ -1293,6 +1293,7 @@ function resultHtml(j) {
       <div class="muted" style="margin-top:6px">휴대폰에 옮길 때: 저장한 mp4를 카카오톡 ‘나와의 채팅’이나 휴대폰 연결로 보내면 돼요.</div>
       ${sourcesHtml}
       <div id="post-box">${j.post ? postHtml(j.post, []) : ""}</div>
+      <div id="pub-box"></div>
       ${r.script ? `<details style="margin-top:12px"><summary>대본 보기</summary><div class="script">${esc(r.script)}</div></details>` : ""}
     </div></div>`;
 }
@@ -1311,6 +1312,94 @@ function bindCopy() {
     catch (e) { toast("복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요", true); }
   });
 }
+
+/* ---------- 플랫폼에 올리기 (유튜브 쇼츠·인스타 릴스·틱톡) ---------- */
+const PUB = "/api/publish/";
+async function pubApi(p, body) {
+  const r = await fetch(PUB + p, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `요청 실패 (${r.status})`);
+  return d;
+}
+const PUB_STATUS_KO = { waiting: "기다리는 중", running: "올리는 중…", done: "완료", error: "실패" };
+function pubDefaults(j) {
+  const p = j.post || {};
+  const yt = p.youtube || {}, ig = p.instagram || {};
+  return {
+    title: yt.title || j.product || "",
+    caption: ig.caption ? [ig.caption, (ig.tags || []).join(" ")].filter(Boolean).join("\n\n")
+      : [yt.description, (yt.tags || []).join(" ")].filter(Boolean).join("\n\n"),
+  };
+}
+async function renderPublish(j, refill = false) {
+  const box = $("#pub-box");
+  if (!box || !j.result || j.result.type !== "video") return;
+  let st;
+  try { st = await pubApi("status"); } catch (e) { box.innerHTML = ""; return; }
+  const file = j.result.file;
+  const prev = { title: $("#pub-title")?.value, caption: $("#pub-caption")?.value };
+  const def = pubDefaults(j);
+  const v = refill || prev.title === undefined ? def : prev;
+  const row = (k, name) => {
+    const s = st[k];
+    const state = s.connected ? `<span class="status done">연결됨</span>`
+      : !s.ready ? `<span class="muted">키 없음 — 설정 → 연결 상태에서 입력</span>`
+      : k === "youtube" ? `<a class="btn small" href="${PUB}youtube/connect" target="_blank" rel="noopener">구글 계정 연결</a>`
+      : `<a class="btn small" href="${PUB}tiktok/connect" target="_blank" rel="noopener">틱톡 계정 연결</a>`;
+    return `<label class="pub-row"><input type="checkbox" data-pub="${k}" ${s.connected ? "checked" : "disabled"}> <b>${name}</b> ${state}</label>`;
+  };
+  const mine = (st.queue || []).filter((q) => q.file === file);
+  box.innerHTML = `<div class="post-card" style="margin-top:14px">
+    <div class="post-head"><b>🚀 플랫폼에 올리기</b><span class="muted">선택한 곳에 영상과 글을 바로 올려요</span></div>
+    <div style="display:grid;gap:6px;margin:8px 0">${row("youtube", "유튜브 쇼츠")}${row("instagram", "인스타 릴스")}${row("tiktok", "틱톡")}</div>
+    ${st.tiktok.ready && !st.tiktok.connected ? `<div class="field" style="margin-bottom:8px"><label>틱톡 로그인 후 주소창 주소 붙여넣기</label>
+      <div style="display:flex;gap:6px"><input type="text" id="tt-url" placeholder="https://...?code=..." style="flex:1"><button class="btn small" id="tt-finish">연결 마치기</button></div>
+      <span class="hint">틱톡은 https 주소로만 돌아와서, 로그인 뒤 열린 페이지의 주소를 복사해 넣어야 해요.</span></div>` : ""}
+    ${st.youtube.ready && !st.youtube.connected ? `<div class="hint muted" style="margin-bottom:8px">구글 클라우드 OAuth 클라이언트의 ‘승인된 리디렉션 URI’에 <code>${esc(st.youtubeRedirect)}</code> 를 넣어 두세요.</div>` : ""}
+    <div class="field"><label>제목 <span class="muted">유튜브용 · 100자</span></label><input type="text" id="pub-title" maxlength="100" value="${esc(v.title)}"></div>
+    <div class="field" style="margin-top:8px"><label>설명·캡션 <span class="muted">${j.post ? "‘올릴 글’에서 채웠어요" : "‘📋 올릴 글 만들기’를 누르면 채워져요"}</span></label><textarea id="pub-caption" rows="5">${esc(v.caption)}</textarea></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <label><input type="radio" name="pub-when" value="now" checked> 지금 올리기</label>
+      <label><input type="radio" name="pub-when" value="later"> 예약</label>
+      <input type="datetime-local" id="pub-at" hidden>
+      <button class="btn primary" id="pub-go">선택한 곳에 올리기</button>
+    </div>
+    <div class="hint muted" style="margin-top:6px">예약: 유튜브는 지금 비공개로 올라가고 그 시각에 유튜브가 공개해요. 인스타·틱톡은 그 시각에 이 PC의 윙스팜이 켜져 있어야 올라가요(꺼져 있으면 켜진 뒤 바로).</div>
+    ${mine.length ? `<div style="margin-top:10px;display:grid;gap:4px">${mine.map((q) => `<div class="pub-item"><b>${esc(PLATFORM_KO[q.platform])}</b> · ${esc(PUB_STATUS_KO[q.status])}${q.status === "waiting" ? ` · ${esc(new Date(q.at).toLocaleString("ko-KR"))}` : ""}
+      ${q.message ? `<span class="muted"> — ${esc(q.message)}</span>` : ""}${q.url ? ` <a href="${esc(q.url)}" target="_blank" rel="noopener">보기</a>` : ""}
+      ${q.status === "waiting" ? ` <button class="btn small" data-pubcancel="${q.id}">취소</button>` : ""}</div>`).join("")}</div>` : ""}
+  </div>`;
+
+  document.querySelectorAll("input[name=pub-when]").forEach((r) => r.onchange = () => { $("#pub-at").hidden = r.value !== "later" || !r.checked; });
+  const tf = $("#tt-finish");
+  if (tf) tf.onclick = async () => {
+    try { await pubApi("tiktok/finish", { url: $("#tt-url").value }); toast("틱톡을 연결했어요"); renderPublish(j); }
+    catch (e) { toast(e.message, true); }
+  };
+  document.querySelectorAll("[data-pubcancel]").forEach((b) => b.onclick = async () => {
+    try { await pubApi("cancel", { id: b.dataset.pubcancel }); renderPublish(j); } catch (e) { toast(e.message, true); }
+  });
+  $("#pub-go").onclick = async () => {
+    const platforms = [...document.querySelectorAll("[data-pub]:checked")].map((c) => c.dataset.pub);
+    if (!platforms.length) return toast("올릴 곳을 골라 주세요", true);
+    const later = document.querySelector("input[name=pub-when]:checked").value === "later";
+    const atRaw = $("#pub-at").value;
+    if (later && !atRaw) return toast("예약 시각을 골라 주세요", true);
+    const at = later ? new Date(atRaw).toISOString() : undefined;
+    const names = platforms.map((p) => PLATFORM_KO[p]).join(", ");
+    if (!confirm(`${names}에 ${later ? new Date(atRaw).toLocaleString("ko-KR") + "에" : "지금 바로"} 올릴까요?\n올라가면 공개 게시물이 돼요.`)) return;
+    try {
+      await pubApi("upload", { platforms, file, title: $("#pub-title").value, caption: $("#pub-caption").value, ai: j.mode !== "photo", at });
+      toast(later ? "예약했어요" : "올리기 시작했어요");
+      renderPublish(j);
+    } catch (e) { toast(e.message, true); }
+  };
+  clearTimeout(S.pubPoll);
+  if (mine.some((q) => q.status === "running" || (q.status === "waiting" && new Date(q.at) <= new Date()))) {
+    S.pubPoll = setTimeout(() => { if (document.body.contains(box)) renderPublish(j); }, 5000);
+  }
+}
+window.addEventListener("message", (e) => { if (e.data === "publish-connected" && S.lastJob) renderPublish(S.lastJob); });
 
 /* 첫 문장만 바꾼 3편: 장면은 다시 쓰므로 AI 장면 비용이 들지 않는다 */
 function hookKey() {
@@ -1378,6 +1467,7 @@ function useMyPhoto(shot) {
 
 function bindResult(j) {
   const M = S.make;
+  S.lastJob = j;
   bindCopy();
   document.querySelectorAll("[data-myphoto]").forEach((b) => b.onclick = () => {
     const n = useMyPhoto(b.dataset.myphoto);
@@ -1389,12 +1479,13 @@ function bindResult(j) {
   const pbtn = $("#post-btn");
   if (pbtn) pbtn.onclick = async () => {
     pbtn.disabled = true; pbtn.innerHTML = `<span class="spin"></span> 쓰는 중…`;
-    try { const d = await api("/api/post", { job: j.id }); $("#post-box").innerHTML = postHtml(d.post, d.lint); bindCopy(); }
+    try { const d = await api("/api/post", { job: j.id }); j.post = d.post; $("#post-box").innerHTML = postHtml(d.post, d.lint); bindCopy(); renderPublish(j, true); }
     catch (e) { toast(e.message, true); }
     pbtn.disabled = false; pbtn.textContent = "📋 올릴 글 다시 쓰기";
   };
   const hbtn = $("#hooks-btn");
   if (hbtn) hbtn.onclick = () => makeHookAB(hbtn);
+  renderPublish(j);
   document.querySelectorAll("[data-reshoot]").forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try {

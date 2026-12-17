@@ -485,3 +485,5 @@ details summary { cursor: pointer; margin-top: 6px; }
   .compare { grid-template-columns: 1fr; }
   h1, .hero h1 { font-size: 26px; }
 }
+.pub-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.pub-item { font-size: 13px; }

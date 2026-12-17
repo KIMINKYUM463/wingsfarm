@@ -16,6 +16,9 @@ const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
   { key: "pexels", label: "Pexels 무료 영상", uses: "상세페이지 맨 위 움직이는 컷을 무료 영상으로 바꾸기 (무료 키)" },
   { key: "pixabay", label: "Pixabay 무료 영상", uses: "무료 영상 검색 결과 늘리기 — Pexels와 함께 보여줌 (무료 키)" },
   { key: "coupangWing", label: "쿠팡 윙 Open API", uses: "광고 분석 — 광고 기간의 실제 쿠팡 매출로 전체 매출 대비 광고비 보기" },
+  { key: "youtubeUpload", label: "유튜브 업로드", uses: "숏폼 Studio 완성 영상 → 유튜브 쇼츠 자동 업로드 (구글 클라우드 OAuth 클라이언트)" },
+  { key: "instagram", label: "인스타그램 릴스", uses: "숏폼 Studio 완성 영상 → 릴스 자동 게시 (비즈니스/크리에이터 계정 토큰)" },
+  { key: "tiktok", label: "틱톡", uses: "숏폼 Studio 완성 영상 → 틱톡 자동 게시 (틱톡 개발자 앱)" },
   { key: "supabase", label: "Supabase 저장소", uses: "배포 사이트에서 상세페이지 프로젝트·이미지 저장 (내 PC면 선택, Vercel이면 필수)" },
   { key: "passwordLock", label: "비밀번호 잠금", uses: "배포 시 남의 AI 사용 차단 (내 PC면 선택)" },
 ];
