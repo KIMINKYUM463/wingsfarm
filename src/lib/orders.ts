@@ -203,11 +203,13 @@ export function groupBySupplier(orders: MatchedOrder[], suppliers: Supplier[]) {
 // ── 송장 회신 ─────────────────────────────────────────────
 
 export const INVOICE_FIELDS = {
-  orderNo: SOURCE_FIELDS.find((f) => f.field === "orderNo")!.synonyms,
+  // 공급처 회신에는 공급처 자체 주문번호(상품주문번호)와 내가 보낸 마켓 주문번호(거래처주문번호)가 같이 온다 — 내 번호가 먼저
+  orderNo: ["거래처주문번호", "판매처주문번호", "마켓주문번호", ...SOURCE_FIELDS.find((f) => f.field === "orderNo")!.synonyms],
   invoice: ["운송장번호", "송장번호", "운송장", "송장", "등기번호"],
   courier: ["택배사명", "택배사", "배송사", "택배회사"],
   receiver: SOURCE_FIELDS.find((f) => f.field === "receiver")!.synonyms,
-  phone: SOURCE_FIELDS.find((f) => f.field === "phone")!.synonyms,
+  // "수령인연락처2"(빈칸)가 "수령인연락처1"보다 앞에 있는 양식이 있어 1번을 먼저
+  phone: ["수령인연락처1", "수취인연락처1", ...SOURCE_FIELDS.find((f) => f.field === "phone")!.synonyms],
 };
 
 export type InvoiceMapping = Partial<Record<keyof typeof INVOICE_FIELDS, number>>;
@@ -226,6 +228,7 @@ const COURIERS: [RegExp, string][] = [
   [/대신/, "대신택배"],
   [/일양/, "일양로지스"],
   [/합동/, "합동택배"],
+  [/천일/, "천일택배"],
 ];
 
 export const normalizeCourier = (name: string) => COURIERS.find(([re]) => re.test(name))?.[1] ?? name.trim();
@@ -243,15 +246,24 @@ export interface InvoiceResult {
 
 const last4 = (phone: string) => phone.replace(/\D/g, "").slice(-4);
 
+/** 쿠팡처럼 가운데를 가린 이름(신*희)도 같은 사람으로 본다 */
+export function sameName(a: string, b: string) {
+  const x = compact(a);
+  const y = compact(b);
+  if (!x.includes("*") && !y.includes("*")) return x === y;
+  return x.length === y.length && [...x].every((ch, i) => ch === "*" || y[i] === "*" || ch === y[i]);
+}
+
 /**
  * 공급처 회신을 주문과 맞춘다.
  * - 주문번호로 먼저, 없으면 받는 분 + 연락처 뒷자리로
- * - 같은 주문에 회신이 여러 번 오면 마지막(정정본)을 쓰고 확인 표시
+ * - 주문 하나에 상품이 여러 줄이면 같은 주문번호의 줄 모두에 송장을 붙인다
+ * - 같은 주문에 서로 다른 송장이 오면 마지막(정정본)을 쓰고 확인 표시
  * - 받는 분 이름이 다르면 마켓에 올리기 전에 확인하도록 멈춘다
  */
 export function matchInvoices(orders: Order[], replyRows: string[][], mapping: InvoiceMapping, defaultCourier = ""): { results: InvoiceResult[]; orphans: string[][] } {
   const get = (row: string[], field: keyof InvoiceMapping) => (mapping[field] === undefined ? "" : (row[mapping[field]!] ?? "").trim());
-  const found = new Map<string, { courier: string; invoice: string; count: number; receiver: string }>();
+  const found = new Map<string, { courier: string; invoice: string; invoices: Set<string>; receiver: string }>();
   const orphans: string[][] = [];
 
   for (const row of replyRows) {
@@ -260,23 +272,26 @@ export function matchInvoices(orders: Order[], replyRows: string[][], mapping: I
     const orderNo = get(row, "orderNo");
     const receiver = get(row, "receiver");
     const phone = get(row, "phone");
-    const order =
-      (orderNo && orders.find((o) => o.orderNo === orderNo)) ||
-      (receiver && phone ? orders.find((o) => compact(o.receiver) === compact(receiver) && last4(o.phone) === last4(phone)) : undefined);
-    if (!order) {
+    const byNo = orderNo ? orders.filter((o) => o.orderNo === orderNo) : [];
+    const byPerson = receiver && phone ? orders.filter((o) => sameName(o.receiver, receiver) && last4(o.phone) === last4(phone)) : [];
+    const targets = byNo.length ? byNo : byPerson.slice(0, 1);
+    if (!targets.length) {
       orphans.push(row);
       continue;
     }
-    const prev = found.get(order.key);
-    found.set(order.key, { courier: normalizeCourier(get(row, "courier") || defaultCourier), invoice, count: (prev?.count ?? 0) + 1, receiver });
+    for (const order of targets) {
+      const invoices = found.get(order.key)?.invoices ?? new Set<string>();
+      invoices.add(invoice);
+      found.set(order.key, { courier: normalizeCourier(get(row, "courier") || defaultCourier), invoice, invoices, receiver });
+    }
   }
 
   const results = orders.map((order): InvoiceResult => {
     const hit = found.get(order.key);
     if (!hit) return { order, courier: "", invoice: "", status: "missing", reason: "회신 없음" };
     const reasons: string[] = [];
-    if (hit.receiver && compact(hit.receiver) !== compact(order.receiver)) reasons.push(`받는 분이 다름(${hit.receiver})`);
-    if (hit.count > 1) reasons.push(`회신 ${hit.count}번 — 마지막 값 사용`);
+    if (hit.receiver && !sameName(hit.receiver, order.receiver)) reasons.push(`받는 분이 다름(${hit.receiver})`);
+    if (hit.invoices.size > 1) reasons.push(`송장 ${hit.invoices.size}개 — 마지막 값 사용`);
     if (!hit.courier) reasons.push("택배사 없음");
     return { order, courier: hit.courier, invoice: hit.invoice, status: reasons.length ? "check" : "ok", reason: reasons.join(", ") };
   });

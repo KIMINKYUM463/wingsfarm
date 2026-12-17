@@ -7,6 +7,7 @@ import { toDateKey } from "@/lib/format";
 import { UPLOAD_FORMATS, buildUploadSheet, detectInvoiceMapping, matchInvoices, type InvoiceStatus, type Order, type UploadFormat } from "@/lib/orders";
 import { writeXlsx } from "@/lib/xlsx";
 import { TableLoader, type LoadedTable } from "@/components/TableLoader";
+import { CoupangInvoiceCard } from "./CoupangInvoiceCard";
 
 const COURIER_OPTIONS = ["CJ대한통운", "롯데택배", "한진택배", "우체국택배", "로젠택배", "경동택배"];
 
@@ -84,6 +85,9 @@ export function InvoiceMatcher({ orders, headers }: { orders: Order[]; headers: 
             <Stat label="회신 없음" value={`${count("missing")}건`} tone={count("missing") ? "loss" : "default"} />
             <Stat label="주문에 없는 회신" value={`${orphans.length}줄`} tone={orphans.length ? "warn" : "default"} hint="다른 날 주문이거나 주문번호가 달라요" />
           </div>
+
+          {/* 회신 파일이 바뀌면 보낸 결과를 지우고 새로 보낼 수 있게 */}
+          <CoupangInvoiceCard key={replies.map((r) => r.name).join("|")} results={results} headers={headers} />
 
           <Card title="마켓 업로드 파일">
             <div className="flex flex-wrap items-end gap-3">

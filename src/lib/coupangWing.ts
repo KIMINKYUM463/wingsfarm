@@ -8,6 +8,8 @@
 type Money = number | { units?: number; nanos?: number } | null | undefined;
 
 export interface WingOrderItem {
+  /** 옵션ID (송장 등록에 필요) */
+  vendorItemId?: number | string;
   sellerProductName?: string;
   /** 옵션명 */
   sellerProductItemName?: string;
@@ -22,9 +24,12 @@ export interface WingOrderItem {
   salesPrice?: Money;
 }
 
+/** 배송번호는 18자리라 숫자로 읽으면 끝자리가 틀어진다 — 서버가 문자열로 바꿔 넘긴다 */
 export interface WingOrderSheet {
-  shipmentBoxId?: number;
-  orderId: number;
+  shipmentBoxId?: number | string;
+  orderId: number | string;
+  /** ACCEPT 결제완료 · INSTRUCT 상품준비중 … */
+  status?: string;
   orderedAt?: string;
   paidAt?: string;
   orderItems?: WingOrderItem[];
@@ -155,7 +160,7 @@ export function totalSalesView(adCost: number, adRevenue: number, totalSales: nu
 export const NEW_ORDER_STATUSES = ["ACCEPT", "INSTRUCT"] as const;
 
 /** lib/orders.ts가 그대로 알아보는 머리글 (쿠팡 주문 엑셀과 같은 순서·이름) */
-export const WING_ORDER_HEADERS = ["주문번호", "묶음배송번호", "판매채널", "구매자명", "수취인명", "수취인연락처", "우편번호", "수취인주소", "상품명", "옵션명", "판매자상품코드", "수량", "배송메시지", "결제금액"];
+export const WING_ORDER_HEADERS = ["주문번호", "묶음배송번호", "판매채널", "구매자명", "수취인명", "수취인연락처", "우편번호", "수취인주소", "상품명", "옵션명", "판매자상품코드", "수량", "배송메시지", "결제금액", "옵션ID", "쿠팡상태"];
 
 /**
  * 발주서 목록 → 주문 표(첫 줄 머리글, 상품 한 줄씩). 발주서 도우미가 마켓 엑셀과 똑같이 처리한다.
@@ -188,6 +193,8 @@ export function orderSheetsToTable(sheets: WingOrderSheet[]): string[][] {
         String(units),
         sheet.parcelPrintMessage ?? "",
         paid ? String(Math.round(paid)) : "",
+        String(item.vendorItemId ?? ""),
+        sheet.status ?? "",
       ]);
     }
   }
@@ -195,3 +202,94 @@ export function orderSheetsToTable(sheets: WingOrderSheet[]): string[][] {
 }
 
 export type WingOrdersResponse = { configured: false } | { configured: true; error: string } | { configured: true; from: string; to: string; rows: string[][] };
+
+// ── 송장 등록: 공급처 회신 → 쿠팡 송장업로드 ─────────────────────
+
+/** 쿠팡 택배사 코드 (developers.coupang.com 물류 정보 → 택배사 코드). 롯데택배는 HYUNDAI */
+export const COUPANG_COURIER_CODES: Record<string, string> = {
+  CJ대한통운: "CJGLS",
+  롯데택배: "HYUNDAI",
+  한진택배: "HANJIN",
+  우체국택배: "EPOST",
+  로젠택배: "KGB",
+  경동택배: "KDEXP",
+  대신택배: "DAESIN",
+  일양로지스: "ILYANG",
+  합동택배: "HDEXP",
+  천일택배: "CHUNIL",
+};
+
+/** 쿠팡에 보낼 상품 한 줄 (ID는 자릿수 보존을 위해 문자열) */
+export interface WingInvoiceItem {
+  shipmentBoxId: string;
+  orderId: string;
+  vendorItemId: string;
+  deliveryCompanyCode: string;
+  invoiceNumber: string;
+  /** 결제완료면 송장 전에 상품준비중 처리가 먼저 필요 */
+  accept: boolean;
+}
+
+export interface WingInvoiceBox {
+  shipmentBoxId: string;
+  label: string;
+  ok: boolean;
+  message: string;
+}
+
+export type WingInvoiceResponse = { configured: false } | { configured: true; error: string } | { configured: true; boxes: WingInvoiceBox[] };
+
+/** 송장 매칭 결과 한 줄 (lib/orders.ts InvoiceResult와 같은 모양) */
+interface MatchedInvoice {
+  order: { orderNo: string; productName: string; optionName: string; receiver: string; raw: string[] };
+  courier: string;
+  invoice: string;
+  status: "ok" | "check" | "missing";
+}
+
+/**
+ * 송장 매칭 결과 → 쿠팡 송장업로드 요청 줄.
+ * 쿠팡은 묶음배송번호 단위로 받으므로 상자 안 상품이 모두 같은 송장으로 준비됐을 때만 보낸다(분리배송은 다루지 않음).
+ * 주문 표에 묶음배송번호·옵션ID 열이 없으면(쿠팡 주문이 아니면) 아무것도 보내지 않는다.
+ */
+export function buildWingInvoices(results: MatchedInvoice[], headers: string[]) {
+  const col = (name: string) => headers.indexOf(name);
+  const [boxCol, orderCol, itemCol, statusCol] = [col("묶음배송번호"), col("주문번호"), col("옵션ID"), col("쿠팡상태")];
+  if (boxCol < 0 || orderCol < 0 || itemCol < 0) return { items: [] as WingInvoiceItem[], skipped: [] as { label: string; reason: string }[], coupang: false };
+
+  const boxes = new Map<string, MatchedInvoice[]>();
+  for (const r of results) {
+    const box = r.order.raw[boxCol] ?? "";
+    if (box) boxes.set(box, [...(boxes.get(box) ?? []), r]);
+  }
+
+  const items: WingInvoiceItem[] = [];
+  const skipped: { label: string; reason: string }[] = [];
+  for (const [box, rows] of boxes) {
+    const label = `${rows[0].order.receiver} · ${rows.map((r) => [r.order.productName, r.order.optionName].filter(Boolean).join(" ")).join(", ")}`;
+    const invoices = new Set(rows.map((r) => r.invoice));
+    const code = COUPANG_COURIER_CODES[rows[0].courier];
+    const reason = rows.some((r) => r.status !== "ok")
+      ? "확인 필요·회신 없는 상품이 같은 상자에 있음"
+      : invoices.size > 1
+        ? "한 상자에 송장이 여러 개(분리배송) — 쿠팡 윙에서 직접"
+        : !code
+          ? `쿠팡에서 쓰는 택배사 코드를 모름(${rows[0].courier || "택배사 없음"})`
+          : "";
+    if (reason) {
+      skipped.push({ label, reason });
+      continue;
+    }
+    for (const r of rows) {
+      items.push({
+        shipmentBoxId: box,
+        orderId: r.order.raw[orderCol] ?? "",
+        vendorItemId: r.order.raw[itemCol] ?? "",
+        deliveryCompanyCode: code,
+        invoiceNumber: r.invoice,
+        accept: (r.order.raw[statusCol] ?? "") === "ACCEPT",
+      });
+    }
+  }
+  return { items, skipped, coupang: true };
+}

@@ -96,3 +96,65 @@ describe("쿠팡 발주서 → 주문 표", () => {
     assert.equal(order.payAmount, 50000);
   });
 });
+
+describe("공급처 송장 회신 → 쿠팡 송장 등록", () => {
+  // 실제 거래처 회신 양식(어드민플러스)의 머리글 순서 그대로
+  const REPLY_HEADERS = ["주문일자", "어드민플러스주문번호", "상품주문번호", "거래처주문번호", "상품명", "옵션", "수량", "주문자", "주문자연락처1", "주문자연락처2", "수령인", "수령인연락처2", "수령인연락처1", "우편번호", "주소", "배송메모", "택배사", "운송장번호", "단가", "공급가", "배송비", "주문상태"];
+  const reply = (orderNo: string, name: string, courier: string, invoice: string) =>
+    ["2026-12-15", "X1", "X1-123", orderNo, "오징어", "", "1", name, "0502-0000-1111", "", name, "", "0502-0000-1111", "00000", "주소", "", courier, invoice, "1000", "1000", "0", "배송완료"];
+
+  it("거래처주문번호로 맞추고, 상자 단위로 쿠팡 요청을 만들며 애매한 상자는 뺀다", async () => {
+    const { orderSheetsToTable, buildWingInvoices } = await import("./coupangWing.ts");
+    const { detectMapping, detectInvoiceMapping, toOrders, matchInvoices } = await import("./orders.ts");
+    const box = (shipmentBoxId: string, orderId: string, status: string, name: string, items: string[]): WingOrderSheet => ({
+      shipmentBoxId,
+      orderId,
+      status,
+      receiver: { name, safeNumber: "0502-0000-1111", addr1: "주소" },
+      orderItems: items.map((vendorItemId) => ({ vendorItemId, sellerProductName: "오징어", sellerProductItemName: vendorItemId, shippingCount: 1 })),
+    });
+    const table = orderSheetsToTable([
+      box("640000000000000001", "2100000000001", "ACCEPT", "김*수", ["111", "112"]), // 상품 2개 한 상자, 이름 가림
+      box("640000000000000002", "2100000000002", "INSTRUCT", "박영희", ["121"]),
+      box("640000000000000003", "2100000000003", "INSTRUCT", "이민호", ["131"]), // 회신 없음
+      box("640000000000000004", "2100000000004", "INSTRUCT", "최하나", ["141"]), // 모르는 택배사
+    ]);
+    const orders = toOrders(table.slice(1), detectMapping(table[0]));
+    const mapping = detectInvoiceMapping(REPLY_HEADERS);
+    assert.equal(mapping.orderNo, 3, "거래처주문번호를 주문번호로");
+    assert.equal(mapping.phone, 12, "수령인연락처1을 연락처로");
+
+    const { results } = matchInvoices(
+      orders,
+      [reply("2100000000001", "김민수", "CJ대한통운", "602086386750"), reply("2100000000002", "박영희", "롯데", "300000010634"), reply("2100000000004", "최하나", "무슨택배", "1234567890")],
+      mapping,
+    );
+    assert.deepEqual(results.map((r) => r.status), ["ok", "ok", "ok", "missing", "ok"]);
+
+    const { items, skipped, coupang } = buildWingInvoices(results, table[0]);
+    assert.equal(coupang, true);
+    assert.deepEqual(items, [
+      { shipmentBoxId: "640000000000000001", orderId: "2100000000001", vendorItemId: "111", deliveryCompanyCode: "CJGLS", invoiceNumber: "602086386750", accept: true },
+      { shipmentBoxId: "640000000000000001", orderId: "2100000000001", vendorItemId: "112", deliveryCompanyCode: "CJGLS", invoiceNumber: "602086386750", accept: true },
+      { shipmentBoxId: "640000000000000002", orderId: "2100000000002", vendorItemId: "121", deliveryCompanyCode: "HYUNDAI", invoiceNumber: "300000010634", accept: false },
+    ]);
+    assert.equal(skipped.length, 2);
+    assert.match(skipped.find((s) => s.label.startsWith("이민호"))!.reason, /회신 없는/);
+    assert.match(skipped.find((s) => s.label.startsWith("최하나"))!.reason, /택배사 코드/);
+  });
+
+  it("쿠팡 주문이 아니면(묶음배송번호·옵션ID 열 없음) 보내지 않는다", async () => {
+    const { buildWingInvoices } = await import("./coupangWing.ts");
+    assert.equal(buildWingInvoices([], ["주문번호", "수취인명"]).coupang, false);
+  });
+
+  it("18자리 배송번호를 자릿수 그대로 읽고 정수로 보낸다", async () => {
+    const { parseIds, stringifyIds } = await import("./server/coupangWing.ts");
+    const parsed = parseIds('{"data":[{"shipmentBoxId":640000000000000001,"orderId":2100000000001}]}') as { data: { shipmentBoxId: string }[] };
+    assert.equal(parsed.data[0].shipmentBoxId, "640000000000000001");
+    assert.equal(
+      stringifyIds({ vendorId: "A1", shipmentBoxIds: ["640000000000000001", "640000000000000002"], dto: [{ shipmentBoxId: "640000000000000001", invoiceNumber: "602086386750" }] }),
+      '{"vendorId":"A1","shipmentBoxIds":[640000000000000001,640000000000000002],"dto":[{"shipmentBoxId":640000000000000001,"invoiceNumber":"602086386750"}]}',
+    );
+  });
+});

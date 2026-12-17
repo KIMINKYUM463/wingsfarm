@@ -67,7 +67,7 @@ export function CoupangOrderLoader({ onLoad }: { onLoad: (table: LoadedTable) =>
       </div>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <p className="text-xs text-stone-500">
-        이미 발송한 주문은 빠져요. 송장 등록은 아직 자동이 아니라서, 송장 회신 탭에서 만든 파일을 쿠팡 윙에 올려 주세요.
+        이미 발송한 주문은 빠져요. 공급처 송장을 받으면 다시 가져온 뒤 송장 회신 탭에서 쿠팡에 바로 등록할 수 있어요.
       </p>
     </div>
   );
