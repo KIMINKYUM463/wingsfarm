@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge, Button, Card, Field, Notice, Select, Stat, Table } from "@/components/ui";
 import { downloadBlob } from "@/lib/file";
 import { toDateKey } from "@/lib/format";
@@ -32,7 +32,7 @@ const STATUS: Record<InvoiceStatus, { label: string; tone: "good" | "warn" | "lo
   missing: { label: "회신 없음", tone: "loss" },
 };
 
-export function InvoiceMatcher({ orders, headers }: { orders: Order[]; headers: string[] }) {
+export function InvoiceMatcher({ orders, headers, orderLoader }: { orders: Order[]; headers: string[]; orderLoader?: ReactNode }) {
   const [replies, setReplies] = useState<LoadedTable[]>([]);
   const [badFiles, setBadFiles] = useState<string[]>([]);
   const [courier, setCourier] = useState(COURIER_OPTIONS[0]);
@@ -60,7 +60,7 @@ export function InvoiceMatcher({ orders, headers }: { orders: Order[]; headers: 
 
   return (
     <div className="space-y-5">
-      <Card title="공급처 송장 회신 불러오기">
+      <Card title="1. 거래처 송장 파일 올리기">
         <TableLoader multiple onLoad={addReplies} hint="공급처마다 받은 회신 파일을 한꺼번에 올려도 돼요. 송장번호 열만 있으면 됩니다." />
         {badFiles.length > 0 && (
           <Notice tone="loss" className="mt-3">
@@ -77,7 +77,9 @@ export function InvoiceMatcher({ orders, headers }: { orders: Order[]; headers: 
         )}
       </Card>
 
-      {replies.length > 0 && (
+      {orderLoader}
+
+      {replies.length > 0 && orders.length > 0 && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="준비됨" value={`${count("ok")}건`} tone="good" />
