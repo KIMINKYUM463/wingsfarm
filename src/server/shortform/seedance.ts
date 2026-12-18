@@ -41,7 +41,17 @@ function lookOf(product: Record<string, unknown>) {
 
 /** 사람이 나온 사진을 넣으면 시댄스가 '실제 인물일 수 있다'(E005)며 막는다.
  * 그래서 사람은 글로만 설명하고, 상품 사진만 참고 이미지로 넣는다. */
-async function seedancePerson(prompt: string, productImages: string[], duration: number) {
+async function seedancePerson(prompt: string, productImages: string[], duration: number): Promise<string> {
+  try {
+    return await seedanceOnce(prompt, productImages, duration);
+  } catch (err) {
+    // Replicate 쪽에서 중간에 끊긴 건(code: PA) 한 번 더 시도해요.
+    if (!/interrupted|code: PA/i.test(String(err))) throw err;
+    return seedanceOnce(prompt, productImages, duration);
+  }
+}
+
+async function seedanceOnce(prompt: string, productImages: string[], duration: number) {
   return asUrl(
     await runReplicate(
       SEEDANCE,

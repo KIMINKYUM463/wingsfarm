@@ -726,10 +726,27 @@ async function burnPunch(video: string, word: string, outPath: string, seconds: 
 }
 
 /** 영상에 이미 있는 목소리(시댄스)를 유지하고 자막만 얹는다 */
-async function muxVideoAudio(video: string, captionPng: string | null, outPath: string, seconds: number) {
+type TimedCaption = { path: string; from: number; to: number };
+
+async function muxVideoAudio(video: string, captionPng: string | TimedCaption[] | null, outPath: string, seconds: number) {
   const y = Math.round(H * 0.72);
   const af = alignAudioFilter();
   const t = String(Math.max(0.5, seconds));
+  if (Array.isArray(captionPng)) {
+    if (!captionPng.length) return muxVideoAudio(video, null, outPath, seconds);
+    // 대사 순서대로 자막을 한 장씩 그 시간에만 띄워요
+    const inputs = captionPng.flatMap((c) => ['-framerate', String(CLIP_FPS), '-loop', '1', '-t', t, '-i', c.path]);
+    let chain = '[0:v]format=yuv420p[v0]';
+    captionPng.forEach((c, i) => {
+      chain += `;[${i + 1}:v]format=rgba[c${i}];[v${i}][c${i}]overlay=(W-w)/2:${y}:format=auto:enable='between(t,${c.from.toFixed(2)},${c.to.toFixed(2)})'[v${i + 1}]`;
+    });
+    chain += `;[v${captionPng.length}]format=yuv420p[out];[0:a]${af}[a]`;
+    await ffmpeg(
+      ['-y', '-i', video, ...inputs, '-filter_complex', chain, '-map', '[out]', '-map', '[a]', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'flac', '-t', t, '-movflags', '+faststart', outPath],
+      120_000,
+    );
+    return;
+  }
   if (!captionPng) {
     await ffmpeg(
       [
@@ -1081,13 +1098,23 @@ async function renderVideo(
           videoForMux = punched;
           await log(`강조 글자: ${word}`);
         }
-        // 15초 내내 한 장으로 떠 있으므로 첫 문장만 (줄바꿈은 renderCaptionPng가 한다)
-        const capText = script.split(/(?<=[.!?])\s+/)[0] ?? '';
-        const capBuf = capText ? await renderCaptionPng(capText, W) : null;
-        const capPath = capBuf ? path.join(dir, 'ucc-cap.png') : null;
-        if (capBuf && capPath) await writeFile(capPath, capBuf);
+        // 대사를 문장으로 나눠 글자 수만큼 시간을 나눠 차례로 띄워요 (줄바꿈은 renderCaptionPng가 한다)
+        const lines = script.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+        const total = lines.reduce((n, x) => n + x.length, 0) || 1;
+        const caps: TimedCaption[] = [];
+        let at = 0;
+        for (const [i, line] of lines.entries()) {
+          const to = i === lines.length - 1 ? ucc.seconds : at + (ucc.seconds * line.length) / total;
+          const buf = await renderCaptionPng(line, W);
+          if (buf) {
+            const capPath = path.join(dir, `ucc-cap${i}.png`);
+            await writeFile(capPath, buf);
+            caps.push({ path: capPath, from: at, to });
+          }
+          at = to;
+        }
         const clip = path.join(dir, 'ucc-final.mp4');
-        await muxVideoAudio(videoForMux, capPath, clip, ucc.seconds);
+        await muxVideoAudio(videoForMux, caps, clip, ucc.seconds);
         const tight = path.join(dir, 'ucc-tight.mp4');
         await trimClipEdges(clip, tight);
         let finished = tight;
