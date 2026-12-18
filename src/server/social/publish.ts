@@ -73,11 +73,19 @@ export function disconnect(p: 'youtube' | 'tiktok') {
 }
 
 /* ---------- 파일 ---------- */
-const MEDIA_PREFIX = '/api/shortform/media/output/';
+/** 완성 영상이 놓이는 곳: 파이썬 스튜디오(shortform/output)와 웹 렌더(저장소 files/shortform/output) */
+const VIDEO_ROOTS = (): [string, string][] => [
+  ['/api/shortform/media/output/', shortformRoots().output],
+  [
+    '/api/lever/storage/shortform/output/',
+    path.join(process.env.LEVER_DATA_DIR || path.join(process.cwd(), '.data', 'detail-page'), 'files', 'shortform', 'output'),
+  ],
+];
 export function resolveVideo(file: string) {
-  if (!file.startsWith(MEDIA_PREFIX)) return null;
-  const base = path.resolve(shortformRoots().output);
-  const rel = file.slice(MEDIA_PREFIX.length).split('/').map(decodeURIComponent);
+  const root = VIDEO_ROOTS().find(([prefix]) => file.startsWith(prefix));
+  if (!root) return null;
+  const base = path.resolve(root[1]);
+  const rel = file.slice(root[0].length).split('?')[0].split('/').map(decodeURIComponent);
   const target = path.resolve(base, ...rel);
   if (!target.startsWith(base + path.sep) || path.extname(target).toLowerCase() !== '.mp4') return null;
   return existsSync(target) && statSync(target).isFile() ? target : null;

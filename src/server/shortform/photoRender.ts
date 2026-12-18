@@ -38,6 +38,10 @@ import {
   type SfJob,
 } from '@/server/shortform/webStore';
 
+/** 'YYYY-MM-DD HH:mm' 로컬 시각 (파이썬 스튜디오 time.strftime 과 같은 형식) */
+export const localStamp = (d = new Date()) =>
+  new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace('T', ' ');
+
 const ROLE_KIND: Record<string, string> = {
   HOOK: 'HOOK',
   TIP: 'TIP',
@@ -1397,7 +1401,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
       const files = await renderCards(tpl, product as unknown as Record<string, unknown>, fields, photo, job, log);
       await patchJob(jobId, {
         status: 'done',
-        finished: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        finished: localStamp(),
         result: { type: 'cards', files },
         fidelity: null,
         used_ai: false,
@@ -1421,7 +1425,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
         const url = await saveOutputMp4(fileName, mp4);
         await patchJob(jobId, {
           status: 'done',
-          finished: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          finished: localStamp(),
           result: { type: 'video', file: url, script: '' },
           fidelity: null,
           used_ai: mode === 'ai',
@@ -1442,7 +1446,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
     );
     await patchJob(jobId, {
       status: 'done',
-      finished: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      finished: localStamp(),
       result: { type: 'video', file: url, script, sources },
       fidelity: null,
       used_ai: usedAi,
@@ -1452,7 +1456,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
     await patchJob(jobId, {
       status: 'error',
       error: err instanceof Error ? err.message : '만드는 중 문제가 생겼어요',
-      finished: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      finished: localStamp(),
     });
   }
 }

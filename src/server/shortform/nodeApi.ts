@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chatEdit, cloneDraft, draftFields, hookVariants, lintTexts, postPack } from '@/server/shortform/copywriter';
-import { enqueueWebJob } from '@/server/shortform/photoRender';
+import { enqueueWebJob, localStamp } from '@/server/shortform/photoRender';
 import { hasAiSceneProvider, replicateToken } from '@/server/shortform/aiScene';
 import { geminiApiKey } from '@/server/shortform/geminiTts';
 import {
@@ -469,7 +469,7 @@ export async function handleShortformNode(
           mode: String(params.mode || 'photo'),
           fields: (params.fields as Record<string, unknown>) || {},
           status: 'queued',
-          created: stamp.toISOString().slice(0, 16).replace('T', ' '),
+          created: localStamp(stamp),
           log: ['대기열에 넣었어요 (웹 엔진)'],
           result: null,
         };

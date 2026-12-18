@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-6-astra";
 /** 썸네일 이미지 생성 (images.edit / generate) */
-export const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1";
+export const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2";
 
 export const errorResponse = (message: string, status: number) => Response.json({ error: message }, { status });
 

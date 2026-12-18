@@ -28,5 +28,7 @@ describe("숏폼 업로드", () => {
     assert.equal(resolveVideo("/api/shortform/media/output/../../package.json"), null);
     assert.equal(resolveVideo("/api/shortform/media/output/%2E%2E/%2E%2E/x.mp4"), null);
     assert.equal(resolveVideo("/etc/passwd"), null);
+    assert.equal(resolveVideo("/api/lever/storage/shortform/output/../../settings.json"), null);
+    assert.equal(resolveVideo("/api/lever/storage/shortform/output/%2E%2E/x.mp4"), null);
   });
 });
