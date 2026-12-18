@@ -11,6 +11,7 @@ export const ENV_GROUPS = {
   youtubeUpload: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
   instagram: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_USER_ID"],
   tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REDIRECT_URI"],
+  replicate: ["REPLICATE_API_TOKEN"],
   supabase: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
   passwordLock: ["APP_PASSWORD"],
 } as const;
