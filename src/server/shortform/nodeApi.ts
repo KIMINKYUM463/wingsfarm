@@ -46,7 +46,7 @@ const ORDER = [
 ];
 
 const SCENES = [
-  { id: 'ai:hook', label: '대표 컷 (반 가르기·요리)', cost: true },
+  { id: 'ai:hook', label: '대표 컷 (클로즈업·요리)', cost: true },
   { id: 'ai:detail', label: '껍질·표면 클로즈업', cost: true },
   { id: 'ai:crave', label: '먹음직스러운 한 입', cost: true },
   { id: 'ai:hero', label: '상자·진열 전체 컷', cost: true },
@@ -69,8 +69,10 @@ const VOICES = [
 
 const MOODS = ['밝은', '경쾌한', '잔잔한', '시장활기', '없음'];
 
+/** 웹(Node) 엔진이 기본. 예전 Python 스튜디오 엔진은 SHORTFORM_ENGINE=python 일 때만 쓴다
+ * (Python 엔진에는 농부 소개·UCC·CC 영상이 없고 상품·작업 목록도 따로 저장된다). */
 export function isShortformServerless(): boolean {
-  return Boolean(process.env.VERCEL) || process.env.SHORTFORM_FORCE_NODE === '1';
+  return Boolean(process.env.VERCEL) || process.env.SHORTFORM_ENGINE !== 'python';
 }
 
 function shortformRoot() {

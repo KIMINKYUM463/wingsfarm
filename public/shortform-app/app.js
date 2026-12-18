@@ -466,8 +466,8 @@ async function renderMake() {
           </div>
           ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
           ${assetsPanelHtml(M.info)}
-          <div class="plan-cta"><div><b>한 편씩 말고, 일주일치를 한 번에</b><div class="muted">Claude가 분석해 둔 레퍼런스 중 이 상품에 맞는 5편을 골라 요일별로 기획하고 모두 만들어요.</div></div>
-            <button class="btn yellow" id="plan-btn">✨ 일주일치 기획하기</button></div>
+          ${S.boot.engine === "web" ? "" : `<div class="plan-cta"><div><b>한 편씩 말고, 일주일치를 한 번에</b><div class="muted">Claude가 분석해 둔 레퍼런스 중 이 상품에 맞는 5편을 골라 요일별로 기획하고 모두 만들어요.</div></div>
+            <button class="btn yellow" id="plan-btn">✨ 일주일치 기획하기</button></div>`}
           ${M.info.real_photo === false ? `<div class="lint" style="margin-top:8px"><b>⚠ 올린 이미지가 실제 사진이 아니라 그림(일러스트)으로 보여요.</b><div>AI 장면이 실물과 달라질 수 있어요. 휴대폰으로 찍은 실제 상품 사진을 올리면 훨씬 정확해요.</div></div>` : ""}` : ""}
         </section>
 
@@ -1144,7 +1144,6 @@ function updatePreview() {
   };
 }
 
-function usedSources() { return [...new Set(buildScenes().map((s) => s.src).filter(Boolean))]; }
 
 function updateCost() {
   const M = S.make, el = $("#cost"); if (!el) return;
@@ -1168,7 +1167,8 @@ function updateCost() {
     return;
   }
   const cached = new Set((M.info && M.info.cached) || []);
-  const ai = usedSources().filter((s) => s.startsWith("ai:")).map((s) => s.slice(3));
+  // 서버는 같은 장면 종류라도 장면마다 하나씩 만든다 → 장면 수로 센다
+  const ai = buildScenes().map((s) => s.src).filter((s) => s && s.startsWith("ai:")).map((s) => s.slice(3));
   const fresh = ai.filter((s) => !cached.has(s));
   const label = (id) => (S.boot.scenes.find((x) => x.id === "ai:" + id) || {}).label || id;
   el.innerHTML = `AI 장면 ${ai.length}개 사용 · <b>새로 만들 장면 ${fresh.length}개</b>${fresh.length ? ` (${fresh.map(label).map(esc).join(", ")}) · 예상 비용 약 ${(fresh.length * 800).toLocaleString()}원` : " · 추가 비용 없음"}<br>
@@ -1286,6 +1286,7 @@ function resultHtml(j) {
     <div>
       <div class="status done">✓ 완성${j.used_ai ? " · AI 장면 새로 생성됨" : ""}</div>
       <p class="muted">${esc(j.product)} · ${esc(j.template_name)} · ${esc(j.finished || "")}</p>
+      ${(r.warnings || []).length ? `<div class="lint"><b>⚠ 일부 장면은 계획대로 만들지 못했어요</b>${r.warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</div>` : ""}
       <div class="cta-row">
         <a class="btn primary" href="${r.file}" download>영상 저장 (mp4)</a>
         <button class="btn yellow" id="post-btn">📋 올릴 글 만들기</button>

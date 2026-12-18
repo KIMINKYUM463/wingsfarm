@@ -8,6 +8,7 @@ import 'server-only';
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { wrapCaption } from '@/server/shortform/captionText';
 
 const FONT_FAMILY = 'WingsCaption';
 const FONT_PATH = path.join(process.cwd(), 'assets', 'fonts', 'Pretendard-Bold.otf');
@@ -28,19 +29,21 @@ async function ensureFont() {
   return fontReady;
 }
 
-/** 하단 자막 박스 PNG (반투명 검정 배경 + 흰 글씨) */
-export async function renderCaptionPng(text: string, videoWidth: number): Promise<Buffer | null> {
+/** 하단 자막 박스 PNG (반투명 검정 배경 + 흰 글씨). 길면 단어 단위로 여러 줄로 나눈다 */
+export async function renderCaptionPng(text: string, videoWidth: number, wrapAt = 16): Promise<Buffer | null> {
   if (!(await ensureFont()) || !text.trim()) return null;
-  const fontSize = Math.min(Math.round(videoWidth * 0.062), Math.floor((videoWidth * 0.82) / Math.max(1, Array.from(text).length)));
+  const lines = wrapCaption(text, wrapAt);
+  const longest = Math.max(...lines.map((l) => Array.from(l).length));
+  const fontSize = Math.min(Math.round(videoWidth * 0.062), Math.floor((videoWidth * 0.82) / Math.max(1, longest)));
   const padX = Math.round(fontSize * 0.55);
   const padY = Math.round(fontSize * 0.45);
+  const lineH = Math.ceil(fontSize * 1.25);
   const canvas = createCanvas(8, 8);
   const measure = canvas.getContext('2d');
   measure.font = `700 ${fontSize}px "${FONT_FAMILY}"`;
-  const textW = Math.ceil(measure.measureText(text).width);
-  const textH = Math.ceil(fontSize * 1.25);
+  const textW = Math.ceil(Math.max(...lines.map((l) => measure.measureText(l).width)));
   const width = textW + padX * 2;
-  const height = textH + padY * 2;
+  const height = lineH * lines.length + padY * 2;
   const out = createCanvas(width, height);
   const ctx = out.getContext('2d');
   ctx.clearRect(0, 0, width, height);
@@ -49,8 +52,8 @@ export async function renderCaptionPng(text: string, videoWidth: number): Promis
   ctx.font = `700 ${fontSize}px "${FONT_FAMILY}"`;
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillText(text, padX, height / 2);
+  ctx.textAlign = 'center';
+  lines.forEach((line, i) => ctx.fillText(line, width / 2, padY + lineH * (i + 0.5)));
   return out.toBuffer('image/png');
 }
 

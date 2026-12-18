@@ -1,4 +1,5 @@
-"""분위기별 배경음악: fal.ai 음악 생성(가사 없음)으로 한 번 만들어 studio/data/bgm/<분위기>.mp3 에 두고 계속 쓴다."""
+"""분위기별 배경음악: fal.ai(없으면 Replicate) 음악 생성(가사 없음)으로 한 번 만들어 studio/data/bgm/<분위기>.mp3 에 두고 계속 쓴다."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ MOODS = {
 MODELS = [("cassetteai/music-generator", lambda p: {"prompt": p, "duration": 40}, lambda r: r["audio_file"]["url"]),
           ("fal-ai/stable-audio-25/text-to-audio", lambda p: {"prompt": p, "seconds_total": 40}, lambda r: r["audio"]["url"])]
 
+REPLICATE_MODEL = ("stability-ai/stable-audio-2.5", lambda p: {"prompt": p, "duration": 40}, None)
+
 
 def get_bgm(mood):
     """분위기 이름 → mp3 경로. '없음'이거나 만들 수 없으면 None."""
@@ -28,13 +31,19 @@ def get_bgm(mood):
     out = BGM / f"{mood}.mp3"
     if out.exists():
         return out
-    import fal_client
-    for model, args, url_of in MODELS:
+    models = list(MODELS) if os.environ.get("FAL_KEY") else []
+    if sources._replicate_token():
+        models.append(REPLICATE_MODEL)
+    for model, args, url_of in models:
         try:
             print(f"    배경음악 생성: {mood} ({model})", flush=True)
-            r = fal_client.subscribe(model, arguments=args(MOODS[mood]))
+            if model == REPLICATE_MODEL[0]:
+                url = sources._replicate(model, args(MOODS[mood]))
+            else:
+                import fal_client
+                url = url_of(fal_client.subscribe(model, arguments=args(MOODS[mood])))
             wav = BGM / f"{mood}.wav"
-            sources._download(url_of(r), wav)
+            sources._download(url, wav)
             subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(wav), "-af", "loudnorm=I=-16",
                             "-b:a", "160k", str(out)], check=True)
             wav.unlink()

@@ -12,6 +12,9 @@ export const ENV_GROUPS = {
   instagram: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_USER_ID"],
   tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REDIRECT_URI"],
   replicate: ["REPLICATE_API_TOKEN"],
+  gemini: ["GEMINI_API_KEY"],
+  youtubeSearch: ["YOUTUBE_API_KEY"],
+  serpapi: ["SERPAPI_API_KEY"],
   supabase: ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"],
   passwordLock: ["APP_PASSWORD"],
 } as const;

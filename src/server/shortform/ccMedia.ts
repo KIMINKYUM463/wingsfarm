@@ -177,7 +177,6 @@ JSON만: {"videoId":"..."|null,"startSec":number,"reason":"한 줄"}`;
   try {
     const res = await client.chat.completions.create({
       model: OPENAI_MODEL,
-      temperature: 0.2,
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
     });

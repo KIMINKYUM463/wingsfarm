@@ -186,6 +186,16 @@ export function preset(tplName: string, p: Record<string, unknown>) {
   return base[tplName] ?? {};
 }
 
+/** 모델이 칸 값을 {text: …}·{say: …}·[…] 같은 모양으로 줄 때도 글만 꺼낸다 ('[object Object]' 방지) */
+function textOf(x: unknown): string {
+  if (x == null) return '';
+  if (Array.isArray(x)) return textOf(x[0]);
+  if (typeof x !== 'object') return String(x);
+  const o = x as Record<string, unknown>;
+  for (const k of ['text', 'say', 'line', 'value', 'content', 'caption']) if (typeof o[k] === 'string') return o[k] as string;
+  return textOf(Object.values(o).find((v) => typeof v === 'string') ?? '');
+}
+
 export function clean(tpl: Template, d: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   for (const f of tpl.fields ?? []) {
@@ -195,7 +205,7 @@ export function clean(tpl: Template, d: Record<string, unknown>) {
     if (f.type === 'list') {
       const arr = Array.isArray(v) ? v : [];
       v = arr
-        .map((x) => (Array.isArray(x) ? String(x[0] ?? '') : typeof x === 'object' && x ? String((x as { text?: string }).text ?? x) : String(x ?? '')))
+        .map(textOf)
         .map((s) => s.trim())
         .filter(Boolean)
         .slice(0, f.max ?? 4);
@@ -207,7 +217,7 @@ export function clean(tpl: Template, d: Record<string, unknown>) {
         v = null;
       }
     } else {
-      v = String(v ?? '').trim();
+      v = textOf(v).trim();
     }
     out[k] = v;
   }
@@ -225,7 +235,6 @@ async function askOpenAI(prompt: string): Promise<string> {
   if (!client) throw new Error('OPENAI_API_KEY 없음');
   const res = await client.chat.completions.create({
     model: OPENAI_MODEL,
-    temperature: 0.4,
     messages: [{ role: 'user', content: prompt }],
   });
   const text = res.choices[0]?.message?.content;
@@ -495,6 +504,7 @@ const RISKY: Array<[RegExp, string, string]> = [
   [/항암|암\s*(예방|에\s*좋)|당뇨|고혈압|치료|예방|완치|효능|약효/u, '효능·질병 표현은 일반 식품 광고에 쓰기 어려워요', '맛·식감·제철로 바꿔 주세요'],
   [/면역|해독|디톡스|다이어트|살\s*빠|항산화/u, '건강 기능 표현은 주의가 필요해요', '아삭·달콤 같은 감각 표현으로'],
   [/최고|최상|유일|1등|국내\s*최초/u, '최상급 표현은 근거가 필요해요', '가장 잘 나가요 정도로'],
+  [/무조건|100\s*%|백\s*퍼센트|백\s*프로/u, '단정 표현은 과장 광고로 보일 수 있어요', '대부분·거의 정도로'],
   [/무농약|유기농|친환경/u, '인증이 있을 때만 쓸 수 있어요', '산지에서 바로 보내요'],
 ];
 

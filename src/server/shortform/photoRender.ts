@@ -10,6 +10,7 @@ import { openaiClient } from '@/lib/server/openai';
 import { runInBackground } from '@/server/lever/background';
 import { ffmpeg, withTempDir } from '@/server/lever/media/ffmpeg';
 import { renderCaptionPng, renderPunchPng } from '@/server/lever/media/captionPng';
+import { punchWord } from '@/server/shortform/captionText';
 import { CLIP_FPS } from '@/server/lever/media/motion';
 import { existsSync, readFileSync } from 'node:fs';
 import { generateAiSceneVisual, hasAiSceneProvider } from '@/server/shortform/aiScene';
@@ -396,8 +397,9 @@ async function panPhoto(photo: string, outPath: string, seconds: number, seed = 
 
 /** CC 출처를 화면 하단에 작게 넣는다 */
 async function burnAttribution(video: string, credit: string, outPath: string, seconds: number) {
-  const label = `CC · ${credit.replace(/\n/g, ' ').slice(0, 56)}`;
-  const png = await renderCaptionPng(label, Math.round(W * 0.92));
+  const text = credit.replace(/\n/g, ' ').slice(0, 56);
+  const label = /^AI/.test(text) ? text : `CC · ${text}`;
+  const png = await renderCaptionPng(label, Math.round(W * 0.92), Infinity);
   if (!png) {
     const { copyFile } = await import('node:fs/promises');
     await copyFile(video, outPath);
@@ -682,12 +684,6 @@ async function fitClip(src: string, outPath: string, seconds: number, seed = 0, 
 }
 
 /** *별표* 단어, 없으면 문장 앞 여섯 글자. 참고 영상의 '아삭' '쏙' 자리 */
-function punchWord(say: string) {
-  const marked = say.match(/\*([^*]{1,8})\*/);
-  const raw = (marked?.[1] || say.replace(/\*/g, '')).replace(/[^\p{L}\p{N}]/gu, '');
-  return [...raw].slice(0, 6).join('');
-}
-
 /** 가운데 큰 글자. keepAudio면 농부 목소리를 유지한다 */
 async function burnPunch(video: string, word: string, outPath: string, seconds: number, keepAudio: boolean) {
   const png = await renderPunchPng(word, W);
@@ -1033,6 +1029,7 @@ async function renderVideo(
     if (!segs.length) throw new Error('만들 장면이 없어요. 초안을 다시 만들어 주세요.');
 
     const clips: string[] = [];
+    const warnings: string[] = [];
     const sceneDurs: number[] = [];
     const motionScenes: { video: string; audioFrom: string; say: string; kind: string; seconds: number; label?: string }[] = [];
     const place = producePlace(String(product.name || ''), String(product.category || ''));
@@ -1064,25 +1061,28 @@ async function renderVideo(
     }
 
     if (look === 'ucc') {
-      const script = segs
-        .map((s) => speakable(String(s.say || s.text || '')))
+      const rawScript = segs
+        .map((s) => String(s.say || s.text || '').trim())
         .filter(Boolean)
         .join(' ');
+      const script = speakable(rawScript);
       const who: UccWho = fields.ucc_who === 'woman' ? 'woman' : 'man';
       const role = uccRoleOf(fields, product);
       const ucc = await generateUccVideo(product, job.product, photoBuf, script, who, role, log, uploadFrame);
-      if (ucc) {
+      if ('error' in ucc) warnings.push(`UCC 인물 영상을 만들지 못해 산지 영상으로 대신했어요 (${ucc.error})`);
+      else {
         const pan = path.join(dir, 'ucc.mp4');
         await fitClip(ucc.path, pan, ucc.seconds, seed, 0, true);
         let videoForMux = pan;
-        const word = punchWord(script);
+        const word = punchWord(rawScript);
         if (word) {
           const punched = path.join(dir, 'ucc-punch.mp4');
           await burnPunch(pan, word, punched, ucc.seconds, true);
           videoForMux = punched;
           await log(`강조 글자: ${word}`);
         }
-        const capText = speakable(script).slice(0, 22);
+        // 15초 내내 한 장으로 떠 있으므로 첫 문장만 (줄바꿈은 renderCaptionPng가 한다)
+        const capText = script.split(/(?<=[.!?])\s+/)[0] ?? '';
         const capBuf = capText ? await renderCaptionPng(capText, W) : null;
         const capPath = capBuf ? path.join(dir, 'ucc-cap.png') : null;
         if (capBuf && capPath) await writeFile(capPath, capBuf);
@@ -1108,6 +1108,7 @@ async function renderVideo(
           script,
           usedAi: true,
           sources: [{ scene: 1, label: 'UCC', attribution: `AI · Seedance 2.5 UCC ${ucc.seconds}초` }],
+          warnings,
         };
       }
       await log(`UCC를 못 만들었어요. ${String(product.name || '상품')}은 ${placeName}에서, 대사에 맞는 장면으로 채워요`);
@@ -1139,7 +1140,7 @@ async function renderVideo(
 
       if (look === 'farmer') {
         const farm = await generateFarmerScene(product, job.product, photoBuf, say, dur, i, log, uploadFrame);
-        if (farm) {
+        if (!('error' in farm)) {
           dur = farm.seconds;
           await fitClip(farm.path, pan, dur, seed, i, true);
           keepAudio = true;
@@ -1149,6 +1150,7 @@ async function renderVideo(
           attribution = 'AI · Seedance 2.5 농부 소개';
         } else {
           await log(`장면${i + 1} 농부 소개 실패 → ${placeName} 영상으로`);
+          warnings.push(`장면 ${i + 1}: 농부 영상을 만들지 못해 ${placeName} 영상으로 대신했어요 (${farm.error})`);
           if (say && !textOnly) {
             await ttsToFile(say, au, voice);
             const audioDur = await probeDuration(au);
@@ -1225,14 +1227,14 @@ async function renderVideo(
           usedAi = true;
           visual = `AI영상:${source.slice(3)}`;
           filled = true;
-          attribution = `AI 생성 영상 · 예상 ${ai.seconds}s`;
+          attribution = 'AI 생성 영상';
         } else if (ai?.kind === 'image') {
           usedVisuals.add(ai.path);
           await panPhoto(ai.path, pan, dur, seed, i);
           usedAi = true;
           visual = `AI사진:${source.slice(3)}`;
           filled = true;
-          attribution = `AI 이미지 · ${dur.toFixed(1)}초 패닝`;
+          attribution = 'AI 생성 이미지';
         }
       }
 
@@ -1255,7 +1257,7 @@ async function renderVideo(
         attribution: attribution || undefined,
       });
       let videoForMux = pan;
-      const word = look === 'origin' || look === 'farmer' ? punchWord(say) : '';
+      const word = look === 'origin' || look === 'farmer' ? punchWord(String(seg.say || seg.text || '')) : '';
       if (word) {
         const punched = path.join(dir, `${String(i).padStart(2, '0')}_punch.mp4`);
         await burnPunch(pan, word, punched, dur, keepAudio);
@@ -1269,7 +1271,7 @@ async function renderVideo(
         videoForMux = credited;
       }
       const capText = speakable(seg.say || seg.text || '');
-      const capBuf = capText ? await renderCaptionPng(capText.slice(0, 22), W) : null;
+      const capBuf = capText ? await renderCaptionPng(capText, W) : null;
       const capPath = capBuf ? path.join(dir, `${String(i).padStart(2, '0')}_cap.png`) : null;
       if (capBuf && capPath) await writeFile(capPath, capBuf);
       const clip = path.join(dir, `${String(i).padStart(2, '0')}.mp4`);
@@ -1337,7 +1339,7 @@ async function renderVideo(
     const mp4 = await readFile(finished);
     const fileName = `${String(product.name || job.product)}_${job.id}.mp4`.replace(/[\\/:*?"<>|]+/g, '_');
     const url = await saveOutputMp4(fileName, mp4);
-    return { url, script: scriptLines.join('\n'), usedAi, sources };
+    return { url, script: scriptLines.join('\n'), usedAi, sources, warnings };
   });
 }
 
@@ -1434,7 +1436,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
       }
     }
 
-    const { url, script, usedAi, sources } = await renderVideo(
+    const { url, script, usedAi, sources, warnings } = await renderVideo(
       tpl,
       product as unknown as Record<string, unknown>,
       fields,
@@ -1447,7 +1449,7 @@ export async function runWebJob(jobId: string, templates: Record<string, Templat
     await patchJob(jobId, {
       status: 'done',
       finished: localStamp(),
-      result: { type: 'video', file: url, script, sources },
+      result: { type: 'video', file: url, script, sources, warnings },
       fidelity: null,
       used_ai: usedAi,
     });

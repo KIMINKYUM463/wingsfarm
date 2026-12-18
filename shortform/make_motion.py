@@ -52,7 +52,7 @@ def seal_scene_edges(scenes, run):
             [ffmpeg, "-y", "-i", str(src), "-vn", "-ac", "1", "-ar", "48000",
              "-af", "afade=t=in:d=0.012,areverse,afade=t=in:d=0.04,areverse",
              "-c:a", "pcm_s16le", str(dst)],
-            capture_output=True, text=True,
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         if r.returncode == 0 and dst.exists():
             sc["audio"] = dst.relative_to(MOTION / "public").as_posix()

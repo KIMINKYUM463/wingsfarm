@@ -61,7 +61,6 @@ JSON만: {"keep":["id"]}`;
   try {
     const res = await client.chat.completions.create({
       model: OPENAI_MODEL,
-      temperature: 0,
       messages: [{ role: 'user', content: prompt }],
       response_format: { type: 'json_object' },
     });

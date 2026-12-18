@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSupabaseStorage, isMissing } from './supabaseStorage.ts';
+import { createSupabaseStorage, fromStorageName, isMissing, toStorageName } from './supabaseStorage.ts';
 
 const config = { url: 'https://demo.supabase.co', key: 'test-key', bucket: 'detail-page' };
 
@@ -19,6 +19,17 @@ function fakeFetch(responses: Response[]) {
 const notFound = () => new Response(JSON.stringify({ statusCode: '404', error: 'not_found', message: 'Object not found' }), { status: 400 });
 
 describe('Supabase 저장소', () => {
+  it('한글 경로는 ASCII 키로 바꾸고 목록에서 되돌린다 (InvalidKey 방지)', async () => {
+    assert.equal(toStorageName('jobs.json'), 'jobs.json');
+    assert.match(toStorageName('사과_1218.mp4'), /^x--[0-9a-f]+$/);
+    assert.equal(fromStorageName(toStorageName('사과_1218.mp4')), '사과_1218.mp4');
+    const { impl, calls } = fakeFetch([new Response('ok'), new Response(JSON.stringify([{ name: toStorageName('사과.mp4'), id: '1' }]))]);
+    const storage = createSupabaseStorage(config, impl);
+    await storage.write('files/shortform/products/사과/info.json', '{}');
+    assert.doesNotMatch(decodeURIComponent(calls[0]!.url), /[^\x00-\x7f]/);
+    assert.deepEqual(await storage.list('files/shortform/output'), ['사과.mp4']);
+  });
+
   it('없는 파일·버킷 응답을 구분한다', () => {
     assert.equal(isMissing(404, ''), true);
     assert.equal(isMissing(400, '{"statusCode":"404","error":"Bucket not found"}'), true);
@@ -31,7 +42,7 @@ describe('Supabase 저장소', () => {
     const storage = createSupabaseStorage(config, impl);
     assert.equal((await storage.read('projects/한글 이름.json'))?.toString(), '{"a":1}');
     assert.equal(await storage.read('projects/none.json'), null);
-    assert.equal(calls[0].url, 'https://demo.supabase.co/storage/v1/object/authenticated/detail-page/projects/%ED%95%9C%EA%B8%80%20%EC%9D%B4%EB%A6%84.json');
+    assert.equal(calls[0].url, 'https://demo.supabase.co/storage/v1/object/authenticated/detail-page/projects/' + toStorageName('한글 이름.json'));
   });
 
   it('쓰기: 버킷이 없으면 만들고 다시 저장한다', async () => {

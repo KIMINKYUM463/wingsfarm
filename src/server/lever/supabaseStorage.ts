@@ -17,7 +17,17 @@ export const supabaseConfig = (): SupabaseConfig | null => {
 
 const LIST_PAGE = 1000;
 
-const encodePath = (relPath: string) => relPath.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+/** Supabase 키는 ASCII 일부 문자만 받고 한글은 거부한다(InvalidKey). 그런 경로 조각은 `x--`+UTF-8 hex로 바꿔 저장하고 목록에서 되돌린다 */
+const KEY_PREFIX = 'x--';
+export const toStorageName = (name: string) =>
+  /^[\w!\-.*'() &$@=;:+,?]+$/.test(name) && !name.startsWith(KEY_PREFIX) ? name : KEY_PREFIX + Buffer.from(name, 'utf8').toString('hex');
+export const fromStorageName = (name: string) =>
+  name.startsWith(KEY_PREFIX) && /^[0-9a-f]*$/.test(name.slice(KEY_PREFIX.length))
+    ? Buffer.from(name.slice(KEY_PREFIX.length), 'hex').toString('utf8')
+    : name;
+
+const storageKey = (relPath: string) => relPath.split('/').filter(Boolean).map(toStorageName).join('/');
+const encodePath = (relPath: string) => storageKey(relPath).split('/').map(encodeURIComponent).join('/');
 
 const contentTypeOf = (relPath: string) => (relPath.endsWith('.json') ? 'application/json' : 'application/octet-stream');
 
@@ -85,7 +95,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     const res = await call(`${base}/object/${config.bucket}`, {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prefixes: [relPath] }),
+      body: JSON.stringify({ prefixes: [storageKey(relPath)] }),
     });
     if (res.ok) return;
     const body = await res.text();
@@ -97,7 +107,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     const names: string[] = [];
     for (let offset = 0; ; offset += LIST_PAGE) {
       const res = await postJson(`${base}/object/list/${config.bucket}`, {
-        prefix: relDir,
+        prefix: storageKey(relDir),
         limit: LIST_PAGE,
         offset,
         sortBy: { column: 'name', order: 'asc' },
@@ -107,7 +117,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
         await fail('목록', res);
       }
       const page = (await res.json()) as { name: string; id: string | null }[];
-      names.push(...page.filter((item) => item.id !== null).map((item) => item.name));
+      names.push(...page.filter((item) => item.id !== null).map((item) => fromStorageName(item.name)));
       if (page.length < LIST_PAGE) return names;
     }
   }

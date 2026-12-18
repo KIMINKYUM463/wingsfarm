@@ -454,7 +454,7 @@ export async function resolveSmartVisual(
         path: ai.path,
         label: `AI영상:${shot}`,
         usedAi: true,
-        attribution: `AI 생성 영상 · 대본 맞춤 (~${ai.seconds}s)`,
+        attribution: 'AI 생성 영상',
       };
     }
     if (ai?.kind === 'image') {
@@ -464,7 +464,7 @@ export async function resolveSmartVisual(
         path: ai.path,
         label: `AI사진:${shot}`,
         usedAi: true,
-        attribution: `AI 생성 이미지 · ${ai.seconds}초 패닝`,
+        attribution: 'AI 생성 이미지',
       };
     }
   }

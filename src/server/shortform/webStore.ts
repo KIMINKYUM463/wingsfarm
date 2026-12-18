@@ -48,6 +48,8 @@ export type SfJob = {
     script?: string;
     /** 장면별 영상·사진 출처 (스톡/CC/AI/업로드) */
     sources?: Array<{ scene: number; label: string; attribution?: string }>;
+    /** 계획대로 못 만든 장면 안내 (예: 농부 영상 실패 → 산지 영상) */
+    warnings?: string[];
   };
   error?: string;
   fidelity?: null;

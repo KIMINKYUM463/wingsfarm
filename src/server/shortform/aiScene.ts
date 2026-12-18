@@ -146,8 +146,9 @@ function placeLook(place: ProducePlace): PlaceLook {
 const AI_SHOTS: Record<string, Record<string, ShotPair>> = {
   과일: {
     hook: [
-      'This {en} cut in half on a rustic wooden cutting board, fresh juicy flesh glistening, water droplets',
-      'A knife finishes slicing through and the halves fall open, juice glistens, slow push-in, slow motion',
+      // 반 가르기는 칼 없이 과일이 저절로 쪼개지는 영상이 나와서 통째 클로즈업으로 둔다
+      'Close-up of a whole fresh {en} on a farm crate, glossy skin with fresh water droplets, warm sunlight',
+      'Slow push-in, a water droplet runs down the skin, leaves sway softly behind',
     ],
     detail: [
       'Macro close-up of the skin of this {en} covered in fresh water droplets',

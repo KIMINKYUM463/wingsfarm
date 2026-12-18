@@ -81,7 +81,6 @@ def _openai(prompt, image=None):
     body = json.dumps({
         "model": OPENAI_MODEL,
         "messages": [{"role": "user", "content": content}],
-        "temperature": 0.4,
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://api.openai.com/v1/chat/completions",
