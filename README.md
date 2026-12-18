@@ -4,8 +4,13 @@
 
 ## 실행
 
+처음 받는 경우: Node.js 24 이상 설치 → 아래 순서대로.
+
 ```bash
-npm install
+git clone https://github.com/KIMINKYUM463/wingsfarm.git
+cd wingsfarm
+npm ci             # package-lock.json 그대로 설치 (npm install 도 됨)
+cp .env.example .env.local   # 키는 나중에 설정 → 연결 상태 화면에서 넣어도 됨
 npm run dev        # http://localhost:3000
 npm test           # 마진 계산·출고 지연 문구 단위 테스트 (Node 24 내장 러너)
 npm run typecheck  # 타입 검사
@@ -17,6 +22,11 @@ npm run lint
 - 상세페이지 제작은 **Gemini API 키**를 씁니다. 화면의 프로필 메뉴 → API 키 설정에서 등록(권장)하거나 `GEMINI_API_KEY`에 넣으세요. (선택: `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`, 저장 폴더 `LEVER_DATA_DIR`)
 - `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET`: 대시보드 트렌드, 키워드 분석의 추이·고객층 (데이터랩 쇼핑인사이트, 2027-06-30까지 개발자센터 키 사용 가능 → 이후 NAVER API HUB 키로 교체)
 - `NAVER_AD_API_KEY` / `NAVER_AD_SECRET_KEY` / `NAVER_AD_CUSTOMER_ID`: 키워드 분석의 월간 검색수·연관 키워드 (네이버 검색광고 API)
+- `COUPANG_VENDOR_ID` / `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY`: 발주 자동화의 쿠팡 주문 가져오기·송장 등록 (쿠팡 윙 Open API)
+- 숏폼 완성 영상 업로드(숏폼 Studio → 업로드): 유튜브 `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET`, 인스타 릴스 `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_USER_ID`, 틱톡 `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` / `TIKTOK_REDIRECT_URI` — 발급 방법은 `.env.example` 주석. 연결한 계정 토큰과 예약 목록은 `.data/social.json`(git 제외)에 저장되고, 예약 업로드는 이 PC에서 윙스팜이 켜져 있을 때 올라갑니다
+- 숏폼 스튜디오의 파이썬 기능(레퍼런스 분석 등)은 `shortform/설치방법.md` 참고 (Python 3.12·ffmpeg)
+
+> API 키(`.env.local`), 만든 결과(`.data/`, 보관함), 상품 사진·영상은 깃허브에 올라가지 않습니다. 각자 PC에서 키를 넣고 쓰면 됩니다.
 
 ### 배포할 때 (인터넷에 올리는 경우)
 - `APP_PASSWORD`를 설정하면 사이트 전체가 잠기고 비밀번호만 입력하는 로그인 화면(`/login`)이 뜹니다(`src/proxy.ts`). 비워 두면 잠금 없음.
