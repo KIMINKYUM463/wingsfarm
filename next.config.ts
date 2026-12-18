@@ -5,6 +5,8 @@ const isDev = process.env.NODE_ENV === "development";
 const nextConfig: NextConfig = {
   // 프로덕션만 React Compiler — 개발에 켜면 탭마다 Compiling이 크게 늘어난다
   reactCompiler: !isDev,
+  // 같은 사무실 네트워크의 다른 PC에서 개발 서버(http://내PC-IP:3000)에 접속할 수 있게 사설 IP 대역을 허용
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   // 네이티브 바이너리는 번들하지 않고 node_modules에서 그대로 불러온다 (ffmpeg 경로 계산·canvas 네이티브 바인딩)
   serverExternalPackages: ["ffmpeg-static", "@napi-rs/canvas"],
   // 큰 패키지는 쓰는 모듈만 불러 컴파일 범위를 줄인다
