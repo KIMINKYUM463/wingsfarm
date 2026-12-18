@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { MarketingHub } from "@/components/marketing/MarketingHub";
 import { StudioShell, type ImagePlan } from "@/components/marketing/StudioShell";
@@ -34,6 +34,7 @@ import {
   type MarketingResult,
 } from "@/lib/marketingAi";
 import { useAppStore } from "@/store/useAppStore";
+import { getSession, resetSessionResult, setSession, useMarketingSession } from "@/store/marketingSession";
 
 const BLOG_ART_DIRECTION = "Naver blog editorial food photography, natural light, clean plate";
 
@@ -60,7 +61,7 @@ function imageJobsFor(result: MarketingResult, hasProductImage: boolean): ImageJ
 }
 
 /** 콘텐츠 캘린더에서 /marketing?studio=threads&note=... 로 들어오면 해당 스튜디오를 연다. 숏폼은 /shortform 으로 보낸다. */
-const initialStudio = (): MarketingFormat | null => {
+const studioFromUrl = (): MarketingFormat | null => {
   const studio = new URLSearchParams(window.location.search).get("studio");
   if (studio === "shorts") {
     window.location.replace("/shortform");
@@ -76,12 +77,20 @@ export default function MarketingPage() {
 
   const product = useAppStore((s) => s.workingProduct);
   const setProduct = useAppStore((s) => s.setWorkingProduct);
-  const [open, setOpen] = useState<MarketingFormat | null>(initialStudio);
-  const [note, setNote] = useState(() => new URLSearchParams(window.location.search).get("note")?.slice(0, 300) ?? "");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<MarketingResult | null>(null);
-  const archiveIdRef = useRef<string | null>(null);
+  // 작업 상태는 페이지 밖 저장소에 둔다 — 다른 메뉴로 갔다 와도 생성이 이어진다
+  const { open, note, pending, error, result, productImage, images, imageStatus } = useMarketingSession();
+  const setOpen = (open: MarketingFormat | null) => setSession({ open });
+  const setNote = (note: string) => setSession({ note });
+  const setError = (error: string) => setSession({ error });
+  const setProductImage = (productImage: string) => setSession({ productImage });
+
+  // 캘린더 링크(?studio=&note=)로 들어오면 그 스튜디오를 연다
+  useEffect(() => {
+    const studio = studioFromUrl();
+    if (!studio) return;
+    const urlNote = new URLSearchParams(window.location.search).get("note")?.slice(0, 300);
+    setSession({ open: studio, ...(urlNote ? { note: urlNote } : {}) });
+  }, []);
 
   const [duration, setDuration] = useState<(typeof SHORTS_DURATIONS)[number]>(30);
   const [hookStyle, setHookStyle] = useState<(typeof SHORTS_HOOKS)[number]["id"]>("curiosity");
@@ -99,20 +108,10 @@ export default function MarketingPage() {
   const [liveStyle, setLiveStyle] = useState<(typeof LIVE_STYLES)[number]["id"]>("warm");
   const [adsGoal, setAdsGoal] = useState<(typeof ADS_GOALS)[number]["id"]>("click");
 
-  const [productImage, setProductImage] = useState("");
-  const [images, setImages] = useState<Record<number, string>>({});
-  const [imageStatus, setImageStatus] = useState<Record<number, ImageStatus>>({});
 
   const jobs = useMemo(() => (result ? imageJobsFor(result, Boolean(productImage)) : []), [result, productImage]);
 
-  const resetResult = () => {
-    setResult(null);
-    setError("");
-    setPending(false);
-    setImages({});
-    setImageStatus({});
-    archiveIdRef.current = null;
-  };
+  const resetResult = resetSessionResult;
 
   const openStudio = (f: MarketingFormat) => {
     // 숏폼은 shortform/ 스튜디오 코드를 그대로 쓴다
@@ -143,7 +142,9 @@ export default function MarketingPage() {
   const generateImage = async (job: ImageJob) => {
     const name = product.trim();
     const prompt = job.imagePrompt.trim() || `Photorealistic Korean farm produce photo of ${name}, appetizing, natural light, no text`;
-    setImageStatus((prev) => ({ ...prev, [job.key]: "pending" }));
+    const run = getSession().run;
+    const setStatus = (status: ImageStatus) => setSession((s) => ({ imageStatus: { ...s.imageStatus, [job.key]: status } }));
+    setStatus("pending");
     try {
       const res = await fetch("/api/marketing/carousel-image", {
         method: "POST",
@@ -160,19 +161,20 @@ export default function MarketingPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "이미지 생성 실패");
       const src = json.image as string;
-      setImages((prev) => ({ ...prev, [job.key]: src }));
-      setImageStatus((prev) => ({ ...prev, [job.key]: "done" }));
-      void tryPatchArchiveImage(archiveIdRef.current, job.key, src);
+      // 그사이 새로 만들었거나 닫았으면 버린다
+      if (getSession().run !== run) return;
+      setSession((s) => ({ images: { ...s.images, [job.key]: src } }));
+      setStatus("done");
+      void tryPatchArchiveImage(getSession().archiveId, job.key, src);
     } catch {
-      setImageStatus((prev) => ({ ...prev, [job.key]: "error" }));
+      if (getSession().run === run) setStatus("error");
     }
   };
 
   const remainingJobs = jobs.filter((j) => !images[j.key] && imageStatus[j.key] !== "pending");
 
-  const generateAllImages = async () => {
-    for (const job of remainingJobs) await generateImage(job);
-  };
+  // 장당 약 2분이 걸려 한꺼번에 요청한다 (시간당 이미지 한도 AI_IMAGE_LIMIT 안)
+  const generateAllImages = () => Promise.all(remainingJobs.map(generateImage));
 
   const retryImage = (key: number) => {
     const job = jobs.find((j) => j.key === key);
@@ -204,7 +206,8 @@ export default function MarketingPage() {
     const name = product.trim();
     if (!name) return setError("상품을 입력해 주세요.");
     resetResult();
-    setPending(true);
+    setSession({ pending: true });
+    const run = getSession().run;
     const format = open;
     try {
       const res = await fetch("/api/marketing", {
@@ -215,17 +218,19 @@ export default function MarketingPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
       const marketing = json as MarketingResult;
-      setResult(marketing);
-      archiveIdRef.current = await trySaveArchive({
+      if (getSession().run !== run) return;
+      setSession({ result: marketing });
+      const archiveId = await trySaveArchive({
         kind: "marketing",
         title: MARKETING_FORMAT_META[format].title,
         product: name,
         text: marketingToText(marketing),
       });
+      if (getSession().run === run) setSession({ archiveId });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "생성에 실패했습니다.");
+      if (getSession().run === run) setError(err instanceof Error ? err.message : "생성에 실패했습니다.");
     } finally {
-      setPending(false);
+      if (getSession().run === run) setSession({ pending: false });
     }
   };
 
@@ -319,7 +324,7 @@ export default function MarketingPage() {
       <MarketingHub product={product} setProduct={setProduct} inSeason={inSeason} onPick={openStudio} />
 
       {open && (
-        <StudioModal format={open} onClose={closeStudio}>
+        <StudioModal format={open} onClose={closeStudio} busy={pending || Object.values(imageStatus).includes("pending")}>
           <StudioShell
             format={open}
             input={inputByFormat[open]}

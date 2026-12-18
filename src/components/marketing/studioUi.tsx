@@ -186,11 +186,22 @@ export function TipList({ tips }: { tips: string[] }) {
   );
 }
 
-export function StudioModal({ format, onClose, children }: { format: MarketingFormat; onClose: () => void; children: ReactNode }) {
+export function StudioModal({
+  format,
+  onClose,
+  busy = false,
+  children,
+}: {
+  format: MarketingFormat;
+  onClose: () => void;
+  /** 생성 중이면 Esc로 닫히지 않는다 (✕로만) */
+  busy?: boolean;
+  children: ReactNode;
+}) {
   const meta = MARKETING_FORMAT_META[format];
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
@@ -198,17 +209,17 @@ export function StudioModal({ format, onClose, children }: { format: MarketingFo
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
-  }, [onClose]);
+  }, [onClose, busy]);
 
   return (
     <ToneCtx.Provider value={STUDIO_TONE[format]}>
-      <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-[#07140f]/50 p-3 backdrop-blur-md sm:p-6" onClick={onClose}>
+      <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-[#07140f]/50 p-3 backdrop-blur-md sm:p-6">
+        {/* 바깥 클릭으로는 닫지 않는다 — 생성 중 실수로 닫혀 다시 만들던 문제 (✕·Esc로만 닫기) */}
         <div
           role="dialog"
           aria-modal="true"
           aria-label={meta.title}
           className="flex max-h-[94vh] w-full max-w-6xl animate-pop-in flex-col overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_80px_-20px_rgba(0,0,0,0.4)] ring-1 ring-black/5"
-          onClick={(e) => e.stopPropagation()}
         >
           <header className={`relative shrink-0 overflow-hidden bg-linear-to-r ${meta.accent} px-6 py-6 text-white`}>
             <div className="pointer-events-none absolute -right-10 -top-16 size-48 rounded-full bg-white/15 blur-2xl" />

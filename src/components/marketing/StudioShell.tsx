@@ -5,6 +5,8 @@ import { CopyButton } from "@/components/ui";
 import { MARKETING_FORMAT_META, marketingToText, type MarketingFormat, type MarketingResult } from "@/lib/marketingAi";
 import { MarketingResultView, type ContentImages } from "./results";
 import { StudioLoading } from "./StudioLoading";
+import { downloadBlob } from "@/lib/file";
+import { dataUrlExt } from "@/lib/image";
 import { STUDIO_TONE } from "./studioUi";
 
 export interface ImagePlan {
@@ -68,7 +70,16 @@ export function StudioShell({
         {result && !pending && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-stone-400">보관함에 자동 저장됨</span>
-            <CopyButton text={marketingToText(result)} label="전체 복사" />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void downloadZip(meta.title, result, media)}
+                className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50"
+              >
+                ⬇ 내려받기{Object.keys(media.images).length || media.productImage ? " (글+사진)" : " (글)"}
+              </button>
+              <CopyButton text={marketingToText(result)} label="전체 복사" />
+            </div>
           </div>
         )}
         {result && !pending && imagePlan && imagePlan.total > 0 && <ImagePlanBar plan={imagePlan} />}
@@ -120,4 +131,18 @@ function ImagePlanBar({ plan }: { plan: ImagePlan }) {
       </button>
     </div>
   );
+}
+
+/** 글(.txt)과 지금까지 만든 사진을 zip 하나로 내려받는다. 사진 키 = 카드뉴스 장 번호 / 블로그 0=대표 */
+async function downloadZip(title: string, result: MarketingResult, media: ContentImages) {
+  const { default: JSZip } = await import("jszip");
+  const zip = new JSZip();
+  zip.file(`${title}.txt`, marketingToText(result));
+  const photo = (src: string) => src.slice(src.indexOf(",") + 1);
+  if (media.productImage) zip.file(`00_상품사진.${dataUrlExt(media.productImage)}`, photo(media.productImage), { base64: true });
+  for (const [key, src] of Object.entries(media.images)) {
+    const name = result.format === "blog" && key === "0" ? "00_대표사진" : `${key.padStart(2, "0")}_${result.format === "blog" ? "본문" : "장"}`;
+    zip.file(`${name}.${dataUrlExt(src)}`, photo(src), { base64: true });
+  }
+  downloadBlob(await zip.generateAsync({ type: "blob" }), `윙스팜-${title}.zip`);
 }
