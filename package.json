@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --import ./scripts/test-resolve.mjs --test \"src/**/*.test.ts\"",
     "migrate:supabase": "node --env-file=.env.local scripts/migrate-detail-page-to-supabase.ts"
   },
   "dependencies": {

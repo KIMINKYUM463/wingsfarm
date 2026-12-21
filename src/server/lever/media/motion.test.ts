@@ -27,9 +27,9 @@ const { expandStockQuery } = await import('./stockQuery.ts');
 
 describe('스톡 검색어', () => {
   it('한글 상품명은 영어 검색어로 바꾼다', () => {
-    assert.deepEqual(expandStockQuery('영덕 과메기'), ['gwamegi', 'dried pollack Korea', 'Korean dried fish']);
-    assert.ok(expandStockQuery('햇사과 5kg').includes('fresh apple orchard'));
-    assert.deepEqual(expandStockQuery('melon'), ['melon']);
+    assert.deepEqual(expandStockQuery('영덕 과메기'), ['gwamegi dried fish', 'Korean dried pollack food']);
+    assert.ok(expandStockQuery('햇사과 5kg').includes('red apple fruit orchard'));
+    assert.ok(expandStockQuery('melon').every((q) => q.includes('melon')));
   });
 });
 

@@ -3,7 +3,7 @@
  * 선택된 요소들로부터 Tool Panel 타입을 계산하는 유틸리티
  */
 
-import { ToggleState } from '@/shared/types/ui/toggles';
+import type { ToggleState } from '@/shared/types/ui/toggles';
 import { TOGGLE_STATES } from '@/shared/constants/ui/toggles';
 import type { KonvaElement } from '@/shared/types/konva';
 import { isImageElement } from './element-finder';
