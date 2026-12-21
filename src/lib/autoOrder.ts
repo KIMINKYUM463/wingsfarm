@@ -100,7 +100,7 @@ export interface Draft {
  * 쿠팡 결제완료 발주서 → 거래처 발주 묶음.
  * 이미 발주된(ordered 이상) 배송번호는 건너뛴다. 연결 안 된 옵션이 하나라도 있으면 unmatched로 남긴다.
  */
-export function buildDrafts(sheets: WingOrderSheet[], matches: Record<string, Match>, jobs: Record<string, Job>, now: string): Draft[] {
+export function buildDrafts(sheets: WingOrderSheet[], matches: Record<string, Match>, jobs: Record<string, Job>, now: string, links: Record<string, Match> = {}): Draft[] {
   const seen = new Set<string>();
   const out: Draft[] = [];
   for (const s of sheets) {
@@ -110,13 +110,15 @@ export function buildDrafts(sheets: WingOrderSheet[], matches: Record<string, Ma
     const prev = jobs[box];
     if (prev && !["unmatched", "failed"].includes(prev.state)) continue;
 
-    const items: JobItem[] = (s.orderItems ?? [])
-      .map((it) => ({ vendorItemId: String(it.vendorItemId ?? ""), name: [it.sellerProductName || it.vendorItemName, it.sellerProductItemName].filter(Boolean).join(" / "), qty: liveQty(it) }))
+    const items = (s.orderItems ?? [])
+      .map((it) => ({ vendorItemId: String(it.vendorItemId ?? ""), sellerProductId: String(it.sellerProductId ?? ""), name: [it.sellerProductName || it.vendorItemName, it.sellerProductItemName].filter(Boolean).join(" / "), qty: liveQty(it) }))
       .filter((it) => it.qty > 0);
+    // 옵션ID로 직접 연결한 게 먼저, 없으면 윙스팜에서 등록할 때 고른 거래처 상품(등록상품ID)
+    const matchOf = (it: (typeof items)[number]) => matches[it.vendorItemId] ?? links[it.sellerProductId];
     if (!items.length) continue;
 
-    const job: Job = { box, orderId: String(s.orderId), items, state: "unmatched", at: prev?.at ?? now, updated: now };
-    const missing = items.filter((it) => !matches[it.vendorItemId]);
+    const job: Job = { box, orderId: String(s.orderId), items: items.map(({ vendorItemId, name, qty }) => ({ vendorItemId, name, qty })), state: "unmatched", at: prev?.at ?? now, updated: now };
+    const missing = items.filter((it) => !matchOf(it));
     if (missing.length) {
       job.message = `연결 안 된 상품: ${missing.map((m) => m.name).join(", ")}`;
       out.push({ job });
@@ -130,7 +132,7 @@ export function buildDrafts(sheets: WingOrderSheet[], matches: Record<string, Ma
         receiver: { name: r.name ?? "", phone: r.safeNumber || r.receiverNumber || "", zip: r.postCode ?? "", addr1: r.addr1 ?? "", addr2: r.addr2 ?? "" },
         message: s.parcelPrintMessage ?? "",
         items: items.map((it) => {
-          const m = matches[it.vendorItemId];
+          const m = matchOf(it)!;
           return { code: m.code, optionCode: m.optionCode, qty: it.qty * Math.max(1, m.qty) };
         }),
       },

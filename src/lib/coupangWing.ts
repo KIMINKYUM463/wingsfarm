@@ -10,6 +10,8 @@ type Money = number | { units?: number; nanos?: number } | null | undefined;
 export interface WingOrderItem {
   /** 옵션ID (송장 등록에 필요) */
   vendorItemId?: number | string;
+  /** 등록상품ID — 윙스팜에서 등록한 상품이면 자동 발주 연결에 쓴다 */
+  sellerProductId?: number | string;
   sellerProductName?: string;
   /** 옵션명 */
   sellerProductItemName?: string;

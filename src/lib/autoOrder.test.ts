@@ -39,3 +39,11 @@ test("dueSlots: 꺼진 예약은 안 돌고, 지난 시각 중 오늘 안 돈 �
   assert.deepEqual(dueSlots(settings, { "order@08:00": "2026-12-21" }, now).map((d) => d.slot), ["invoice@18:00"]);
   assert.deepEqual(dueSlots({ ...settings, orderOn: false, invoiceOn: false }, {}, now), []);
 });
+
+test("buildDrafts: 윙스팜에서 등록한 상품은 등록상품ID 연결로 자동 발주", () => {
+  const s = sheet("B9", "999");
+  s.orderItems![0].sellerProductId = 555;
+  const links = { "555": { label: "사과", code: "200", optionCode: "", name: "사과", option: "", qty: 1 } };
+  const [d] = buildDrafts([s], {}, {}, "now", links);
+  assert.deepEqual(d.order?.items, [{ code: "200", optionCode: "", qty: 1 }]);
+});

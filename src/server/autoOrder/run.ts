@@ -16,6 +16,8 @@ import type { Supplier } from './types.ts';
 type Store = {
   settings: AutoSettings;
   matches: Record<string, Match>;
+  /** 윙스팜에서 등록한 쿠팡 상품(등록상품ID) → 거래처 상품 */
+  links: Record<string, Match>;
   jobs: Record<string, Job>;
   log: { at: string; text: string }[];
   lastRun: Record<string, string>;
@@ -25,7 +27,7 @@ const FILE = path.join(process.cwd(), '.data', 'auto-order.json');
 const KEEP_DAYS = 30;
 
 function load(): Store {
-  const empty: Store = { settings: { ...DEFAULT_SETTINGS }, matches: {}, jobs: {}, log: [], lastRun: {} };
+  const empty: Store = { settings: { ...DEFAULT_SETTINGS }, matches: {}, links: {}, jobs: {}, log: [], lastRun: {} };
   if (!existsSync(FILE)) return empty;
   try {
     const s = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Store>;
@@ -95,6 +97,11 @@ export function setMatch(vendorItemId: string, match: Match | null) {
   });
 }
 
+/** 상품 등록 때 고른 거래처 상품 — 그 상품의 주문은 옵션 연결 없이 자동 발주된다 */
+export function linkProduct(sellerProductId: string, match: Match) {
+  update((s) => void (s.links[sellerProductId] = { ...match, qty: Math.max(1, Math.round(match.qty) || 1) }));
+}
+
 let running: string | null = null;
 async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
   if (running) throw new Error(`이미 '${running}' 작업이 돌고 있어요. 끝난 뒤 다시 눌러 주세요.`);
@@ -118,7 +125,7 @@ export function runOrder(trigger = '버튼') {
     const now = new Date().toISOString();
     const sheets = await getWingSheets(dayAgo(7), kstNow().date, ['ACCEPT']);
     const s = load();
-    const drafts = buildDrafts(sheets, s.matches, s.jobs, now);
+    const drafts = buildDrafts(sheets, s.matches, s.jobs, now, s.links);
     const ready = drafts.filter((d) => d.order);
     const unmatched = drafts.length - ready.length;
 

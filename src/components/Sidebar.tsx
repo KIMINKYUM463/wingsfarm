@@ -35,6 +35,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/thumbnails", label: "썸네일 제조기", short: "썸네일", icon: "🖼️" },
       { href: "/detail-page", label: `${BRAND} 상세페이지`, short: "상세", icon: "📄" },
       { href: "/marketing", label: `${BRAND} 마케팅`, short: "마케팅", icon: "📣" },
+      { href: "/market-upload", label: "마켓 상품 등록", short: "등록", icon: "🛒" },
     ],
   },
   {
