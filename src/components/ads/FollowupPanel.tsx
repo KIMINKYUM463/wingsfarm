@@ -121,7 +121,7 @@ export function FollowupPanel({ views, reports, period, costMultiplier, onRemove
             {(["better", "flat", "worse"] as const).map((verdict) => (
               <div key={verdict} className="min-w-20 rounded-lg border border-stone-200 bg-white px-4 py-2.5 text-center">
                 <p className="text-xl font-semibold tabular-nums text-stone-900">{count(verdict)}</p>
-                <p className="text-[11px] text-stone-500">{VERDICT_STYLE[verdict].label}</p>
+                <p className="text-[length:calc(11px*var(--font-scale,1))] text-stone-500">{VERDICT_STYLE[verdict].label}</p>
               </div>
             ))}
           </div>
@@ -153,9 +153,9 @@ function FollowupCard({ followup: f, result: r, onRemove }: FollowupView & { onR
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold text-stone-900">{meta.label}</h3>
             {style ? (
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${style.chip}`}>{style.label}</span>
+              <span className={`rounded-full px-2 py-0.5 text-[length:calc(11px*var(--font-scale,1))] font-bold ${style.chip}`}>{style.label}</span>
             ) : (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">{r.status === "unsupported" ? "비교 불가" : "결과 대기"}</span>
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[length:calc(11px*var(--font-scale,1))] font-semibold text-amber-700">{r.status === "unsupported" ? "비교 불가" : "결과 대기"}</span>
             )}
           </div>
           <p className="mt-1 text-xs text-stone-400">
@@ -216,7 +216,7 @@ function CompareTable({ followup, before, after }: { followup: AdFollowup; befor
   const focus = FOLLOWUP_META[followup.kind].focus;
   return (
     <div className="mt-3 divide-y divide-stone-100 text-sm">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 pb-1.5 text-[11px] text-stone-400">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 pb-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
         <span>하루 평균</span>
         <span className="w-20 text-right">조치 전</span>
         <span className="w-20 text-right">조치 후</span>
@@ -277,7 +277,7 @@ function ReportTrend({ reports, period, costMultiplier, onRemove }: { reports: A
                       {dotted(s.from)}–{dotted(s.to).slice(5)}
                     </span>
                     <span className="ml-1.5 text-xs text-stone-400">{s.days}일</span>
-                    {current && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">이번 보고서</span>}
+                    {current && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-semibold text-amber-700">이번 보고서</span>}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {wonShort(d.cost)}
@@ -325,5 +325,5 @@ function ReportTrend({ reports, period, costMultiplier, onRemove }: { reports: A
 
 function Trend({ prev, value, direction }: { prev: number | undefined; value: number | null; direction: Direction }) {
   if (prev === undefined || value === null || prev === value) return null;
-  return <span className={`ml-1 text-[10px] ${deltaTone(direction, prev, value)}`}>{value > prev ? "▲" : "▼"}</span>;
+  return <span className={`ml-1 text-[length:calc(10px*var(--font-scale,1))] ${deltaTone(direction, prev, value)}`}>{value > prev ? "▲" : "▼"}</span>;
 }

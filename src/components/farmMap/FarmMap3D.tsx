@@ -152,7 +152,7 @@ export default function FarmMap3D({
         </div>
         <div className="text-slate-400">드래그 이동 · 오른쪽 드래그(또는 Ctrl) 회전 · 휠 확대</div>
       </div>
-      <p className="pointer-events-none absolute right-3 bottom-2 text-[10px] text-slate-500">경계: 통계청(2018, 공공누리 1유형)</p>
+      <p className="pointer-events-none absolute right-3 bottom-2 text-[length:calc(10px*var(--font-scale,1))] text-slate-500">경계: 통계청(2018, 공공누리 1유형)</p>
     </div>
   );
 }

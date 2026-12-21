@@ -222,7 +222,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
               <Field label="참고 메모 (선택)" hint="예: 선물용 3kg, 해남산, 백화점 납품용">
                 <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 점" />
               </Field>
-              <p className="mt-2 text-[11px] text-stone-400">AI도 [산지직송] 국내산 … 형식으로 추천합니다.</p>
+              <p className="mt-2 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">AI도 [산지직송] 국내산 … 형식으로 추천합니다.</p>
               <Button className="mt-3 w-full" onClick={generateAi} disabled={ai.pending}>
                 {ai.pending ? "상품명 고르는 중…" : "✨ AI로 5개 추천받기"}
               </Button>
@@ -233,7 +233,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
                     <li key={t.title} className="rounded-xl border border-stone-200 bg-stone-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-semibold text-stone-900">{t.title}</p>
-                        <span className={`shrink-0 text-[11px] ${t.title.length > TITLE_LIMIT ? "text-rose-500" : "text-stone-400"}`}>
+                        <span className={`shrink-0 text-[length:calc(11px*var(--font-scale,1))] ${t.title.length > TITLE_LIMIT ? "text-rose-500" : "text-stone-400"}`}>
                           {t.title.length}자
                         </span>
                       </div>

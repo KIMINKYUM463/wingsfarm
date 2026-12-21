@@ -310,7 +310,7 @@ export function ThumbnailEditor({
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-stone-50 px-5 py-3.5">
           <div>
-            <p className="text-[11px] font-medium tracking-[0.25em] text-stone-400 uppercase">썸네일 편집</p>
+            <p className="text-[length:calc(11px*var(--font-scale,1))] font-medium tracking-[0.25em] text-stone-400 uppercase">썸네일 편집</p>
             <h2 id={labelId} className="text-lg font-bold text-stone-900">
               {title}
             </h2>
@@ -425,7 +425,7 @@ export function ThumbnailEditor({
           {/* 도구 패널 */}
           <aside className="max-h-[min(50vh,420px)] space-y-4 overflow-y-auto border-t border-stone-100 bg-white p-4 lg:max-h-none lg:border-t-0 lg:border-l">
             <div>
-              <p className="mb-2 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">추가하기</p>
+              <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-500 uppercase">추가하기</p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={addText}>
                   글씨
@@ -437,14 +437,14 @@ export function ThumbnailEditor({
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">빠른 배지</p>
+              <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-500 uppercase">빠른 배지</p>
               <div className="flex flex-wrap gap-1.5">
                 {BADGE_PRESETS.map((b) => (
                   <button
                     key={b.label}
                     type="button"
                     onClick={() => addBadge(b)}
-                    className="rounded-full px-2.5 py-1 text-[11px] font-bold transition hover:scale-105"
+                    className="rounded-full px-2.5 py-1 text-[length:calc(11px*var(--font-scale,1))] font-bold transition hover:scale-105"
                     style={{ background: b.bg, color: b.color }}
                   >
                     {b.label}
@@ -454,7 +454,7 @@ export function ThumbnailEditor({
             </div>
 
             <div>
-              <p className="mb-2 text-[11px] font-semibold tracking-wide text-stone-500 uppercase">띠 배너 프리셋</p>
+              <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-500 uppercase">띠 배너 프리셋</p>
               <div className="flex flex-col gap-1.5">
                 {BANNER_PRESETS.map((b) => (
                   <button
@@ -489,7 +489,7 @@ export function ThumbnailEditor({
 
                 {(selected.kind === "text" || selected.kind === "banner") && (
                   <label className="block">
-                    <span className="mb-1 block text-[11px] text-stone-500">문구</span>
+                    <span className="mb-1 block text-[length:calc(11px*var(--font-scale,1))] text-stone-500">문구</span>
                     <TextInput
                       value={selected.text}
                       onChange={(e) => updateLayer(selected.id, { text: e.target.value })}
@@ -500,13 +500,13 @@ export function ThumbnailEditor({
 
                 {selected.kind === "badge" && (
                   <label className="block">
-                    <span className="mb-1 block text-[11px] text-stone-500">배지 문구</span>
+                    <span className="mb-1 block text-[length:calc(11px*var(--font-scale,1))] text-stone-500">배지 문구</span>
                     <TextInput value={selected.label} onChange={(e) => updateLayer(selected.id, { label: e.target.value })} />
                   </label>
                 )}
 
                 <div>
-                  <p className="mb-1.5 text-[11px] text-stone-500">글자색</p>
+                  <p className="mb-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-500">글자색</p>
                   <div className="flex flex-wrap gap-1.5">
                     {COLORS.map((c) => (
                       <button
@@ -523,7 +523,7 @@ export function ThumbnailEditor({
 
                 {(selected.kind === "banner" || selected.kind === "badge") && (
                   <div>
-                    <p className="mb-1.5 text-[11px] text-stone-500">배경색</p>
+                    <p className="mb-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-500">배경색</p>
                     <div className="flex flex-wrap gap-1.5">
                       {COLORS.map((c) => (
                         <button
@@ -542,7 +542,7 @@ export function ThumbnailEditor({
                 {selected.kind === "text" && (
                   <>
                     <label className="block">
-                      <span className="mb-1 flex justify-between text-[11px] text-stone-500">
+                      <span className="mb-1 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-500">
                         크기 <span>{selected.fontSize.toFixed(1)}</span>
                       </span>
                       <input
@@ -577,7 +577,7 @@ export function ThumbnailEditor({
                 {selected.kind === "banner" && (
                   <>
                     <label className="block">
-                      <span className="mb-1 flex justify-between text-[11px] text-stone-500">
+                      <span className="mb-1 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-500">
                         높이 <span>{selected.height}%</span>
                       </span>
                       <input
@@ -590,7 +590,7 @@ export function ThumbnailEditor({
                       />
                     </label>
                     <label className="block">
-                      <span className="mb-1 flex justify-between text-[11px] text-stone-500">
+                      <span className="mb-1 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-500">
                         글자 크기 <span>{selected.fontSize}</span>
                       </span>
                       <input
@@ -608,7 +608,7 @@ export function ThumbnailEditor({
 
                 {selected.kind === "badge" && (
                   <label className="block">
-                    <span className="mb-1 flex justify-between text-[11px] text-stone-500">
+                    <span className="mb-1 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-500">
                       크기 <span>{selected.scale.toFixed(1)}x</span>
                     </span>
                     <input

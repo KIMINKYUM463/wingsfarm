@@ -141,7 +141,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white px-3 py-5 md:flex">
+    <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white px-3 py-5 md:flex">
       <Link href="/" className="mb-5 px-3">
         <Logo />
       </Link>

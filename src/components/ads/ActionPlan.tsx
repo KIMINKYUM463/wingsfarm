@@ -49,7 +49,7 @@ export function ActionPlan({ actions, period, recorded, onRecord, onUndo }: Prop
                   aria-expanded={expanded}
                 >
                   <span
-                    className={`flex size-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold tabular-nums ${done ? "bg-emerald-600 text-white" : "bg-stone-100 text-stone-500"}`}
+                    className={`flex size-5 shrink-0 items-center justify-center rounded text-[length:calc(11px*var(--font-scale,1))] font-semibold tabular-nums ${done ? "bg-emerald-600 text-white" : "bg-stone-100 text-stone-500"}`}
                   >
                     {done ? "✓" : i + 1}
                   </span>
@@ -63,7 +63,7 @@ export function ActionPlan({ actions, period, recorded, onRecord, onUndo }: Prop
                   {action.impact !== null && action.impact > 0 && (
                     <span className="shrink-0 text-right">
                       <span className={`block text-sm font-semibold tabular-nums ${TONE_TEXT[action.tone]}`}>{wonShort(action.impact)}</span>
-                      <span className="block text-[10px] text-stone-400">
+                      <span className="block text-[length:calc(10px*var(--font-scale,1))] text-stone-400">
                         {action.impactLabel}
                         {monthly !== null ? ` · 월 ${wonShort(monthly)}` : ""}
                       </span>
@@ -72,9 +72,9 @@ export function ActionPlan({ actions, period, recorded, onRecord, onUndo }: Prop
                 </button>
                 {expanded && (
                   <div className="space-y-2.5 px-4 pb-3 pl-12">
-                    <p className="text-[13px] leading-relaxed text-stone-500">{action.detail}</p>
+                    <p className="text-[length:calc(13px*var(--font-scale,1))] leading-relaxed text-stone-500">{action.detail}</p>
                     {action.items && (
-                      <ul className="grid gap-0.5 text-[13px] text-stone-600 md:grid-cols-2">
+                      <ul className="grid gap-0.5 text-[length:calc(13px*var(--font-scale,1))] text-stone-600 md:grid-cols-2">
                         {action.items.map((item) => (
                           <li key={item} className="truncate" title={item}>
                             · {item}

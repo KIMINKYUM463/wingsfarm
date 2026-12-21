@@ -31,8 +31,8 @@ export function SectionHeader({ title, description, actions }: { title: string; 
   return (
     <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold text-stone-900">{title}</h2>
-        {description && <p className="mt-0.5 max-w-3xl text-[13px] leading-relaxed text-stone-500">{description}</p>}
+        <h2 className="text-[length:calc(15px*var(--font-scale,1))] font-semibold text-stone-900">{title}</h2>
+        {description && <p className="mt-0.5 max-w-3xl text-[length:calc(13px*var(--font-scale,1))] leading-relaxed text-stone-500">{description}</p>}
       </div>
       {actions}
     </div>
@@ -49,7 +49,7 @@ export function Tag({ tone, children }: { tone: keyof typeof TONE_DOT | "default
     default: "bg-stone-50 text-stone-600 ring-stone-200",
   }[tone];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ${style}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[length:calc(11px*var(--font-scale,1))] font-medium ring-1 ${style}`}>
       {tone !== "default" && <span className={`size-1.5 rounded-full ${TONE_DOT[tone]}`} />}
       {children}
     </span>
@@ -96,9 +96,9 @@ export const td = (extra = "") => `px-3 py-2 ${extra}`;
 export function Metric({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: keyof typeof TONE_TEXT }) {
   return (
     <div>
-      <p className="text-[11px] font-medium text-stone-400">{label}</p>
+      <p className="text-[length:calc(11px*var(--font-scale,1))] font-medium text-stone-400">{label}</p>
       <p className={`mt-0.5 text-sm font-semibold whitespace-nowrap tabular-nums ${TONE_TEXT[tone]}`}>{value}</p>
-      {hint && <p className="text-[11px] text-stone-400">{hint}</p>}
+      {hint && <p className="text-[length:calc(11px*var(--font-scale,1))] text-stone-400">{hint}</p>}
     </div>
   );
 }

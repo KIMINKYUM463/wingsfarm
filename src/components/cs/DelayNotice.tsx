@@ -95,7 +95,7 @@ export function DelayNotice() {
               <li key={t}>☐ {t}</li>
             ))}
           </ul>
-          <p className="mt-3 text-[11px] text-stone-400">지연이 확정된 순간 먼저 알리면 &quot;왜 안 와요&quot; 문의와 취소·저평점이 크게 줄어듭니다.</p>
+          <p className="mt-3 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">지연이 확정된 순간 먼저 알리면 &quot;왜 안 와요&quot; 문의와 취소·저평점이 크게 줄어듭니다.</p>
         </Card>
       </div>
     </div>

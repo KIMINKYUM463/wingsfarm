@@ -50,7 +50,7 @@ export function TitleBuilder({
             >
               {w.word}
               {w.volume !== undefined && (
-                <span className={`ml-1 text-[10px] ${active ? "text-emerald-100" : "text-stone-400"}`}>{volumeText(w.volume)}</span>
+                <span className={`ml-1 text-[length:calc(10px*var(--font-scale,1))] ${active ? "text-emerald-100" : "text-stone-400"}`}>{volumeText(w.volume)}</span>
               )}
             </button>
           );
@@ -66,7 +66,7 @@ export function TitleBuilder({
         </div>
         <p className="mt-2 min-h-6 break-keep text-base font-semibold leading-relaxed">{title || "꼬리표와 수식어를 골라 주세요"}</p>
         <div className="mt-2 flex items-center justify-between gap-2">
-          <p className="text-[11px] text-white/40">예: [산지직송] 국내산 파김치 쪽파 · 실제 상품과 맞는 단어만 쓰세요</p>
+          <p className="text-[length:calc(11px*var(--font-scale,1))] text-white/40">예: [산지직송] 국내산 파김치 쪽파 · 실제 상품과 맞는 단어만 쓰세요</p>
           <div className="flex shrink-0 gap-1 [&_button]:text-white/70 [&_button:hover]:bg-white/10">
             {selected.length > 0 && (
               <button type="button" onClick={() => setSelected([])} className="rounded-lg px-3 py-2 text-sm transition">

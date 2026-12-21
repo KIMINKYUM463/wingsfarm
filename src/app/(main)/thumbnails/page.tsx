@@ -489,7 +489,7 @@ function ShotCard({
         ) : (
           <div className="grid size-full place-items-center p-4 text-center text-xs text-stone-400">아직 생성 전</div>
         )}
-        <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>
+        <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-bold text-white">{badge}</span>
       </div>
       <div className={`space-y-2 ${compact ? "p-3" : "p-4"}`}>
         <p className="font-semibold text-stone-900">{shot.title}</p>

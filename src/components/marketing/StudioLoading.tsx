@@ -58,7 +58,7 @@ function ShortsScene() {
     <div className="relative mx-auto w-28">
       <div className="aspect-[9/16] overflow-hidden rounded-[1.35rem] bg-linear-to-br from-rose-500 via-orange-500 to-amber-400 p-1.5 shadow-xl shadow-orange-300/40 ring-4 ring-white/70">
         <div className="relative flex h-full flex-col justify-between rounded-[1.05rem] bg-stone-950/90 p-3">
-          <div className="flex items-center justify-between text-[9px] text-white/50">
+          <div className="flex items-center justify-between text-[length:calc(9px*var(--font-scale,1))] text-white/50">
             <span>0:00</span>
             <span className="rounded bg-white/10 px-1.5 py-0.5 text-white/80">REC</span>
           </div>
@@ -187,7 +187,7 @@ function ReviewScene() {
           }`}
           style={{ animationDelay: `${i * 0.4}s` }}
         >
-          <p className="text-[10px] font-semibold opacity-60">{label}</p>
+          <p className="text-[length:calc(10px*var(--font-scale,1))] font-semibold opacity-60">{label}</p>
           <div className="mt-1 flex gap-0.5 text-amber-400">
             {Array.from({ length: 5 - (i % 2) }).map((_, j) => (
               <span key={j} className="animate-mk-dot" style={{ animationDelay: `${j * 0.08 + i * 0.2}s` }}>
@@ -230,11 +230,11 @@ function LiveScene() {
   return (
     <div className="relative mx-auto w-60 overflow-hidden rounded-2xl bg-stone-950 p-4 text-white shadow-xl">
       <div className="mb-3 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-1 text-[10px] font-bold tracking-wide">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-1 text-[length:calc(10px*var(--font-scale,1))] font-bold tracking-wide">
           <span className="size-1.5 animate-ping rounded-full bg-white" />
           LIVE
         </span>
-        <span className="text-[10px] text-white/50">12:04</span>
+        <span className="text-[length:calc(10px*var(--font-scale,1))] text-white/50">12:04</span>
       </div>
       <div className="mb-4 flex h-16 items-end justify-center gap-1.5">
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
@@ -247,7 +247,7 @@ function LiveScene() {
       </div>
       <div className="space-y-1.5">
         {["오프닝", "상품 소개", "특가 CTA"].map((label, i) => (
-          <div key={label} className="flex items-center gap-2 text-[10px] text-white/70">
+          <div key={label} className="flex items-center gap-2 text-[length:calc(10px*var(--font-scale,1))] text-white/70">
             <span className="w-10 tabular-nums text-rose-300">{`${i * 3}`.padStart(2, "0")}:00</span>
             <span
               className="h-1.5 flex-1 rounded-full bg-white/15 overflow-hidden"
@@ -280,7 +280,7 @@ function AdsScene() {
   return (
     <div className="relative mx-auto w-56 space-y-3">
       <div className="rounded-2xl border border-indigo-100 bg-white p-4 shadow-md animate-mk-rise">
-        <p className="text-[10px] font-semibold tracking-wide text-indigo-500 uppercase">광고 제목</p>
+        <p className="text-[length:calc(10px*var(--font-scale,1))] font-semibold tracking-wide text-indigo-500 uppercase">광고 제목</p>
         <div className="mt-2 flex items-end justify-between gap-2">
           <div className="h-3 flex-1 overflow-hidden rounded-md bg-indigo-50">
             <div
@@ -290,7 +290,7 @@ function AdsScene() {
           </div>
           <span className="tabular-nums text-xs font-bold text-indigo-700">{chars}/15</span>
         </div>
-        <p className="mt-3 text-[10px] font-semibold tracking-wide text-indigo-400 uppercase">설명</p>
+        <p className="mt-3 text-[length:calc(10px*var(--font-scale,1))] font-semibold tracking-wide text-indigo-400 uppercase">설명</p>
         <div className="mt-2 space-y-1.5">
           <div className="h-2 w-full rounded-full bg-indigo-100 animate-mk-type" />
           <div className="h-2 w-4/5 rounded-full bg-indigo-50 animate-mk-type" style={{ animationDelay: "0.2s" }} />
@@ -339,7 +339,7 @@ export function StudioLoading({ format }: { format: MarketingFormat }) {
       </div>
 
       <div className="space-y-2">
-        <p className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wide text-stone-400 uppercase">
+        <p className="inline-flex items-center gap-2 text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-400 uppercase">
           <span className={`grid size-6 place-items-center rounded-full bg-linear-to-br ${meta.accent} text-sm text-white shadow`}>
             <span aria-hidden>{meta.icon}</span>
           </span>

@@ -152,7 +152,7 @@ export function KeywordDetail({
                 <Legend className="h-0.5 bg-emerald-500">올해 (식품 전체 증감 보정)</Legend>
               </div>
               <CompareChart {...comparison} className="w-full text-stone-500" />
-              <div className="relative mt-2 h-4 text-[11px] text-stone-400">
+              <div className="relative mt-2 h-4 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
                 <span className="absolute left-0">{weekLabel(comparison.startPeriod)}</span>
                 <span
                   className="absolute -translate-x-1/2 font-semibold text-stone-600"
@@ -168,7 +168,7 @@ export function KeywordDetail({
           {hasData && (
             <Section index={5} title="최근 1년 흐름" aside="점선 = 작년 이맘때">
               <AreaChart values={item.series} markerIndex={lastYearIdx >= 0 ? lastYearIdx : undefined} height={120} color="#f59e0b" className="w-full text-stone-500" />
-              <div className="mt-2 flex justify-between text-[11px] text-stone-400">
+              <div className="mt-2 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
                 <span>{weekLabel(periods[0])}</span>
                 <span>{weekLabel(periods.at(-1)!)}</span>
               </div>
@@ -188,7 +188,7 @@ export function KeywordDetail({
                         m === currentMonth ? "ring-2 ring-amber-400 ring-offset-2" : ""
                       }`}
                     />
-                    <span className={`mt-1 block text-[11px] ${m === currentMonth ? "font-bold text-amber-600" : "text-stone-400"}`}>{m}월</span>
+                    <span className={`mt-1 block text-[length:calc(11px*var(--font-scale,1))] ${m === currentMonth ? "font-bold text-amber-600" : "text-stone-400"}`}>{m}월</span>
                   </div>
                 );
               })}
@@ -259,7 +259,7 @@ function RelatedSection({ index, keyword }: { index: number; keyword: string }) 
                 >
                   {isGoldenKeyword(k) && <span className="mr-1 text-amber-500">★</span>}
                   {k.keyword}
-                  <span className="ml-1.5 text-[11px] text-stone-400">{volumeText(k.volume.total)}</span>
+                  <span className="ml-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">{volumeText(k.volume.total)}</span>
                 </Link>
               ))}
             </div>
@@ -285,7 +285,7 @@ function Stat({ index, label, hint, tone, children }: { index: number; label: st
     <div className="animate-fade-up rounded-2xl border border-stone-200 bg-linear-to-br from-white to-stone-50 p-4" style={stagger(index, 150)}>
       <p className="text-xs text-stone-500">{label}</p>
       <p className={`mt-1 text-2xl font-bold ${color}`}>{children}</p>
-      <p className="mt-0.5 text-[11px] text-stone-400">{hint}</p>
+      <p className="mt-0.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">{hint}</p>
     </div>
   );
 }

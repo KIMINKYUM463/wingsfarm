@@ -152,7 +152,7 @@ function Thinking() {
       {THINKING_STEPS.slice(0, step + 1).map((label, i) => (
         <div key={label} className="flex animate-fade-up items-center gap-3 text-sm">
           {i < step ? (
-            <span className="grid size-5 place-items-center rounded-full bg-emerald-500 text-[10px] text-white">✓</span>
+            <span className="grid size-5 place-items-center rounded-full bg-emerald-500 text-[length:calc(10px*var(--font-scale,1))] text-white">✓</span>
           ) : (
             <span className="flex size-5 items-center justify-center gap-0.5">
               {[0, 1, 2].map((d) => (
@@ -235,7 +235,7 @@ function InsightBody({ data }: { data: KeywordInsight }) {
         <ol className="space-y-2">
           {data.insights.map((t, i) => (
             <li key={t} className="flex gap-2.5 text-sm leading-relaxed text-stone-700">
-              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-amber-100 text-[11px] font-bold text-amber-700">{i + 1}</span>
+              <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-amber-100 text-[length:calc(11px*var(--font-scale,1))] font-bold text-amber-700">{i + 1}</span>
               {t}
             </li>
           ))}
@@ -247,7 +247,7 @@ function InsightBody({ data }: { data: KeywordInsight }) {
         <Chips items={data.target.needs} tone="emerald" />
       </Bubble>
 
-      <Bubble index={3} title="후킹 포인트" icon="🎯" aside={<span className="text-[11px] text-stone-400">썸네일·상세 첫 화면용</span>}>
+      <Bubble index={3} title="후킹 포인트" icon="🎯" aside={<span className="text-[length:calc(11px*var(--font-scale,1))] text-stone-400">썸네일·상세 첫 화면용</span>}>
         <ul className="space-y-2">
           {data.hookingPoints.map((h) => (
             <li key={h.copy} className="group relative rounded-xl border-l-4 border-amber-400 bg-linear-to-r from-amber-50 to-white py-2.5 pl-3 pr-2">
@@ -280,7 +280,7 @@ function InsightBody({ data }: { data: KeywordInsight }) {
             <li key={t} className="flex items-center justify-between gap-2 rounded-xl bg-stone-50 px-3 py-2">
               <span className="text-sm text-stone-800">{t}</span>
               <span className="flex shrink-0 items-center gap-1">
-                <span className={`text-[11px] ${t.length > 50 ? "text-rose-500" : "text-stone-400"}`}>{t.length}자</span>
+                <span className={`text-[length:calc(11px*var(--font-scale,1))] ${t.length > 50 ? "text-rose-500" : "text-stone-400"}`}>{t.length}자</span>
                 <CopyButton text={t} />
               </span>
             </li>

@@ -53,7 +53,7 @@ function Thumbs({ images, onRemove }: { images: string[]; onRemove?: (index: num
             <button
               type="button"
               onClick={() => onRemove(i)}
-              className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-[10px] text-white"
+              className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-black/60 text-[length:calc(10px*var(--font-scale,1))] text-white"
               aria-label="삭제"
             >
               ✕
@@ -324,7 +324,7 @@ export function CsChat() {
             보내기
           </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-stone-400">AI가 작성한 답변입니다. 보내기 전에 금액·일정이 맞는지 한 번 확인해 주세요.</p>
+        <p className="mt-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">AI가 작성한 답변입니다. 보내기 전에 금액·일정이 맞는지 한 번 확인해 주세요.</p>
       </footer>
 
       {dragging && (

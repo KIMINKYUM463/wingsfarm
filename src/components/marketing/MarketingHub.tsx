@@ -49,7 +49,7 @@ export function MarketingHub({ product, setProduct, inSeason, onPick }: Props) {
             />
             {inSeason.length > 0 && (
               <div className="mt-3">
-                <p className="mb-1.5 text-[11px] text-white/40">이번 달 제철</p>
+                <p className="mb-1.5 text-[length:calc(11px*var(--font-scale,1))] text-white/40">이번 달 제철</p>
                 <div className="flex flex-wrap gap-1.5">
                   {inSeason.map((s) => (
                     <button
@@ -113,7 +113,7 @@ function FormatCard({ format, product, delay, wide, onPick }: CardProps) {
         <span className={`grid size-12 place-items-center rounded-2xl bg-linear-to-br ${meta.accent} text-2xl shadow-lg transition duration-300 group-hover:scale-110 group-hover:-rotate-6`}>
           <span aria-hidden>{meta.icon}</span>
         </span>
-        <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-stone-400">{meta.studio}</span>
+        <span className="text-[length:calc(10px*var(--font-scale,1))] font-medium uppercase tracking-[0.2em] text-stone-400">{meta.studio}</span>
       </span>
 
       <span className="relative mt-4 block text-lg font-bold tracking-tight text-stone-900">{meta.title}</span>
@@ -121,7 +121,7 @@ function FormatCard({ format, product, delay, wide, onPick }: CardProps) {
 
       <span className="relative mt-4 flex flex-wrap gap-1.5">
         {meta.gets.map((g) => (
-          <span key={g} className="rounded-full bg-stone-100 px-2.5 py-1 text-[11px] text-stone-600">
+          <span key={g} className="rounded-full bg-stone-100 px-2.5 py-1 text-[length:calc(11px*var(--font-scale,1))] text-stone-600">
             {g}
           </span>
         ))}

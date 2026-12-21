@@ -109,7 +109,7 @@ export default function ArchivePage() {
                 </button>
               )}
               <div className="flex flex-1 flex-col p-4">
-                <div className="flex items-center gap-2 text-[11px]">
+                <div className="flex items-center gap-2 text-[length:calc(11px*var(--font-scale,1))]">
                   <span className={`rounded-full px-2 py-0.5 font-semibold ${KIND_TONE[item.kind]}`}>{ARCHIVE_KIND_LABEL[item.kind]}</span>
                   <span className="text-stone-400">{dateText(item.createdAt)}</span>
                 </div>

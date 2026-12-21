@@ -48,10 +48,10 @@ function ShortsStudio({ data }: { data: Of<"shorts"> }) {
         <div className="relative overflow-hidden rounded-[1.75rem] border-[6px] border-stone-900 bg-stone-950 shadow-2xl">
           <div className="mx-auto mt-2 h-1.5 w-16 rounded-full bg-stone-700" />
           <div className="space-y-3 p-4 pb-6 text-white">
-            <p className="text-[10px] tracking-[0.3em] text-rose-300 uppercase">Hook · 0–3s</p>
+            <p className="text-[length:calc(10px*var(--font-scale,1))] tracking-[0.3em] text-rose-300 uppercase">Hook · 0–3s</p>
             <p className="text-xl font-black leading-snug">{data.hook}</p>
             <p className="text-xs text-white/50">{data.title}</p>
-            <div className="flex gap-2 text-[10px] text-white/40">
+            <div className="flex gap-2 text-[length:calc(10px*var(--font-scale,1))] text-white/40">
               <span>{data.durationSec}s</span>
               <span>·</span>
               <span>{data.musicMood}</span>
@@ -66,7 +66,7 @@ function ShortsStudio({ data }: { data: Of<"shorts"> }) {
         {data.scenes.map((s, i) => (
           <li key={s.time + i} className="relative pb-6">
             <span className="absolute -left-[1.55rem] top-1 size-3 rounded-full border-2 border-white bg-rose-500 shadow" />
-            <p className="text-[11px] font-bold tracking-wide text-rose-600 uppercase">{s.time}</p>
+            <p className="text-[length:calc(11px*var(--font-scale,1))] font-bold tracking-wide text-rose-600 uppercase">{s.time}</p>
             <div className="mt-2 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
               <p className="text-sm text-stone-800">
                 <span className="font-semibold text-stone-400">CAM </span>
@@ -103,7 +103,7 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
   return (
     <div className="mx-auto max-w-lg space-y-4">
       <div className="rounded-2xl border border-stone-800 bg-[#0a0a0a] p-4 text-white">
-        <p className="text-[11px] text-emerald-400/80">Threads · opener</p>
+        <p className="text-[length:calc(11px*var(--font-scale,1))] text-emerald-400/80">Threads · opener</p>
         <p className="mt-2 text-lg font-bold leading-snug">{data.hook}</p>
         <p className="mt-2 text-xs text-white/40">{data.voiceNote}</p>
       </div>
@@ -119,7 +119,7 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
                 <CopyButton text={p.text} />
               </span>
             </div>
-            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-stone-800">{p.text}</p>
+            <p className="whitespace-pre-wrap text-[length:calc(15px*var(--font-scale,1))] leading-relaxed text-stone-800">{p.text}</p>
           </article>
         ))}
       </div>
@@ -131,7 +131,7 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
         </div>
         <div className="flex flex-wrap gap-1.5">
           {data.hashtags.map((h) => (
-            <span key={h} className="rounded-full bg-stone-200/80 px-2 py-0.5 text-[11px] text-stone-600">
+            <span key={h} className="rounded-full bg-stone-200/80 px-2 py-0.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-600">
               #{h}
             </span>
           ))}
@@ -161,7 +161,7 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
         <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, white 0, transparent 40%)" }} />
         <div className="relative flex h-full flex-col p-6 text-white">
           <div className="shrink-0">
-            <p className="text-[10px] tracking-[0.4em] text-fuchsia-200/70 uppercase">
+            <p className="text-[length:calc(10px*var(--font-scale,1))] tracking-[0.4em] text-fuchsia-200/70 uppercase">
               {slide.number} / {data.slides.length}
             </p>
             <h3 className="mt-3 font-serif text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{slide.headline}</h3>
@@ -177,7 +177,7 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
               ) : (
                 <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 bg-black/30 px-4 text-center text-xs text-white/70">
                   <p>{status[slide.number] === "error" ? "이미지 생성 실패" : "이미지 대기"}</p>
-                  <button type="button" className="rounded-full bg-white/15 px-3 py-1 text-[11px] hover:bg-white/25" onClick={() => onRetry(slide.number)}>
+                  <button type="button" className="rounded-full bg-white/15 px-3 py-1 text-[length:calc(11px*var(--font-scale,1))] hover:bg-white/25" onClick={() => onRetry(slide.number)}>
                     {status[slide.number] === "error" ? "다시 생성" : "이 장만 만들기"}
                   </button>
                 </div>
@@ -187,7 +187,7 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
 
           <p className={`whitespace-pre-wrap text-sm leading-relaxed text-white/75 ${wantsImage ? "shrink-0" : "mt-4 flex-1"}`}>{slide.body}</p>
 
-          <div className="mt-auto space-y-2 rounded-xl bg-black/25 p-3 text-[11px] text-white/60 backdrop-blur-sm">
+          <div className="mt-auto space-y-2 rounded-xl bg-black/25 p-3 text-[length:calc(11px*var(--font-scale,1))] text-white/60 backdrop-blur-sm">
             <p>🎨 {slide.visual}</p>
             <p>🎛 {slide.colorNote}</p>
           </div>
@@ -227,7 +227,7 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
               <div className="flex items-start justify-between gap-2">
                 <p className="text-xs font-bold text-violet-700">{s.number}장</p>
                 {wantsImageFor(s) && (
-                  <span className="rounded bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-medium text-fuchsia-700">
+                  <span className="rounded bg-fuchsia-100 px-1.5 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-medium text-fuchsia-700">
                     {src ? "사진" : status[s.number] === "pending" ? "생성중" : "이미지"}
                   </span>
                 )}
@@ -275,14 +275,14 @@ function BlogImageSlot({ src, status, caption, onRetry }: { src?: string; status
           <p>{status === "error" ? "사진 생성 실패" : "사진 자리"}</p>
           <button
             type="button"
-            className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-stone-700 ring-1 ring-stone-200 hover:ring-emerald-300"
+            className="rounded-full bg-white px-3 py-1 text-[length:calc(11px*var(--font-scale,1))] font-semibold text-stone-700 ring-1 ring-stone-200 hover:ring-emerald-300"
             onClick={onRetry}
           >
             {status === "error" ? "다시 생성" : "이 사진만 만들기"}
           </button>
         </div>
       )}
-      {caption ? <figcaption className="mt-1.5 text-center text-[11px] text-stone-500">{caption}</figcaption> : null}
+      {caption ? <figcaption className="mt-1.5 text-center text-[length:calc(11px*var(--font-scale,1))] text-stone-500">{caption}</figcaption> : null}
     </figure>
   );
 }
@@ -295,7 +295,7 @@ function BlogStudio({ data, media }: { data: Of<"blog">; media: ContentImages })
     <div className="space-y-6">
       <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
         <header className="bg-linear-to-r from-emerald-800 to-teal-600 px-5 py-6 text-white">
-          <p className="text-[11px] tracking-[0.3em] text-white/60 uppercase">Blog</p>
+          <p className="text-[length:calc(11px*var(--font-scale,1))] tracking-[0.3em] text-white/60 uppercase">Blog</p>
           <h3 className="mt-1 text-2xl font-black leading-snug">{data.title}</h3>
           <p className="mt-2 text-sm text-white/80">{data.subtitle}</p>
         </header>
@@ -345,7 +345,7 @@ function CopyCard({ title, badge, text }: { title: string; badge?: string; text:
     <div className="rounded-2xl border border-stone-200 bg-white p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
-          {badge && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[11px] font-bold text-teal-800">{badge}</span>}
+          {badge && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[length:calc(11px*var(--font-scale,1))] font-bold text-teal-800">{badge}</span>}
           <p className={`text-sm font-bold text-stone-900 ${badge ? "mt-1" : ""}`}>{title}</p>
         </div>
         <CopyButton text={text} />
@@ -383,7 +383,7 @@ function LiveStudio({ data }: { data: Of<"live"> }) {
   return (
     <div className="space-y-4">
       <div className="rounded-2xl bg-linear-to-r from-red-600 to-pink-500 p-5 text-white">
-        <p className="text-[11px] tracking-[0.3em] text-white/70 uppercase">Live · {data.durationMin}분</p>
+        <p className="text-[length:calc(11px*var(--font-scale,1))] tracking-[0.3em] text-white/70 uppercase">Live · {data.durationMin}분</p>
         <h3 className="mt-1 text-2xl font-black">{data.title}</h3>
       </div>
       <div className="rounded-2xl border border-rose-100 bg-rose-50/70 p-4">
@@ -421,7 +421,7 @@ function AdsCopyList({ label, items, limit }: { label: string; items: { text: st
           <div key={item.text} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3">
             <div>
               <p className="text-sm leading-relaxed text-stone-900">{item.text}</p>
-              <p className={`mt-0.5 text-[11px] ${item.chars > limit ? "font-bold text-rose-600" : "text-stone-400"}`}>
+              <p className={`mt-0.5 text-[length:calc(11px*var(--font-scale,1))] ${item.chars > limit ? "font-bold text-rose-600" : "text-stone-400"}`}>
                 {item.chars}/{limit}자{item.chars > limit && " · 초과"}
               </p>
             </div>

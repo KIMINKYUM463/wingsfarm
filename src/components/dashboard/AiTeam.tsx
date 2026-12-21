@@ -160,8 +160,8 @@ function LaneRow({ lane, index, queue, state, factsOf }: { lane: Lane; index: nu
         <p className="truncate text-xs font-semibold" style={{ color: lane.color }}>
           {lane.name}
         </p>
-        <p className="truncate text-[11px] text-white/40">{lane.label}</p>
-        {upcoming.length > 0 && <p className="mt-1 truncate text-[11px] text-white/30">다음: {upcoming.map((p) => p.name).join(" · ")}</p>}
+        <p className="truncate text-[length:calc(11px*var(--font-scale,1))] text-white/40">{lane.label}</p>
+        {upcoming.length > 0 && <p className="mt-1 truncate text-[length:calc(11px*var(--font-scale,1))] text-white/30">다음: {upcoming.map((p) => p.name).join(" · ")}</p>}
       </div>
       <div className="relative h-32 bg-[linear-gradient(to_right,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-size-[25%_100%]">
         <div className="absolute inset-x-[12.5%] top-[62%] h-px bg-linear-to-r from-white/5 via-white/20 to-white/5" />
@@ -181,7 +181,7 @@ function Robot({ lane, index, stage, product, text }: { lane: Lane; index: numbe
     <div className="absolute top-[62%] z-10 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-1000 ease-in-out" style={{ left: `${STAGE_X[stage]}%` }}>
       <span
         key={`${product.name}:${stage}`}
-        className={`pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-52 animate-pop-in ${bubbleAlign(stage)} rounded-xl px-2.5 py-1.5 text-center text-[11px] font-medium leading-snug shadow-lg ${
+        className={`pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-52 animate-pop-in ${bubbleAlign(stage)} rounded-xl px-2.5 py-1.5 text-center text-[length:calc(11px*var(--font-scale,1))] font-medium leading-snug shadow-lg ${
           done ? "bg-emerald-300 text-[#07140f]" : "bg-white text-stone-800"
         }`}
       >

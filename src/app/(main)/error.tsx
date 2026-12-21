@@ -17,7 +17,7 @@ export default function Error({ error, retry }: { error: Error & { digest?: stri
       <p className="mt-2 text-sm leading-relaxed text-rose-800">
         입력한 데이터는 브라우저에 그대로 남아 있습니다. 다시 시도해도 반복되면 설정에서 데이터를 백업한 뒤 알려 주세요.
       </p>
-      {error.digest && <p className="mt-2 font-mono text-[11px] text-rose-700/60">오류 코드 {error.digest}</p>}
+      {error.digest && <p className="mt-2 font-mono text-[length:calc(11px*var(--font-scale,1))] text-rose-700/60">오류 코드 {error.digest}</p>}
       <div className="mt-5 flex justify-center gap-2">
         <button type="button" onClick={retry} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">
           다시 시도

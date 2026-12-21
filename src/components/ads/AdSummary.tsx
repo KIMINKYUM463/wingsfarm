@@ -45,9 +45,9 @@ function Cell({
 }) {
   return (
     <div className={`px-5 py-3.5 ${className}`}>
-      <p className="text-[11px] font-medium text-stone-500">{label}</p>
+      <p className="text-[length:calc(11px*var(--font-scale,1))] font-medium text-stone-500">{label}</p>
       <p className={`mt-0.5 text-xl font-semibold tracking-tight tabular-nums ${VALUE_TONE[tone]}`}>{value}</p>
-      {hint && <p className="mt-0.5 truncate text-[11px] text-stone-400">{hint}</p>}
+      {hint && <p className="mt-0.5 truncate text-[length:calc(11px*var(--font-scale,1))] text-stone-400">{hint}</p>}
       {children}
     </div>
   );
@@ -87,7 +87,7 @@ export function AdSummary({ overview, period, fileName, window, withVat, setting
           <div className="mt-2">
             <RoasMeter roas={m.roas} breakEven={breakEven} />
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-stone-400">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
             {grade && (
               <Tag tone={GRADE_TONE[grade]}>
                 {grade} · {GRADE_META[grade].label}
@@ -117,16 +117,16 @@ export function AdSummary({ overview, period, fileName, window, withVat, setting
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-stone-100 px-5 py-2 text-[13px]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-stone-100 px-5 py-2 text-[length:calc(13px*var(--font-scale,1))]">
         {funnel.map((step, i) => (
           <span key={step.label} className="flex items-center gap-1.5">
             {i > 0 && <span className="text-stone-300">→</span>}
             <span className="text-stone-500">{step.label}</span>
             <b className="font-semibold tabular-nums text-stone-900">{step.value}</b>
-            {step.rate && <span className="text-[11px] tabular-nums text-stone-400">{step.rate}</span>}
+            {step.rate && <span className="text-[length:calc(11px*var(--font-scale,1))] tabular-nums text-stone-400">{step.rate}</span>}
           </span>
         ))}
-        <span className="ml-auto text-[11px] tabular-nums text-stone-400">
+        <span className="ml-auto text-[length:calc(11px*var(--font-scale,1))] tabular-nums text-stone-400">
           클릭당 {m.cpc === null ? "-" : won(m.cpc)}
           {overview.unitsPerOrder !== null && ` · 주문당 ${overview.unitsPerOrder.toFixed(2)}개`}
         </span>

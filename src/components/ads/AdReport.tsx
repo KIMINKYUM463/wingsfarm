@@ -56,7 +56,7 @@ function ReportTabs({ tabs, value, onChange }: { tabs: { id: TabId; label: strin
             }`}
           >
             {tab.label}
-            {tab.count !== undefined && <span className={`rounded-md px-1.5 text-[11px] tabular-nums ${active ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}`}>{tab.count}</span>}
+            {tab.count !== undefined && <span className={`rounded-md px-1.5 text-[length:calc(11px*var(--font-scale,1))] tabular-nums ${active ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-500"}`}>{tab.count}</span>}
           </button>
         );
       })}

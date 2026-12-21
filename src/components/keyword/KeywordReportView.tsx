@@ -87,7 +87,7 @@ function Metric({ index, label, hint, children }: { index: number; label: string
     >
       <p className="text-xs text-stone-500">{label}</p>
       <div className={`mt-1 text-2xl font-bold tracking-tight ${empty ? "text-stone-300" : "text-stone-900"}`}>{empty ? "–" : children}</div>
-      <p className="mt-0.5 truncate text-[11px] text-stone-400" title={hint}>
+      <p className="mt-0.5 truncate text-[length:calc(11px*var(--font-scale,1))] text-stone-400" title={hint}>
         {hint}
       </p>
     </div>
@@ -103,7 +103,7 @@ function TrendChart({ trend }: { trend: NonNullable<KeywordReport["trend"]> }) {
   return (
     <>
       <AreaChart values={trend.values} markerIndex={peak} height={180} color="#10b981" className="w-full text-stone-500" />
-      <div className="mt-2 flex justify-between text-[11px] text-stone-400">
+      <div className="mt-2 flex justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
         <span>{weekLabel(trend.periods[0])}</span>
         <span className="font-semibold text-emerald-700">최고 {weekLabel(trend.periods[peak])}</span>
         <span>{weekLabel(trend.periods.at(-1)!)}</span>
@@ -144,12 +144,12 @@ function Audience({ audience }: { audience: NonNullable<KeywordReport["audience"
         <div className="flex h-28 items-end gap-2">
           {audience.age.map((a, i) => (
             <div key={a.group} className="flex flex-1 flex-col items-center gap-1">
-              <span className="text-[10px] tabular-nums text-stone-400">{percent(a.share, 0)}</span>
+              <span className="text-[length:calc(10px*var(--font-scale,1))] tabular-nums text-stone-400">{percent(a.share, 0)}</span>
               <div
                 className={`w-full origin-bottom animate-grow-y rounded-t-lg ${a === topAge ? "bg-linear-to-t from-emerald-600 to-emerald-400" : "bg-stone-200"}`}
                 style={{ height: `${(a.share / maxAge) * 72}px`, ...stagger(i, 300, 60) }}
               />
-              <span className="text-[11px] text-stone-500">{a.group}대</span>
+              <span className="text-[length:calc(11px*var(--font-scale,1))] text-stone-500">{a.group}대</span>
             </div>
           ))}
         </div>

@@ -108,7 +108,7 @@ function SeasonTable() {
                 <th key={m} className={`text-center ${m === currentMonth ? "rounded-t-xl bg-amber-50" : ""}`}>
                   {m === currentMonth ? (
                     <span className="inline-flex flex-col items-center gap-0.5">
-                      <span className="text-[10px] font-semibold text-amber-600">이번 달</span>
+                      <span className="text-[length:calc(10px*var(--font-scale,1))] font-semibold text-amber-600">이번 달</span>
                       <span className="rounded-full bg-amber-400 px-2 py-0.5 text-white shadow-sm">{m}월</span>
                     </span>
                   ) : (

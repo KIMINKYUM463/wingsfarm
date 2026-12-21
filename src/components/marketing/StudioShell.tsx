@@ -52,7 +52,7 @@ export function StudioShell({
             type="button"
             onClick={onGenerate}
             disabled={pending || !canGenerate}
-            className={`w-full rounded-2xl py-3.5 text-[15px] font-bold tracking-tight transition disabled:cursor-not-allowed disabled:opacity-40 ${tone.generate}`}
+            className={`w-full rounded-2xl py-3.5 text-[length:calc(15px*var(--font-scale,1))] font-bold tracking-tight transition disabled:cursor-not-allowed disabled:opacity-40 ${tone.generate}`}
           >
             {pending ? (
               <span className="inline-flex items-center justify-center gap-2">
@@ -63,13 +63,13 @@ export function StudioShell({
               `${meta.icon} ${meta.title} 제작하기`
             )}
           </button>
-          {!canGenerate && <p className="mt-2 text-center text-[11px] text-stone-400">상품명을 입력하면 제작할 수 있어요</p>}
+          {!canGenerate && <p className="mt-2 text-center text-[length:calc(11px*var(--font-scale,1))] text-stone-400">상품명을 입력하면 제작할 수 있어요</p>}
         </div>
       </aside>
       <section className="max-h-[min(72vh,760px)] overflow-y-auto bg-[#faf8f6] p-5">
         {result && !pending && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-stone-400">보관함에 자동 저장됨</span>
+            <span className="text-[length:calc(11px*var(--font-scale,1))] text-stone-400">보관함에 자동 저장됨</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -94,7 +94,7 @@ export function StudioShell({
             <ol className="mt-6 space-y-2 text-left text-xs text-stone-500">
               {["상품을 고르거나 직접 입력", "형식에 맞는 옵션 선택", "제작하기를 누르면 완성"].map((step, i) => (
                 <li key={step} className="flex items-center gap-2">
-                  <span className="grid size-5 place-items-center rounded-full bg-white text-[10px] font-bold text-stone-700 shadow-sm">{i + 1}</span>
+                  <span className="grid size-5 place-items-center rounded-full bg-white text-[length:calc(10px*var(--font-scale,1))] font-bold text-stone-700 shadow-sm">{i + 1}</span>
                   {step}
                 </li>
               ))}

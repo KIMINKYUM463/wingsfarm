@@ -95,7 +95,7 @@ export default function TagsPage() {
                     }`}
                   >
                     <span className="block text-sm font-semibold">{c.label}</span>
-                    <span className={`text-[11px] ${channel === c.id ? "text-white/50" : "text-stone-400"}`}>{c.hint}</span>
+                    <span className={`text-[length:calc(11px*var(--font-scale,1))] ${channel === c.id ? "text-white/50" : "text-stone-400"}`}>{c.hint}</span>
                   </button>
                 ))}
               </div>

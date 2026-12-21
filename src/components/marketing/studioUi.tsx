@@ -77,7 +77,7 @@ export const STUDIO_TONE: Record<
 export const ToneCtx = createContext<(typeof STUDIO_TONE)[MarketingFormat]>(STUDIO_TONE.shorts);
 
 function FieldLabel({ children }: { children: ReactNode }) {
-  return <p className="mb-2 text-[11px] font-semibold tracking-wide text-stone-400 uppercase">{children}</p>;
+  return <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-400 uppercase">{children}</p>;
 }
 
 export function ChipGroup<T extends string>({
@@ -108,7 +108,7 @@ export function ChipGroup<T extends string>({
               }`}
             >
               <span className="block text-sm font-semibold">{o.label}</span>
-              {o.hint && <span className={`mt-0.5 block text-[11px] leading-snug ${active ? "text-white/70" : "text-stone-400"}`}>{o.hint}</span>}
+              {o.hint && <span className={`mt-0.5 block text-[length:calc(11px*var(--font-scale,1))] leading-snug ${active ? "text-white/70" : "text-stone-400"}`}>{o.hint}</span>}
             </button>
           );
         })}
@@ -164,7 +164,7 @@ export function Hashtags({ tags }: { tags: string[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {tags.map((h) => (
-        <span key={h} className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-white/80">
+        <span key={h} className="rounded-full bg-white/10 px-2.5 py-1 text-[length:calc(11px*var(--font-scale,1))] text-white/80">
           #{h}
         </span>
       ))}
@@ -235,7 +235,7 @@ export function StudioModal({
             <div className="relative flex items-center gap-4 pr-12">
               <span className="grid size-14 place-items-center rounded-2xl bg-white/20 text-3xl shadow-inner backdrop-blur-sm">{meta.icon}</span>
               <div>
-                <p className="text-[11px] font-medium tracking-[0.35em] text-white/70 uppercase">{meta.studio}</p>
+                <p className="text-[length:calc(11px*var(--font-scale,1))] font-medium tracking-[0.35em] text-white/70 uppercase">{meta.studio}</p>
                 <h2 className="mt-0.5 text-2xl font-black tracking-tight">{meta.title}</h2>
                 <p className="mt-0.5 text-sm text-white/80">{meta.blurb}</p>
               </div>
@@ -273,17 +273,17 @@ export function ProductImageUpload({
   return (
     <div>
       <FieldLabel>상품 사진</FieldLabel>
-      <p className="mb-2 text-[11px] leading-relaxed text-stone-500">{hint}</p>
+      <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] leading-relaxed text-stone-500">{hint}</p>
       {productImage ? (
         <div className="relative overflow-hidden rounded-2xl ring-1 ring-stone-200">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={productImage} alt="상품 참고 사진" className="aspect-[4/3] w-full object-cover" />
           <div className="absolute inset-x-0 bottom-0 flex gap-2 bg-linear-to-t from-black/55 to-transparent p-3">
-            <label className="cursor-pointer rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold text-stone-800 shadow-sm">
+            <label className="cursor-pointer rounded-full bg-white/95 px-3 py-1.5 text-[length:calc(11px*var(--font-scale,1))] font-semibold text-stone-800 shadow-sm">
               바꾸기
               {fileInput}
             </label>
-            <button type="button" onClick={onClear} className="rounded-full bg-black/40 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+            <button type="button" onClick={onClear} className="rounded-full bg-black/40 px-3 py-1.5 text-[length:calc(11px*var(--font-scale,1))] font-semibold text-white backdrop-blur-sm">
               제거
             </button>
           </div>
@@ -291,7 +291,7 @@ export function ProductImageUpload({
       ) : (
         <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-violet-200 bg-violet-50/50 px-4 py-7 text-center transition hover:border-violet-300 hover:bg-violet-50">
           <span className="text-sm font-semibold text-violet-800">사진 업로드</span>
-          <span className="text-[11px] text-violet-600/80">JPG · PNG · WebP</span>
+          <span className="text-[length:calc(11px*var(--font-scale,1))] text-violet-600/80">JPG · PNG · WebP</span>
           {fileInput}
         </label>
       )}
@@ -321,7 +321,7 @@ export function ProductField({
             key={s.name}
             type="button"
             onClick={() => setProduct(s.name)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`rounded-full px-2.5 py-1 text-[length:calc(11px*var(--font-scale,1))] font-medium transition ${
               product === s.name ? tone.pillOn : "bg-white text-stone-600 ring-1 ring-stone-200 hover:ring-stone-300"
             }`}
           >

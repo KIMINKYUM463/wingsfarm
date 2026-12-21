@@ -39,7 +39,7 @@ function Issue({ issue }: { issue: CoachIssue }) {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <Tag tone={style.tone}>{style.short}</Tag>
-        <p className="min-w-0 flex-1 text-[13px] text-stone-700">{issue.title}</p>
+        <p className="min-w-0 flex-1 text-[length:calc(13px*var(--font-scale,1))] text-stone-700">{issue.title}</p>
         {style.links.map((link) => (
           <AppLink key={link.href} href={link.href} className="text-xs font-medium text-emerald-700 hover:underline">
             {link.label}
@@ -51,8 +51,8 @@ function Issue({ issue }: { issue: CoachIssue }) {
       </div>
       {open && (
         <div className="mt-1.5 pl-1">
-          <p className="text-[13px] text-stone-500">{issue.detail}</p>
-          <ul className="mt-1 space-y-0.5 text-[13px] text-stone-600">
+          <p className="text-[length:calc(13px*var(--font-scale,1))] text-stone-500">{issue.detail}</p>
+          <ul className="mt-1 space-y-0.5 text-[length:calc(13px*var(--font-scale,1))] text-stone-600">
             {issue.tips.map((tip) => (
               <li key={tip}>· {tip}</li>
             ))}
@@ -95,7 +95,7 @@ function CoachCard({ coach, open, onToggle }: { coach: ProductCoach; open: boole
 
       {open && (
         <div className="space-y-3 pb-4">
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-stone-500">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[length:calc(13px*var(--font-scale,1))] text-stone-500">
             <span>
               광고비 <b className="font-semibold tabular-nums text-stone-800">{wonShort(coach.metrics.cost)}</b>
             </span>
@@ -150,7 +150,7 @@ function CoachCard({ coach, open, onToggle }: { coach: ProductCoach; open: boole
                       <p className="truncate font-medium text-stone-800" title={g.key}>
                         {g.key}
                       </p>
-                      {note && <p className="text-[11px] text-amber-700">{note}</p>}
+                      {note && <p className="text-[length:calc(11px*var(--font-scale,1))] text-amber-700">{note}</p>}
                     </td>
                     <td className={`${td()} text-right tabular-nums`}>{num(g.metrics.clicks)}</td>
                     <td className={`${td()} text-right tabular-nums`}>{won(g.metrics.cost)}</td>

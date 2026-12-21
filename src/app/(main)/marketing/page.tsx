@@ -312,7 +312,7 @@ export default function MarketingPage() {
         {productField("예: 산지직송 사과 5kg")}
         <ChipGroup label="소재 목표" options={ADS_GOALS} value={adsGoal} onChange={setAdsGoal} />
         {memo("핵심 키워드, 금지 표현…")}
-        <p className="rounded-xl bg-indigo-50/80 p-3 text-[11px] leading-relaxed text-indigo-900">
+        <p className="rounded-xl bg-indigo-50/80 p-3 text-[length:calc(11px*var(--font-scale,1))] leading-relaxed text-indigo-900">
           네이버 쇼핑·검색광고 관례: 제목 약 15자 · 설명 약 45자. 글자 수는 코드로 다시 세어 넘치면 빨간 표시가 납니다.
         </p>
       </>
@@ -346,10 +346,10 @@ function LiveDurationField({ value, onChange }: { value: number; onChange: (v: n
   return (
     <div>
       <div className="mb-2 flex items-end justify-between gap-2">
-        <p className="text-[11px] font-semibold tracking-wide text-stone-400 uppercase">길이(분)</p>
+        <p className="text-[length:calc(11px*var(--font-scale,1))] font-semibold tracking-wide text-stone-400 uppercase">길이(분)</p>
         <p className="text-sm font-bold tabular-nums text-rose-700">
           {value}
-          <span className="ml-0.5 text-[11px] font-semibold text-rose-500/80">분</span>
+          <span className="ml-0.5 text-[length:calc(11px*var(--font-scale,1))] font-semibold text-rose-500/80">분</span>
         </p>
       </div>
       <div className="mb-3 inline-flex rounded-2xl border border-stone-200/80 bg-white p-1 shadow-sm">
@@ -365,7 +365,7 @@ function LiveDurationField({ value, onChange }: { value: number; onChange: (v: n
         ))}
       </div>
       <label className="block">
-        <span className="mb-1.5 flex items-center justify-between text-[11px] text-stone-400">
+        <span className="mb-1.5 flex items-center justify-between text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
           <span>
             직접 조절 ({LIVE_DURATION_MIN}~{LIVE_DURATION_MAX}분)
           </span>
@@ -380,7 +380,7 @@ function LiveDurationField({ value, onChange }: { value: number; onChange: (v: n
           onChange={(e) => onChange(clampLiveDuration(e.target.value))}
           className="h-2 w-full cursor-pointer appearance-none rounded-full bg-rose-100 accent-rose-600"
         />
-        <span className="mt-1 flex justify-between text-[10px] tabular-nums text-stone-400">
+        <span className="mt-1 flex justify-between text-[length:calc(10px*var(--font-scale,1))] tabular-nums text-stone-400">
           <span>{LIVE_DURATION_MIN}</span>
           <span>30</span>
           <span>{LIVE_DURATION_MAX}</span>

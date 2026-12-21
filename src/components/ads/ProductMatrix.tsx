@@ -110,27 +110,27 @@ function Chart({ products, selected, onSelect }: { products: ProductStat[]; sele
       <rect x={PAD.left} y={midY} width={midX - PAD.left} height={H - PAD.bottom - midY} fill="#fffbeb" fillOpacity="0.35" />
       <line x1={PAD.left} x2={W - PAD.right} y1={midY} y2={midY} stroke="#d6d3d1" strokeDasharray="4 4" />
       <line x1={midX} x2={midX} y1={PAD.top} y2={H - PAD.bottom} stroke="#e7e5e4" strokeDasharray="4 4" />
-      <text x={PAD.left - 6} y={midY + 4} textAnchor="end" className="fill-stone-400 text-[10px]">
+      <text x={PAD.left - 6} y={midY + 4} textAnchor="end" className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         손익분기
       </text>
       {[-2, 2].map((v) => (
-        <text key={v} x={PAD.left - 6} y={y(2 ** v) + 4} textAnchor="end" className="fill-stone-400 text-[10px]">
+        <text key={v} x={PAD.left - 6} y={y(2 ** v) + 4} textAnchor="end" className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
           {v > 0 ? `${2 ** v}배` : `1/${2 ** -v}`}
         </text>
       ))}
-      <text x={W - PAD.right - 6} y={PAD.top + 14} textAnchor="end" className="fill-stone-400 text-[10px]">
+      <text x={W - PAD.right - 6} y={PAD.top + 14} textAnchor="end" className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         {QUADRANT_META.star.label}
       </text>
-      <text x={PAD.left + 6} y={PAD.top + 14} className="fill-stone-400 text-[10px]">
+      <text x={PAD.left + 6} y={PAD.top + 14} className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         {QUADRANT_META.rising.label}
       </text>
-      <text x={W - PAD.right - 6} y={H - PAD.bottom - 8} textAnchor="end" className="fill-stone-400 text-[10px]">
+      <text x={W - PAD.right - 6} y={H - PAD.bottom - 8} textAnchor="end" className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         {QUADRANT_META.leak.label}
       </text>
-      <text x={PAD.left + 6} y={H - PAD.bottom - 8} className="fill-stone-400 text-[10px]">
+      <text x={PAD.left + 6} y={H - PAD.bottom - 8} className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         {QUADRANT_META.drain.label}
       </text>
-      <text x={(W + PAD.left) / 2} y={H - 8} textAnchor="middle" className="fill-stone-400 text-[10px]">
+      <text x={(W + PAD.left) / 2} y={H - 8} textAnchor="middle" className="fill-stone-400 text-[length:calc(10px*var(--font-scale,1))]">
         광고비 → (원 크기 = 광고 매출)
       </text>
 
@@ -155,7 +155,7 @@ function Chart({ products, selected, onSelect }: { products: ProductStat[]; sele
           );
         })}
       {labels.map((l) => (
-        <text key={l.key} x={l.x} y={l.y} textAnchor={l.anchor} className="pointer-events-none fill-stone-700 text-[10px] font-medium" stroke="white" strokeWidth={3} paintOrder="stroke">
+        <text key={l.key} x={l.x} y={l.y} textAnchor={l.anchor} className="pointer-events-none fill-stone-700 text-[length:calc(10px*var(--font-scale,1))] font-medium" stroke="white" strokeWidth={3} paintOrder="stroke">
           {l.text}
         </text>
       ))}
@@ -214,7 +214,7 @@ export function ProductMatrix({ products }: { products: ProductStat[] }) {
                         <span className="truncate font-medium text-stone-800" title={p.key}>
                           {p.key}
                         </span>
-                        {p.lowData && <span className="shrink-0 text-[10px] text-stone-400">데이터 적음</span>}
+                        {p.lowData && <span className="shrink-0 text-[length:calc(10px*var(--font-scale,1))] text-stone-400">데이터 적음</span>}
                       </span>
                     </td>
                     <td className={`${td()} text-right tabular-nums`}>{wonShort(p.metrics.cost)}</td>

@@ -15,7 +15,7 @@ function TrendCell({ values, labels, loading }: { values: number[] | null | unde
   return (
     <span className="flex items-end gap-2">
       <MonthBars values={values} labels={labels} />
-      <span className="whitespace-nowrap text-[11px] font-semibold text-amber-600">{labels[peak]} 피크</span>
+      <span className="whitespace-nowrap text-[length:calc(11px*var(--font-scale,1))] font-semibold text-amber-600">{labels[peak]} 피크</span>
     </span>
   );
 }
@@ -140,10 +140,10 @@ export function RelatedKeywords({ report, onAnalyze }: { report: KeywordReport; 
               {expanded ? "접기" : `${rows.length - INITIAL_ROWS}개 더 보기`}
             </button>
           )}
-          <p className="mt-3 text-[11px] text-stone-400">
+          <p className="mt-3 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
             12개월 추이 = 네이버 쇼핑 식품 분야 월별 클릭 (키워드마다 최고 달 기준) · <span className="text-amber-600">금색</span> 최고 달 · <span className="text-emerald-600">초록</span> 지난달
           </p>
-          <p className="mt-1 text-[11px] text-stone-400">★ 황금 키워드 = 월간 검색수 500 이상이면서 광고 경쟁 낮음 (찾는 사람은 많은데 광고비를 쓰는 판매자가 적은 키워드)</p>
+          <p className="mt-1 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">★ 황금 키워드 = 월간 검색수 500 이상이면서 광고 경쟁 낮음 (찾는 사람은 많은데 광고비를 쓰는 판매자가 적은 키워드)</p>
         </>
       )}
     </Panel>

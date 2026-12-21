@@ -106,7 +106,7 @@ export function MarginBoard() {
                     </td>
                     <td className="text-right">
                       <CommitNumber value={sku.supplyPrice} onCommit={(v) => v !== null && v >= 0 && setSupplyPrice(sku.id, v)} />
-                      <div className="flex items-center justify-end gap-1.5 text-[11px] text-stone-400">
+                      <div className="flex items-center justify-end gap-1.5 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">
                         <Sparkline values={sku.priceHistory.map((p) => p.price)} width={48} height={16} />
                         {change !== null && (
                           <span className={change > 0 ? "text-rose-500" : change < 0 ? "text-emerald-600" : ""}>
@@ -130,7 +130,7 @@ export function MarginBoard() {
             </tbody>
           </Table>
         )}
-        <p className="mt-3 text-[11px] leading-relaxed text-stone-400">
+        <p className="mt-3 text-[length:calc(11px*var(--font-scale,1))] leading-relaxed text-stone-400">
           판매가 칸을 눌러 바로 수정하세요(비우면 미판매). 공급가를 바꾸면 날짜별 이력이 쌓여 추세선으로 보입니다. 광고비율 {costs.adRate}% · CS 적립{" "}
           {costs.lossRate}% · 고객 배송비 {won(costs.customerShippingFee)} 기준.
         </p>
@@ -145,7 +145,7 @@ function ListingCell({ price, evaluation, onPrice }: { price?: number; evaluatio
     <td className={`text-right align-top ${status ? CELL_TONE[status] : ""}`}>
       <CommitNumber value={price} placeholder="미판매" onCommit={onPrice} />
       {evaluation && (
-        <div className="mt-0.5 space-y-0.5 text-[11px]">
+        <div className="mt-0.5 space-y-0.5 text-[length:calc(11px*var(--font-scale,1))]">
           <div className={RATE_TONE[evaluation.status]}>
             {percent(evaluation.result.marginRate)} · {won(evaluation.result.profit)}
           </div>

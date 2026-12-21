@@ -99,7 +99,7 @@ export default function OpsPage() {
                           {item.title}
                         </span>
                         {item.seasonSensitive && (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">제철</span>
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-bold text-amber-800">제철</span>
                         )}
                       </span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-stone-500">{item.hint}</span>
