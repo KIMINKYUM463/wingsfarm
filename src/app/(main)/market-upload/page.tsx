@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Card, Field, Notice, PageHeader, TextArea, TextInput } from "@/components/ui";
 import { cleanTags, listPriceFor, priceFor, type MarketResult } from "@/lib/market";
 
-type Status = { coupang: boolean; naver: boolean; images: boolean; supplier: "api" | "web" | null };
-type Product = { code: string; optionCode: string; name: string; option: string; price: number; soldout: boolean };
+type Status = { coupang: boolean; naver: boolean; images: boolean };
 type Cat = { id: string; name: string };
 
 const won = (n: number) => `${n.toLocaleString()}원`;
@@ -69,9 +68,6 @@ export default function MarketUploadPage() {
   const [naverQ, setNaverQ] = useState("");
   const [naverCats, setNaverCats] = useState<Cat[]>([]);
   const [naverCat, setNaverCat] = useState<Cat | null>(null);
-  const [sup, setSup] = useState<(Product & { qty: number }) | null>(null);
-  const [supQ, setSupQ] = useState("");
-  const [supFound, setSupFound] = useState<Product[]>([]);
   const [main, setMain] = useState<File[]>([]);
   const [extra, setExtra] = useState<File[]>([]);
   const [detail, setDetail] = useState<File[]>([]);
@@ -121,7 +117,6 @@ export default function MarketUploadPage() {
           tags: cleanTags(f.tags),
           coupangCategory: coupangCat?.id ?? "",
           naverCategory: naverCat?.id ?? "",
-          supplier: sup ? { code: sup.code, optionCode: sup.optionCode, name: sup.name, option: sup.option, qty: sup.qty } : undefined,
         }),
       );
       form.set("markets", [markets.coupang && "coupang", markets.naver && "naver"].filter(Boolean).join(","));
@@ -138,7 +133,7 @@ export default function MarketUploadPage() {
 
   return (
     <>
-      <PageHeader title="마켓 상품 등록" description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡과 스마트스토어에 바로 올려요. 거래처 상품을 골라 두면 그 상품 주문은 자동 발주돼요." />
+      <PageHeader title="마켓 상품 등록" description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡과 스마트스토어에 바로 올려요. 올린 상품의 주문은 발주 자동화에서 어드민플러스 엑셀로 바로 이어져요." />
 
       {(!st.coupang || !st.naver || !st.images) && (
         <Notice tone="warn" className="mb-5">
@@ -243,44 +238,9 @@ export default function MarketUploadPage() {
         </div>
 
         <div className="space-y-5">
-          <Card title="4. 거래처 상품 · 가격">
-            {st.supplier ? (
-              <>
-                <div className="flex gap-2">
-                  <TextInput value={supQ} onChange={(e) => setSupQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.currentTarget.nextElementSibling as HTMLButtonElement)?.click()} placeholder="거래처 상품명" />
-                  <Button variant="secondary" disabled={!supQ || !!busy} onClick={() => guard("거래처 찾기", async () => setSupFound((await json("/api/auto-order", { action: "search", q: supQ })).products ?? []))}>
-                    찾기
-                  </Button>
-                </div>
-                {sup ? (
-                  <div className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm">
-                    <b>{sup.name}</b> {sup.option} {sup.price ? `· ${won(sup.price)}` : ""}
-                    <label className="mt-1 flex items-center gap-1">
-                      쿠팡 1개 주문당 <TextInput type="number" min={1} value={sup.qty} onChange={(e) => setSup({ ...sup, qty: Math.max(1, Number(e.target.value) || 1) })} className="w-16" /> 개 발주
-                    </label>
-                    <button type="button" className="mt-1 text-xs text-stone-500 underline" onClick={() => setSup(null)}>
-                      연결 안 함
-                    </button>
-                  </div>
-                ) : (
-                  <ul className="mt-2 max-h-48 overflow-auto text-sm">
-                    {supFound.map((p) => (
-                      <li key={`${p.code}-${p.optionCode}`}>
-                        <button type="button" disabled={p.soldout} className="w-full rounded px-2 py-1 text-left hover:bg-stone-100 disabled:opacity-40" onClick={() => { setSup({ ...p, qty: 1 }); if (p.price) set("cost", p.price); }}>
-                          {p.name} {p.option && `· ${p.option}`} {p.price ? `· ${won(p.price)}` : ""}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="mt-1 text-xs text-stone-500">고르면 쿠팡에 등록된 이 상품의 주문이 자동 발주돼요 (발주 자동화 탭).</p>
-              </>
-            ) : (
-              <p className="text-sm text-stone-500">어드민플러스를 연결하면 거래처 상품을 골라 원가를 채우고 자동 발주를 연결할 수 있어요.</p>
-            )}
-
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <Field label="원가">
+          <Card title="4. 가격">
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="원가 (거래처 공급가)">
                 <TextInput type="number" value={f.cost || ""} onChange={(e) => set("cost", Number(e.target.value) || 0)} />
               </Field>
               <Field label="마진 %">

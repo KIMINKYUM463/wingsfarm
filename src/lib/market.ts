@@ -28,8 +28,6 @@ export interface RegisterInput {
   naverCategory: string;
   /** 쿠팡 신선냉동 배송 */
   coldFresh: boolean;
-  /** 등록 후 자동 발주에 쓸 거래처 상품 (없으면 연결 안 함) */
-  supplier?: { code: string; optionCode: string; name: string; option: string; qty: number };
 }
 
 export type MarketResult = { market: "coupang" | "naver"; ok: boolean; id?: string; message: string };

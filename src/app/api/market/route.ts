@@ -1,5 +1,4 @@
 import { cleanTags, type MarketResult, type RegisterInput } from "@/lib/market";
-import { linkProduct, supplier } from "@/server/autoOrder/run";
 import { coupangCreateProduct, coupangPredictCategory, coupangProductConfigured } from "@/server/market/coupang";
 import { publicImageUrls, type ImageFile } from "@/server/market/images";
 import { naverConfigured, naverCreateProduct, naverSearchCategory } from "@/server/market/naver";
@@ -10,7 +9,7 @@ export const maxDuration = 120;
 
 /** GET → 어느 마켓에 올릴 수 있는지 */
 export function GET() {
-  return Response.json({ coupang: coupangProductConfigured(), naver: naverConfigured(), images: naverConfigured() || Boolean(supabaseConfig()), supplier: supplier()?.kind ?? null });
+  return Response.json({ coupang: coupangProductConfigured(), naver: naverConfigured(), images: naverConfigured() || Boolean(supabaseConfig()) });
 }
 
 const MAX_IMAGE = 10 * 1024 * 1024;
@@ -22,7 +21,6 @@ function parseInput(raw: unknown): RegisterInput | string {
   if (!name) return "상품명을 넣어 주세요.";
   const salePrice = num(v.salePrice);
   if (salePrice < 100) return "판매가를 넣어 주세요.";
-  const sup = v.supplier as Record<string, unknown> | undefined;
   return {
     name,
     optionName: String(v.optionName ?? "").trim().slice(0, 150),
@@ -41,7 +39,6 @@ function parseInput(raw: unknown): RegisterInput | string {
     coupangCategory: String(v.coupangCategory ?? "").replace(/\D/g, ""),
     naverCategory: String(v.naverCategory ?? "").replace(/\D/g, ""),
     coldFresh: v.coldFresh === true,
-    supplier: sup?.code ? { code: String(sup.code), optionCode: String(sup.optionCode ?? ""), name: String(sup.name ?? ""), option: String(sup.option ?? ""), qty: num(sup.qty, 1) } : undefined,
   };
 }
 
@@ -91,8 +88,7 @@ export async function POST(req: Request) {
       try {
         if (!coupangProductConfigured()) throw new Error("설정 → 연결 상태에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요.");
         const r = await coupangCreateProduct(input, images);
-        if (input.supplier) linkProduct(r.id, { label: input.name, ...input.supplier });
-        results.push({ market: "coupang", ok: true, id: r.id, message: `등록 완료 · 승인 요청됨 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}${input.supplier ? " · 자동 발주 연결됨" : ""}` });
+        results.push({ market: "coupang", ok: true, id: r.id, message: `등록 완료 · 승인 요청됨 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
       } catch (err) {
         results.push({ market: "coupang", ok: false, message: err instanceof Error ? err.message : String(err) });
       }

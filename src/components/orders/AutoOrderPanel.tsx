@@ -1,23 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Card, Notice, TextInput } from "@/components/ui";
-import { STATE_TEXT, type AutoSettings, type Job, type Match } from "@/lib/autoOrder";
+import { Badge, Button, Card, Notice } from "@/components/ui";
+import { parseTrackingSheet, STATE_TEXT, type AutoSettings, type Job } from "@/lib/autoOrder";
+import { downloadBlob } from "@/lib/file";
+import { toDateKey } from "@/lib/format";
+import { readXlsx, writeXlsx } from "@/lib/xlsx";
 
 type Status = {
-  supplier: "api" | "web" | null;
   coupang: boolean;
   settings: AutoSettings;
-  matches: Record<string, Match>;
+  counts: { new: number; sent: number; check: number };
   jobs: Job[];
-  waitingPay: { count: number; total: number };
   log: { at: string; text: string }[];
   running: string | null;
   error?: string;
 };
-type Product = { code: string; optionCode: string; name: string; option: string; price: number; image?: string; soldout: boolean };
 
-const won = (n: number) => `${n.toLocaleString()}원`;
+const ADMINPLUS = "https://table063.adminplus.co.kr/partner-app/";
 const when = (iso: string) => new Date(iso).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** 켜짐/꺼짐이 한눈에 보이는 스위치 */
@@ -32,7 +32,20 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { unmatched: "warn", failed: "loss", check: "loss", ordered: "info", paid: "info", invoiced: "good" };
+const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { new: "warn", sent: "info", check: "loss", invoiced: "good" };
+
+function Step({ n, who, title, children }: { n: number; who: "auto" | "me"; title: string; children: React.ReactNode }) {
+  return (
+    <div className={`rounded-xl border p-4 ${who === "me" ? "border-amber-300 bg-amber-50/60" : "border-stone-200"}`}>
+      <div className="mb-2 flex items-center gap-2">
+        <span className="flex size-6 items-center justify-center rounded-full bg-stone-800 text-xs font-bold text-white">{n}</span>
+        <b className="text-stone-800">{title}</b>
+        <Badge tone={who === "me" ? "warn" : "good"}>{who === "me" ? "직접" : "자동"}</Badge>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export function AutoOrderPanel() {
   const [s, setS] = useState<Status | null>(null);
@@ -44,11 +57,13 @@ export function AutoOrderPanel() {
     setMsg(null);
     try {
       const res = await fetch("/api/auto-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = (await res.json()) as Status & { error?: string; products?: Product[] };
+      const json = (await res.json()) as Status & { error?: string; sheet?: { rows: string[][]; count: number }; result?: Record<string, number> };
       if (json.settings) setS(json);
       if (json.error) setMsg({ tone: "loss", text: json.error });
-      else if (label) setMsg({ tone: "good", text: `${label} 완료 — 아래 진행 기록을 확인하세요` });
       return json;
+    } catch (err) {
+      setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
+      return null;
     } finally {
       setBusy("");
     }
@@ -61,148 +76,141 @@ export function AutoOrderPanel() {
     return () => clearInterval(t);
   }, []);
 
+  const downloadSheet = async (boxes?: string[]) => {
+    const j = await post({ action: "sheet", boxes }, "발주 엑셀");
+    if (!j?.sheet) return;
+    if (!j.sheet.count) return setMsg({ tone: "good", text: "새 주문이 없어요. 엑셀을 만들 주문이 생기면 다시 눌러 주세요." });
+    downloadBlob(await writeXlsx(j.sheet.rows, "주문"), `어드민플러스_발주_${toDateKey(new Date())}_${j.sheet.count}건.xlsx`);
+    setMsg({ tone: "good", text: `${j.sheet.count}건 발주 엑셀을 받았어요. 어드민플러스 → 주문입력 → 대량 주문입력(엑셀)에 올리고 결제해 주세요.` });
+  };
+
+  const uploadTracking = async (file: File) => {
+    try {
+      const parsed = parseTrackingSheet(await readXlsx(await file.arrayBuffer()));
+      if (parsed.error) return setMsg({ tone: "loss", text: parsed.error });
+      const j = await post({ action: "tracking", rows: parsed.rows }, "송장 입력");
+      const r = j?.result;
+      if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped ? ` · 이미 입력 ${r.skipped}건` : ""}${r.unknown ? ` · 윙스팜에서 받은 엑셀이 아닌 주문 ${r.unknown}건` : ""}` });
+    } catch (err) {
+      setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
   if (!s) return <Card>불러오는 중…</Card>;
   const set = (patch: Partial<AutoSettings>) => post({ action: "settings", settings: patch });
-  const ready = s.supplier && s.coupang;
-
-  // 연결이 필요한 쿠팡 옵션 (주문에서 처음 보인 것)
-  const needMatch = new Map<string, string>();
-  for (const j of s.jobs) for (const it of j.items) if (!s.matches[it.vendorItemId]) needMatch.set(it.vendorItemId, it.name);
 
   return (
     <div className="space-y-5">
-      {!ready && (
-        <Notice tone="warn">
-          {!s.coupang && "쿠팡 윙 Open API 키가 없어요. "}
-          {!s.supplier && "어드민플러스 연결(OPEN API 키 또는 사이트·아이디·비밀번호)이 없어요. "}
-          설정 → 연결 상태에서 넣어 주세요.
-        </Notice>
-      )}
-      {s.supplier === "web" && (
-        <Notice tone="warn">아이디·비밀번호 방식은 지금 상품 찾기만 돼요. 자동 발주·결제·운송장은 곧 추가돼요. OPEN API 키가 있으면 바로 모두 쓸 수 있어요.</Notice>
-      )}
+      {!s.coupang && <Notice tone="warn">쿠팡 윙 Open API 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.</Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
-      <Card title="예약 실행">
-        <div className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-stone-200 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <b className="text-stone-800">매일 자동 발주</b>
-              <Switch on={s.settings.orderOn} onChange={(v) => set({ orderOn: v })} label="자동 발주 예약" />
+      <Card title="하루 흐름">
+        <p className="mb-4 text-sm text-stone-600">어드민플러스는 공식 API 말고는 자동 접근을 막고 있어서, 노란 칸만 직접 하고 나머지는 윙스팜이 해요.</p>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <Step n={1} who="auto" title="쿠팡 주문 모으기">
+            <p className="mb-3 text-sm text-stone-600">결제완료 주문을 모아 쿠팡에서 상품준비중으로 바꿔요(고객 단순 취소 막기).</p>
+            <div className="flex items-center justify-between gap-3">
+              <Switch on={s.settings.orderOn} onChange={(v) => set({ orderOn: v })} label="주문 모으기 예약" />
+              <Button variant="secondary" disabled={!!busy || !s.coupang} onClick={() => post({ action: "collect" }, "주문 모으기").then((j) => j?.result && setMsg({ tone: "good", text: `새 주문 ${j.result.added}건을 모았어요.` }))}>
+                {busy === "주문 모으기" ? "모으는 중…" : "지금 모으기"}
+              </Button>
             </div>
-            <p className="mb-3 text-sm text-stone-600">쿠팡 결제완료 주문을 거래처에 발주하고 쿠팡은 상품준비중으로 바꿔요.</p>
-            <label className="flex items-center gap-2 text-sm">
-              실행 시각
-              <input type="time" value={s.settings.orderTime} onChange={(e) => e.target.value && set({ orderTime: e.target.value })} className="rounded-lg border border-stone-300 px-2 py-1" />
-            </label>
-          </div>
-          <div className="rounded-xl border border-stone-200 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <b className="text-stone-800">매일 자동 송장 입력</b>
-              <Switch on={s.settings.invoiceOn} onChange={(v) => set({ invoiceOn: v })} label="자동 송장 입력 예약" />
-            </div>
-            <p className="mb-3 text-sm text-stone-600">거래처에 운송장이 나온 주문을 쿠팡에 입력해요. 여러 번 돌려도 이미 입력한 건은 건너뛰어요.</p>
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              실행 시각
-              {s.settings.invoiceTimes.map((t) => (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              예약 시각
+              {s.settings.orderTimes.map((t) => (
                 <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1">
                   {t}
-                  <button type="button" aria-label={`${t} 빼기`} className="text-stone-400 hover:text-rose-600" onClick={() => set({ invoiceTimes: s.settings.invoiceTimes.filter((x) => x !== t) })}>
+                  <button type="button" aria-label={`${t} 빼기`} className="text-stone-400 hover:text-rose-600" onClick={() => set({ orderTimes: s.settings.orderTimes.filter((x) => x !== t) })}>
                     ✕
                   </button>
                 </span>
               ))}
-              <input type="time" aria-label="송장 입력 시각 추가" onChange={(e) => e.target.value && set({ invoiceTimes: [...s.settings.invoiceTimes, e.target.value] })} value="" className="rounded-lg border border-stone-300 px-2 py-1" />
+              <input type="time" aria-label="예약 시각 추가" onChange={(e) => e.target.value && set({ orderTimes: [...s.settings.orderTimes, e.target.value] })} value="" className="rounded-lg border border-stone-300 px-2 py-1" />
             </div>
-          </div>
-        </div>
+          </Step>
 
-        <div className="mt-4 rounded-xl border border-stone-200 p-4">
-          <b className="text-stone-800">예치금 결제</b>
-          <div className="mt-2 flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2">
-              <input type="radio" checked={s.settings.payMode === "confirm"} onChange={() => set({ payMode: "confirm" })} className="accent-emerald-600" />
-              확인 후 결제 — 발주 뒤 이 화면에서 금액을 보고 한 번 눌러 결제
+          <Step n={2} who="auto" title="발주 엑셀 만들기">
+            <p className="mb-3 text-sm text-stone-600">어드민플러스가 바로 알아보는 양식이에요. 거래처 주문번호 칸에 쿠팡 묶음배송번호가 들어가 송장이 저절로 짝지어져요.</p>
+            <Button disabled={!!busy || !s.coupang} onClick={() => downloadSheet()}>
+              {busy === "발주 엑셀" ? "만드는 중…" : `📥 발주 엑셀 받기${s.counts.new ? ` (새 주문 ${s.counts.new}건)` : ""}`}
+            </Button>
+          </Step>
+
+          <Step n={3} who="me" title="어드민플러스에 올리고 결제">
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
+              <li>
+                <a href={ADMINPLUS} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 underline">
+                  어드민플러스
+                </a>{" "}
+                → 주문입력 → <b>대량 주문입력(엑셀)</b>에 받은 엑셀 올리기
+              </li>
+              <li>처음 보는 상품만 거래처 상품과 매칭 (다음부터는 기억해요)</li>
+              <li>주문서 생성 → 예치금으로 결제</li>
+            </ol>
+          </Step>
+
+          <Step n={4} who="me" title="송장 엑셀 받아서 올리기">
+            <p className="mb-3 text-sm text-stone-600">
+              어드민플러스에서 운송장이 나온 주문의 엑셀을 받아 여기에 올려요. 올리면 <b>쿠팡 송장 입력은 바로 자동</b>으로 돼요. 같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.
+            </p>
+            <label className={`inline-flex cursor-pointer items-center rounded-xl bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700 ${busy || !s.coupang ? "pointer-events-none opacity-50" : ""}`}>
+              <input
+                type="file"
+                accept=".xlsx"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) uploadTracking(f);
+                }}
+              />
+              {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.sent ? ` (운송장 대기 ${s.counts.sent}건)` : ""}`}
             </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" checked={s.settings.payMode === "auto"} onChange={() => set({ payMode: "auto" })} className="accent-emerald-600" />
-              완전 자동 — 발주하면 바로 결제
-            </label>
-          </div>
-          {s.settings.payMode === "auto" && (
-            <label className="mt-3 flex items-center gap-2 text-sm">
-              하루 최대
-              <TextInput type="number" min={0} step={10000} defaultValue={s.settings.dailyCap} onBlur={(e) => set({ dailyCap: Number(e.target.value) })} className="w-36" />
-              원 — 넘으면 자동 결제를 멈추고 확인을 기다려요
-            </label>
-          )}
+          </Step>
         </div>
         <p className="mt-3 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>
       </Card>
 
-      <Card title="지금 실행">
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!ready || !!busy || !!s.running} onClick={() => post({ action: "order" }, "발주")}>
-            {busy === "발주" ? "발주 중…" : "📦 지금 발주"}
-          </Button>
-          <Button variant="secondary" disabled={!ready || !!busy || !!s.running} onClick={() => post({ action: "invoice" }, "송장 입력")}>
-            {busy === "송장 입력" ? "입력 중…" : "🚚 지금 송장 입력"}
-          </Button>
-          {s.running && <Badge tone="info">{s.running} 진행 중</Badge>}
-        </div>
-        {s.waitingPay.count > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4">
-            <span className="text-sm text-amber-900">
-              결제 대기 <b>{s.waitingPay.count}건</b> · <b>{won(s.waitingPay.total)}</b> — 결제해야 거래처가 출고해요
-            </span>
-            <Button
-              disabled={!!busy}
-              onClick={() => confirm(`예치금으로 ${s.waitingPay.count}건, ${won(s.waitingPay.total)}을 결제할까요?`) && post({ action: "pay", total: s.waitingPay.total }, "결제")}
-            >
-              {busy === "결제" ? "결제 중…" : "💳 예치금으로 결제"}
-            </Button>
-          </div>
-        )}
-      </Card>
-
-      <MatchCard s={s} needMatch={needMatch} post={post} />
-
-      <Card title={`진행 상황 (${s.jobs.length})`}>
+      <Card title={`진행 상황${s.counts.check ? ` · 확인 필요 ${s.counts.check}건` : ""}`}>
         {s.jobs.length ? (
-          <div className="max-h-[420px] overflow-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-white text-left text-stone-500">
+              <thead className="text-left text-xs text-stone-500">
                 <tr>
-                  <th className="py-2">상태</th>
-                  <th>주문</th>
-                  <th>상품</th>
-                  <th className="text-right">금액</th>
-                  <th>송장</th>
+                  <th className="py-2 pr-3">들어온 때</th>
+                  <th className="pr-3">상품</th>
+                  <th className="pr-3">상태</th>
+                  <th className="pr-3">운송장</th>
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {s.jobs.map((j) => (
                   <tr key={j.box} className="border-t border-stone-100 align-top">
-                    <td className="py-2">
+                    <td className="whitespace-nowrap py-2 pr-3 text-stone-500">{when(j.at)}</td>
+                    <td className="pr-3">
+                      {j.items.map((it) => `${it.name} ×${it.qty}`).join(", ")}
+                      {j.message && <p className="text-xs text-rose-600">{j.message}</p>}
+                    </td>
+                    <td className="whitespace-nowrap pr-3">
                       <Badge tone={STATE_TONE[j.state]}>{STATE_TEXT[j.state]}</Badge>
                     </td>
-                    <td className="text-xs text-stone-500">
-                      {when(j.at)}
-                      <br />
-                      {j.box}
-                    </td>
-                    <td>
-                      {j.items.map((it) => `${it.name} × ${it.qty}`).join(", ")}
-                      {j.message && <div className="text-xs text-rose-600">{j.message}</div>}
-                    </td>
-                    <td className="text-right">{j.amount ? won(j.amount) : ""}</td>
-                    <td className="text-xs">{j.invoice ? `${j.courier} ${j.invoice}` : ""}</td>
-                    <td className="text-right">
-                      {(j.state === "check" || j.state === "failed") && (
-                        <Button variant="ghost" className="text-xs" onClick={() => confirm("거래처 사이트에서 이 주문이 들어가지 않은 걸 확인했나요? 다음 발주 때 다시 넣어요.") && post({ action: "reset", box: j.box, to: "failed" })}>
-                          다시 발주
-                        </Button>
+                    <td className="whitespace-nowrap pr-3 text-xs text-stone-500">{j.invoice ? `${j.courier} ${j.invoice}` : ""}</td>
+                    <td className="whitespace-nowrap text-xs">
+                      {j.state === "sent" && (
+                        <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => downloadSheet([j.box])}>
+                          엑셀 다시 받기
+                        </button>
+                      )}
+                      {j.state === "check" && (
+                        <>
+                          <button type="button" disabled={!!busy} className="mr-2 text-stone-500 underline" onClick={() => post({ action: "reset", box: j.box, to: "new" })}>
+                            다시 엑셀로
+                          </button>
+                          <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => post({ action: "reset", box: j.box, to: "invoiced" })}>
+                            처리 끝
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -211,97 +219,24 @@ export function AutoOrderPanel() {
             </table>
           </div>
         ) : (
-          <p className="text-sm text-stone-500">아직 없어요. ‘지금 발주’를 누르거나 예약을 켜 두세요.</p>
+          <p className="text-sm text-stone-500">아직 모은 주문이 없어요. ‘지금 모으기’를 눌러 보세요.</p>
         )}
       </Card>
 
       <Card title="진행 기록">
-        <ul className="max-h-60 space-y-1 overflow-auto text-sm">
-          {s.log.length ? s.log.map((l, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="shrink-0 text-xs text-stone-400">{when(l.at)}</span>
-              <span className="text-stone-700">{l.text}</span>
-            </li>
-          )) : <li className="text-stone-500">기록이 없어요.</li>}
-        </ul>
+        {s.log.length ? (
+          <ul className="space-y-1 text-sm">
+            {s.log.map((l, i) => (
+              <li key={i}>
+                <span className="mr-2 text-xs text-stone-400">{when(l.at)}</span>
+                {l.text}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-stone-500">기록이 없어요.</p>
+        )}
       </Card>
     </div>
-  );
-}
-
-function MatchCard({ s, needMatch, post }: { s: Status; needMatch: Map<string, string>; post: (b: Record<string, unknown>, label?: string) => Promise<{ products?: Product[] }> }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [q, setQ] = useState("");
-  const [qty, setQty] = useState(1);
-  const [found, setFound] = useState<Product[]>([]);
-  const rows = [...[...needMatch].map(([id, name]) => ({ id, name, m: undefined as Match | undefined })), ...Object.entries(s.matches).map(([id, m]) => ({ id, name: m.label, m }))];
-
-  const search = async () => setFound((await post({ action: "search", q })).products ?? []);
-
-  return (
-    <Card title="상품 연결 (쿠팡 옵션 → 거래처 상품)">
-      <p className="mb-3 text-sm text-stone-600">한 번 연결하면 그 쿠팡 옵션 주문은 계속 자동 발주돼요. 처음 들어온 주문은 ‘상품 연결 필요’로 남으니 여기서 거래처 상품을 골라 주세요.</p>
-      {rows.length ? (
-        <ul className="divide-y divide-stone-100 text-sm">
-          {rows.map(({ id, name, m }) => (
-            <li key={id} className="py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  {!m && <Badge tone="warn">연결 필요</Badge>} <b>{name}</b> <span className="text-xs text-stone-400">옵션ID {id}</span>
-                  {m && (
-                    <span className="ml-2 text-stone-600">
-                      → {m.name} {m.option} × {m.qty}
-                    </span>
-                  )}
-                </span>
-                <span className="flex gap-1">
-                  <Button variant="secondary" className="text-xs" onClick={() => { setOpen(open === id ? null : id); setQ(name.split(" / ")[0]); setFound([]); setQty(m?.qty ?? 1); }}>
-                    {m ? "바꾸기" : "연결하기"}
-                  </Button>
-                  {m && (
-                    <Button variant="ghost" className="text-xs" onClick={() => post({ action: "unmatch", vendorItemId: id })}>
-                      해제
-                    </Button>
-                  )}
-                </span>
-              </div>
-              {open === id && (
-                <div className="mt-2 rounded-xl bg-stone-50 p-3">
-                  <div className="flex flex-wrap gap-2">
-                    <TextInput value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} placeholder="거래처 상품명" className="w-60" />
-                    <Button variant="secondary" onClick={search}>
-                      찾기
-                    </Button>
-                    <label className="flex items-center gap-1 text-sm">
-                      쿠팡 1개당
-                      <TextInput type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} className="w-16" />개 발주
-                    </label>
-                  </div>
-                  <ul className="mt-2 max-h-56 overflow-auto">
-                    {found.map((p) => (
-                      <li key={`${p.code}-${p.optionCode}`}>
-                        <button
-                          type="button"
-                          disabled={p.soldout}
-                          className="w-full rounded-lg px-2 py-1.5 text-left hover:bg-white disabled:opacity-40"
-                          onClick={async () => {
-                            await post({ action: "match", vendorItemId: id, match: { label: name, code: p.code, optionCode: p.optionCode, name: p.name, option: p.option, qty } });
-                            setOpen(null);
-                          }}
-                        >
-                          {p.name} {p.option && <span className="text-stone-500">· {p.option}</span>} {p.price ? <span className="text-stone-500">· {won(p.price)}</span> : null} {p.soldout && "· 품절"}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-stone-500">‘지금 발주’를 한 번 누르면 들어온 주문의 쿠팡 옵션이 여기에 나와요.</p>
-      )}
-    </Card>
   );
 }

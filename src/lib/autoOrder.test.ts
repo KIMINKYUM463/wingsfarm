@@ -1,49 +1,54 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDrafts, courierCode, DEFAULT_SETTINGS, dueSlots, type Job } from "./autoOrder.ts";
+import { adminplusRows, courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
 const sheet = (box: string, vendorItemId: string, shipping = 1, cancel = 0): WingOrderSheet => ({
   shipmentBoxId: box,
   orderId: `o${box}`,
   status: "ACCEPT",
+  orderer: { name: "주문자" },
   receiver: { name: "홍길동", safeNumber: "0502-1234-5678", addr1: "서울 강남구", addr2: "1층", postCode: "06236" },
   orderItems: [{ vendorItemId, sellerProductName: "사과", sellerProductItemName: "5kg", shippingCount: shipping, cancelCount: cancel }],
 });
 
-test("buildDrafts: 연결된 옵션은 수량×연결수량으로 발주, 연결 안 된 건 unmatched, 이미 발주된 건 건너뜀", () => {
-  const matches = { "111": { label: "사과 5kg", code: "100", optionCode: "7", name: "사과", option: "5kg", qty: 2 } };
-  const jobs: Record<string, Job> = { B3: { box: "B3", orderId: "oB3", items: [], state: "ordered", at: "x", updated: "x" } };
-  const out = buildDrafts([sheet("B1", "111", 3), sheet("B2", "222"), sheet("B3", "111"), sheet("B1", "111"), sheet("B4", "111", 1, 1)], matches, jobs, "now");
-  assert.equal(out.length, 2);
-  assert.deepEqual(out[0].order?.items, [{ code: "100", optionCode: "7", qty: 6 }]);
-  assert.equal(out[0].order?.receiver.phone, "0502-1234-5678");
-  assert.equal(out[1].job.state, "unmatched");
-  assert.equal(out[1].order, undefined);
-  // 저장되는 job에는 받는 분 정보가 없다
-  assert.ok(!JSON.stringify(out.map((d) => d.job)).includes("홍길동"));
+test("jobsFromSheets: 묶음배송 하나로, 전부 취소된 건 빼고, 받는 분 정보는 없이", () => {
+  const jobs = jobsFromSheets([sheet("B1", "111", 2), sheet("B1", "111"), sheet("B2", "222", 1, 1)], "now");
+  assert.equal(jobs.length, 1);
+  assert.deepEqual(jobs[0].items, [{ vendorItemId: "111", name: "사과 / 5kg", qty: 2 }]);
+  assert.ok(!JSON.stringify(jobs).includes("홍길동"));
 });
 
-test("courierCode: 거래처 택배사 이름 → 쿠팡 코드", () => {
+test("adminplusRows: 어드민플러스 머리글 + 고른 묶음배송만, 거래처 주문번호 = 묶음배송번호", () => {
+  const rows = adminplusRows([sheet("B1", "111", 3), sheet("B2", "222")], new Set(["B1"]));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0][0], "거래처 주문번호");
+  assert.deepEqual(rows[1].slice(0, 7), ["B1", "사과", "5kg", "3", "주문자", "홍길동", "0502-1234-5678"]);
+});
+
+test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 · 주문번호 열 없으면 안내", () => {
+  const rows = [
+    ["배송 목록"],
+    ["거래처 주문번호", "수령인", "택배사", "운송장번호"],
+    ["767207533297683", "가", "CJ대한통운", "6890-1234-5678"],
+    ["767207533297683", "가", "CJ대한통운", "689012345678"],
+    ["111", "나", "", ""],
+  ];
+  assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678" }]);
+  assert.ok(parseTrackingSheet([["수령인", "운송장번호"]]).error);
+});
+
+test("courierCode: 거래처 택배사 이름을 쿠팡 코드로", () => {
   assert.equal(courierCode("CJ대한통운"), "CJGLS");
-  assert.equal(courierCode("CJ 대한 통운"), "CJGLS");
-  assert.equal(courierCode("롯데택배(구 현대)"), "HYUNDAI");
-  assert.equal(courierCode("우체국"), "EPOST");
-  assert.equal(courierCode("모르는택배"), "");
+  assert.equal(courierCode("롯데택배"), "HYUNDAI");
+  assert.equal(courierCode("우체국택배"), "EPOST");
+  assert.equal(courierCode("이상한택배"), "");
 });
 
 test("dueSlots: 꺼진 예약은 안 돌고, 지난 시각 중 오늘 안 돈 것만", () => {
-  const settings = { ...DEFAULT_SETTINGS, orderOn: true, invoiceOn: true, invoiceTimes: ["18:00", "21:00"] };
+  const settings = { ...DEFAULT_SETTINGS, orderOn: true, orderTimes: ["08:00", "14:00", "20:00"] };
   const now = { date: "2026-12-21", time: "19:00" };
-  assert.deepEqual(dueSlots(settings, {}, now).map((d) => d.slot), ["order@08:00", "invoice@18:00"]);
-  assert.deepEqual(dueSlots(settings, { "order@08:00": "2026-12-21" }, now).map((d) => d.slot), ["invoice@18:00"]);
-  assert.deepEqual(dueSlots({ ...settings, orderOn: false, invoiceOn: false }, {}, now), []);
-});
-
-test("buildDrafts: 윙스팜에서 등록한 상품은 등록상품ID 연결로 자동 발주", () => {
-  const s = sheet("B9", "999");
-  s.orderItems![0].sellerProductId = 555;
-  const links = { "555": { label: "사과", code: "200", optionCode: "", name: "사과", option: "", qty: 1 } };
-  const [d] = buildDrafts([s], {}, {}, "now", links);
-  assert.deepEqual(d.order?.items, [{ code: "200", optionCode: "", qty: 1 }]);
+  assert.deepEqual(dueSlots(settings, {}, now), ["order@08:00", "order@14:00"]);
+  assert.deepEqual(dueSlots(settings, { "order@08:00": "2026-12-21" }, now), ["order@14:00"]);
+  assert.deepEqual(dueSlots({ ...settings, orderOn: false }, {}, now), []);
 });

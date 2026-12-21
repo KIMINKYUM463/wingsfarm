@@ -16,11 +16,6 @@ const FIELD: Record<string, [string, string]> = {
   NAVER_COMMERCE_CLIENT_ID: ["애플리케이션 ID", "키 붙여넣기"],
   NAVER_COMMERCE_CLIENT_SECRET: ["애플리케이션 시크릿", "키 붙여넣기"],
   NAVER_AD_CUSTOMER_ID: ["고객 ID (CUSTOMER_ID)", "숫자"],
-  ADMINPLUS_CLIENT_ID: ["Client ID", "키 붙여넣기"],
-  ADMINPLUS_CLIENT_SECRET: ["Client Secret", "키 붙여넣기"],
-  ADMINPLUS_SITE: ["사이트 주소", "table063 (주소 앞부분)"],
-  ADMINPLUS_ID: ["아이디", "어드민플러스 로그인 아이디"],
-  ADMINPLUS_PW: ["비밀번호", "어드민플러스 로그인 비밀번호"],
 };
 
 const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
@@ -31,11 +26,9 @@ const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
   { key: "farmMap", label: "공공데이터포털", uses: "전국 산지 지도 — GAP·친환경 인증 생산자·APC (무료 키)" },
   { key: "pexels", label: "Pexels 무료 영상", uses: "상세페이지 맨 위 움직이는 컷을 무료 영상으로 바꾸기 (무료 키)" },
   { key: "pixabay", label: "Pixabay 무료 영상", uses: "무료 영상 검색 결과 늘리기 — Pexels와 함께 보여줌 (무료 키)" },
-  { key: "coupangWing", label: "쿠팡 윙 Open API", uses: "자동 발주·송장 입력, 상품 등록, 광고 분석 — 키 발급 때 이 PC(서버)의 IP를 등록하세요" },
+  { key: "coupangWing", label: "쿠팡 윙 Open API", uses: "주문 모으기·송장 입력, 상품 등록, 광고 분석 — 키 발급 때 이 PC(서버)의 IP를 등록하세요" },
   { key: "coupangProduct", label: "쿠팡 윙 로그인 아이디", uses: "마켓 상품 등록 — 쿠팡 상품을 등록할 때 쿠팡이 요구하는 윙 로그인 아이디(비밀번호 아님)" },
   { key: "naverCommerce", label: "스마트스토어 커머스API", uses: "마켓 상품 등록 — apicenter.commerce.naver.com 애플리케이션 ID·시크릿 (호출 IP에 이 PC IP 등록)" },
-  { key: "adminplusApi", label: "어드민플러스 OPEN API", uses: "자동 발주 — 거래처 사이트 OPEN API → 키발급의 client_id·client_secret (있으면 아이디·비밀번호보다 먼저 씀)" },
-  { key: "adminplusWeb", label: "어드민플러스 로그인", uses: "자동 발주 — API 키가 없을 때. 사이트 주소(예: table063)·아이디·비밀번호" },
   { key: "youtubeUpload", label: "유튜브 업로드", uses: "숏폼 Studio 완성 영상 → 유튜브 쇼츠 자동 업로드 (구글 클라우드 OAuth 클라이언트)" },
   { key: "instagram", label: "인스타그램 릴스", uses: "숏폼 Studio 완성 영상 → 릴스 자동 게시 (비즈니스/크리에이터 계정 토큰)" },
   { key: "tiktok", label: "틱톡", uses: "숏폼 Studio 완성 영상 → 틱톡 자동 게시 (틱톡 개발자 앱)" },
@@ -48,7 +41,7 @@ const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
 ];
 
 /** 배포할 때만 필요한 항목 — 꺼져 있어도 경고하지 않는다 */
-const OPTIONAL = new Set<string>(["supabase", "passwordLock", "adminplusApi", "adminplusWeb", "coupangProduct", "naverCommerce"]);
+const OPTIONAL = new Set<string>(["supabase", "passwordLock", "coupangProduct", "naverCommerce"]);
 
 export function ConnectionStatus() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
