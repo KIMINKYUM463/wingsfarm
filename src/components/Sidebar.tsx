@@ -39,7 +39,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "🛒 가격·마켓 등록",
+    title: "🛒 등록",
     items: [
       { href: "/margin", label: "가격 마진 계산기", short: "마진", icon: "🧮" },
       { href: "/market-upload", label: "마켓 상품 등록", short: "등록", icon: "🛒" },
