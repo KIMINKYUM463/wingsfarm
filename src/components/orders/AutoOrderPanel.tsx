@@ -34,16 +34,22 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 
 const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { new: "warn", sent: "info", check: "loss", invoiced: "good" };
 
-function Step({ n, who, title, children }: { n: number; who: "auto" | "me"; title: string; children: React.ReactNode }) {
+/** 위에서 아래로 이어지는 단계 — 왼쪽 번호와 세로줄이 순서를 보여 준다 */
+function Step({ n, who, title, last, children }: { n: number; who: "auto" | "me"; title: string; last?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`rounded-xl border p-4 ${who === "me" ? "border-amber-300 bg-amber-50/60" : "border-stone-200"}`}>
-      <div className="mb-2 flex items-center gap-2">
-        <span className="flex size-6 items-center justify-center rounded-full bg-stone-800 text-xs font-bold text-white">{n}</span>
-        <b className="text-stone-800">{title}</b>
-        <Badge tone={who === "me" ? "warn" : "good"}>{who === "me" ? "직접" : "자동"}</Badge>
+    <li className="relative flex gap-4">
+      <div className="flex flex-col items-center">
+        <span className={`z-10 flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${who === "me" ? "bg-amber-500" : "bg-emerald-600"}`}>{n}</span>
+        {!last && <span className="mt-1 w-0.5 flex-1 bg-stone-200" aria-hidden />}
       </div>
-      {children}
-    </div>
+      <div className={`mb-4 flex-1 rounded-xl border p-4 ${who === "me" ? "border-amber-300 bg-amber-50/60" : "border-stone-200"}`}>
+        <div className="mb-2 flex items-center gap-2">
+          <b className="text-stone-800">{title}</b>
+          <Badge tone={who === "me" ? "warn" : "good"}>{who === "me" ? "직접" : "자동"}</Badge>
+        </div>
+        {children}
+      </div>
+    </li>
   );
 }
 
@@ -105,8 +111,8 @@ export function AutoOrderPanel() {
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <Card title="하루 흐름">
-        <p className="mb-4 text-sm text-stone-600">어드민플러스는 공식 API 말고는 자동 접근을 막고 있어서, 노란 칸만 직접 하고 나머지는 윙스팜이 해요.</p>
-        <div className="grid gap-3 lg:grid-cols-2">
+        <p className="mb-4 text-sm text-stone-600">어드민플러스는 공식 API 말고는 자동 접근을 막고 있어서, 노란 단계만 직접 하고 나머지는 윙스팜이 해요.</p>
+        <ol className="max-w-3xl">
           <Step n={1} who="auto" title="쿠팡 주문 모으기">
             <p className="mb-3 text-sm text-stone-600">결제완료 주문을 모아 쿠팡에서 상품준비중으로 바꿔요(고객 단순 취소 막기).</p>
             <div className="flex items-center justify-between gap-3">
@@ -149,7 +155,7 @@ export function AutoOrderPanel() {
             </ol>
           </Step>
 
-          <Step n={4} who="me" title="송장 엑셀 받아서 올리기">
+          <Step n={4} who="me" title="송장 엑셀 받아서 올리기" last>
             <p className="mb-3 text-sm text-stone-600">
               어드민플러스에서 운송장이 나온 주문의 엑셀을 받아 여기에 올려요. 올리면 <b>쿠팡 송장 입력은 바로 자동</b>으로 돼요. 같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.
             </p>
@@ -167,8 +173,8 @@ export function AutoOrderPanel() {
               {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.sent ? ` (운송장 대기 ${s.counts.sent}건)` : ""}`}
             </label>
           </Step>
-        </div>
-        <p className="mt-3 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>
+        </ol>
+        <p className="mt-1 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>
       </Card>
 
       <Card title={`진행 상황${s.counts.check ? ` · 확인 필요 ${s.counts.check}건` : ""}`}>
