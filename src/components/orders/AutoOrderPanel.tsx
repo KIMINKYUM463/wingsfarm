@@ -33,7 +33,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
 const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { new: "info", check: "loss", invoiced: "good" };
 
 /** 위에서 아래로 이어지는 단계 — 왼쪽 번호와 세로줄이 순서를 보여 준다 */
-function Step({ n, who, title, last, children }: { n: number; who: "auto" | "me"; title: string; last?: boolean; children: React.ReactNode }) {
+function Step({ n, who, title, badge, last, children }: { n: number; who: "auto" | "me"; title: string; badge?: string; last?: boolean; children: React.ReactNode }) {
   return (
     <li className="relative flex gap-4">
       <div className="flex flex-col items-center">
@@ -43,7 +43,7 @@ function Step({ n, who, title, last, children }: { n: number; who: "auto" | "me"
       <div className={`mb-4 flex-1 rounded-xl border p-4 ${who === "me" ? "border-amber-300 bg-amber-50/60" : "border-stone-200"}`}>
         <div className="mb-2 flex items-center gap-2">
           <b className="text-stone-800">{title}</b>
-          <Badge tone={who === "me" ? "warn" : "good"}>{who === "me" ? "직접" : "자동"}</Badge>
+          <Badge tone={who === "me" ? "warn" : "good"}>{badge ?? (who === "me" ? "직접" : "자동")}</Badge>
         </div>
         {children}
       </div>
@@ -104,24 +104,32 @@ export function AutoOrderPanel() {
         <p className="mb-4 text-sm text-stone-600">어드민플러스는 공식 API 말고는 자동 접근을 막고 있어서, 노란 단계만 직접 하고 나머지는 윙스팜이 해요.</p>
         <ol className="max-w-3xl">
           <Step n={1} who="auto" title="쿠팡 주문 모으기">
-            <p className="mb-3 text-sm text-stone-600">결제완료 주문을 모아 쿠팡에서 상품준비중으로 바꿔요(고객 단순 취소 막기).</p>
-            <div className="flex items-center justify-between gap-3">
-              <Switch on={s.settings.orderOn} onChange={(v) => set({ orderOn: v })} label="주문 모으기 예약" />
-              <Button variant="secondary" disabled={!!busy || !s.coupang} onClick={() => post({ action: "collect" }, "주문 모으기").then((j) => j?.result && setMsg({ tone: "good", text: `새 주문 ${j.result.added}건을 모았어요.` }))}>
-                {busy === "주문 모으기" ? "모으는 중…" : "지금 모으기"}
-              </Button>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              예약 시각
-              {s.settings.orderTimes.map((t) => (
-                <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1">
-                  {t}
-                  <button type="button" aria-label={`${t} 빼기`} className="text-stone-400 hover:text-rose-600" onClick={() => set({ orderTimes: s.settings.orderTimes.filter((x) => x !== t) })}>
-                    ✕
-                  </button>
-                </span>
-              ))}
-              <input type="time" aria-label="예약 시각 추가" onChange={(e) => e.target.value && set({ orderTimes: [...s.settings.orderTimes, e.target.value] })} value="" className="rounded-lg border border-stone-300 px-2 py-1" />
+            <p className="mb-3 text-sm text-stone-600">결제완료 주문을 모아 쿠팡에서 상품준비중으로 바꿔요. 고객 단순 취소를 막아 줘요. 두 가지 방법 중 편한 걸 쓰세요.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-stone-200 p-4">
+                <p className="mb-1 font-semibold text-stone-800">⏰ 예약으로 자동 모으기</p>
+                <p className="mb-3 text-xs text-stone-500">켜 두면 정한 시각마다 알아서 모아요.</p>
+                <Switch on={s.settings.orderOn} onChange={(v) => set({ orderOn: v })} label="주문 모으기 예약" />
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-stone-600">시각</span>
+                  {s.settings.orderTimes.map((t) => (
+                    <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-stone-100 px-2 py-1">
+                      {t}
+                      <button type="button" aria-label={`${t} 빼기`} className="text-stone-400 hover:text-rose-600" onClick={() => set({ orderTimes: s.settings.orderTimes.filter((x) => x !== t) })}>
+                        ✕
+                      </button>
+                    </span>
+                  ))}
+                  <input type="time" aria-label="예약 시각 추가" title="시각 추가" onChange={(e) => e.target.value && set({ orderTimes: [...s.settings.orderTimes, e.target.value] })} value="" className="rounded-lg border border-stone-300 px-2 py-1" />
+                </div>
+              </div>
+              <div className="flex flex-col rounded-xl border border-stone-200 p-4">
+                <p className="mb-1 font-semibold text-stone-800">▶ 지금 바로 모으기</p>
+                <p className="mb-3 text-xs text-stone-500">예약과 상관없이 누르면 바로 모아요.</p>
+                <Button className="mt-auto w-full" disabled={!!busy || !s.coupang} onClick={() => post({ action: "collect" }, "주문 모으기").then((j) => j?.result && setMsg({ tone: "good", text: `새 주문 ${j.result.added}건을 모았어요.` }))}>
+                  {busy === "주문 모으기" ? "모으는 중…" : "지금 모으기"}
+                </Button>
+              </div>
             </div>
           </Step>
 
@@ -144,10 +152,14 @@ export function AutoOrderPanel() {
             </ol>
           </Step>
 
-          <Step n={3} who="me" title="송장 엑셀 받아서 올리기" last>
-            <p className="mb-3 text-sm text-stone-600">
-              어드민플러스에서 운송장이 나온 주문의 엑셀을 받아 여기에 올려요. 올리면 <b>쿠팡 송장 입력은 바로 자동</b>으로 돼요. 같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.
-            </p>
+          <Step n={3} who="auto" title="송장 엑셀 올리기" badge="올리면 쿠팡에 자동 입력" last>
+            <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-stone-700">
+              <li>어드민플러스에서 운송장이 나온 주문의 <b>송장 엑셀</b>을 받아요.</li>
+              <li>아래 버튼을 눌러 그 엑셀을 올려요.</li>
+              <li>
+                끝! <b>쿠팡 윙에 송장이 자동으로 입력</b>돼요.
+              </li>
+            </ol>
             <label className={`inline-flex cursor-pointer items-center rounded-xl bg-stone-800 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-700 ${busy || !s.coupang ? "pointer-events-none opacity-50" : ""}`}>
               <input
                 type="file"
@@ -161,6 +173,7 @@ export function AutoOrderPanel() {
               />
               {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.new ? ` (운송장 대기 ${s.counts.new}건)` : ""}`}
             </label>
+            <p className="mt-2 text-xs text-stone-500">같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.</p>
           </Step>
         </ol>
         <p className="mt-1 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>
