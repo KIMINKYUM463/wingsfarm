@@ -86,7 +86,9 @@ export function AutoOrderPanel() {
       if (parsed.error) return setMsg({ tone: "loss", text: parsed.error });
       const j = await post({ action: "tracking", rows: parsed.rows }, "송장 입력");
       const r = j?.result;
-      if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped ? ` · 이미 입력 ${r.skipped}건` : ""}${r.unknown ? ` · 쿠팡에서 찾지 못한 주문번호 ${r.unknown}건` : ""}` });
+      // 하나도 안 맞으면 주문번호 열을 잘못 읽은 것 — 조용히 '건너뜀'으로 끝내지 않는다
+      if (r && r.unknown === parsed.rows.length) return setMsg({ tone: "loss", text: `엑셀의 주문번호 ${r.unknown}건이 쿠팡 진행 중 주문과 하나도 맞지 않아요. 어드민플러스 엑셀에 쿠팡 주문번호(거래처 주문번호) 열이 있는지 확인해 주세요. 모두 이미 출고된 주문이면 괜찮아요.` });
+      if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped + r.unknown ? ` · 이미 끝난 주문 ${r.skipped + r.unknown}건은 건너뜀` : ""}` });
     } catch (err) {
       setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
     }
@@ -173,7 +175,7 @@ export function AutoOrderPanel() {
               />
               {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.new ? ` (운송장 대기 ${s.counts.new}건)` : ""}`}
             </label>
-            <p className="mt-2 text-xs text-stone-500">같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.</p>
+            <p className="mt-2 text-xs text-stone-500">기간 전체 엑셀을 올려도 돼요. 이미 송장이 들어간 주문은 건너뛰고, 빠진 주문만 쿠팡에 입력해요.</p>
           </Step>
         </ol>
         <p className="mt-1 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>

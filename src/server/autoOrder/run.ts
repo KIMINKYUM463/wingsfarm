@@ -115,14 +115,17 @@ export const runCollect = (trigger = '버튼') =>
 export const applyTrackings = (rows: TrackingRow[]) =>
   exclusive('송장 입력', async () => {
     needCoupang();
+    // 송장 입력이 필요한 건 쿠팡에서 아직 결제완료·상품준비중인 주문뿐. 기간 전체 엑셀을 올려도
+    // 이미 출고(송장 입력)된 주문·30일 지난 주문은 여기 없으므로 건너뛴다.
+    const now = new Date().toISOString();
+    const open = jobsFromSheets(await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']), now);
+    const openBox = new Set(open.map((j) => j.box));
+    update((x) => {
+      for (const j of open) if (!x.jobs[j.box]) x.jobs[j.box] = j;
+    });
     const s = load();
-    // 엑셀 주문번호는 묶음배송번호일 수도, 쿠팡 주문번호일 수도 있다. 모으기 전 주문이면 쿠팡에서 찾아 기록한다
-    const find = (code: string) => s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code);
-    if (rows.some((r) => !find(r.box))) {
-      const now = new Date().toISOString();
-      for (const j of jobsFromSheets(await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']), now)) if (!s.jobs[j.box]) s.jobs[j.box] = j;
-      update((x) => Object.assign(x.jobs, s.jobs));
-    }
+    // 엑셀 주문번호는 묶음배송번호일 수도, 쿠팡 주문번호일 수도 있다
+    const find = (code: string) => s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code && openBox.has(j.box)) ?? Object.values(s.jobs).find((j) => j.orderId === code);
     const items = [];
     const ready = new Map<string, TrackingRow>();
     let unknown = 0;
@@ -135,8 +138,9 @@ export const applyTrackings = (rows: TrackingRow[]) =>
         unknown++;
         continue;
       }
-      if (j.state === 'invoiced' && j.invoice === r.invoice) {
+      if (!openBox.has(j.box)) {
         skipped++;
+        if (j.state !== 'invoiced') update((x) => Object.assign(x.jobs[j.box], { state: 'invoiced', courier: r.courier, invoice: r.invoice, message: '쿠팡에서 이미 출고 처리된 주문', updated: at }));
         continue;
       }
       const code = courierCode(r.courier);
@@ -158,7 +162,7 @@ export const applyTrackings = (rows: TrackingRow[]) =>
         Object.assign(x.jobs[b.shipmentBoxId], b.ok ? { state: 'invoiced', courier: r.courier, invoice: r.invoice, message: undefined, updated: at } : { state: 'check', courier: r.courier, invoice: r.invoice, message: `쿠팡 송장 입력 실패: ${b.message}`, updated: at });
       }
     });
-    note(`송장 엑셀: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 쿠팡에서 찾지 못한 주문번호 ${unknown}건` : ''}`);
+    note(`송장 엑셀: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 이미 끝났거나 30일 지난 주문 ${unknown}건 건너뜀` : ''}`);
     return { uploaded, failed, skipped, unknown };
   });
 
