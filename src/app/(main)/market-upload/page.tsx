@@ -480,7 +480,7 @@ export default function MarketUploadPage() {
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+      <div className="space-y-5">
         <div className="space-y-5">
           <Card title="1. 상품 정보">
             <div className="grid gap-3 md:grid-cols-2">
