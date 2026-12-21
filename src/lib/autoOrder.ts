@@ -78,12 +78,15 @@ export function jobsFromSheets(sheets: WingOrderSheet[], now: string): Job[] {
   return [...out.values()];
 }
 
-/** box: 엑셀의 주문번호 — 쿠팡 묶음배송번호나 주문번호 어느 쪽이든 */
-export type TrackingRow = { box: string; courier: string; invoice: string };
+/** box: 엑셀의 주문번호(묶음배송번호·쿠팡 주문번호 어느 쪽이든, 없으면 ""). name·phone: 주문번호로 못 찾을 때 받는 분으로 찾기 */
+export type TrackingRow = { box: string; courier: string; invoice: string; name: string; phone: string };
+
+export const phoneKey = (name: string, phone: string) => `${name.replace(/\s/g, "")}|${phone.replace(/\D/g, "")}`;
 
 /**
- * 어드민플러스에서 받은 송장(배송) 엑셀 → 주문번호별 운송장.
- * 머리글 줄을 앞 10줄에서 찾고, 주문번호(거래처 주문번호·묶음배송번호 우선)·택배사·운송장번호 열을 이름으로 고른다.
+ * 어드민플러스에서 받은 송장(배송) 엑셀 → 운송장 목록.
+ * 머리글 줄을 앞 10줄에서 찾고, 주문번호·택배사·운송장번호·수령인·연락처 열을 이름으로 고른다.
+ * 예전 '쿠팡 송장 등록' 프로그램처럼 주문번호로 못 맞추면 수령인+연락처로 맞춘다.
  */
 export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; error?: string } {
   const norm = (s: string) => String(s ?? "").replace(/\s/g, "");
@@ -91,18 +94,24 @@ export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; err
   if (headerAt < 0) return { rows: [], error: "운송장번호 열을 찾지 못했어요. 어드민플러스에서 송장(배송) 엑셀을 받아 올려 주세요." };
   const h = rows[headerAt].map(norm);
   const col = (re: RegExp) => h.findIndex((c) => re.test(c));
-  const boxCol = [/거래처주문번호/, /묶음배송번호/, /고객주문번호|판매처주문번호|쇼핑몰주문번호|마켓주문번호/, /주문번호/].map(col).find((i) => i >= 0) ?? -1;
+  const first = (res: RegExp[]) => res.map(col).find((i) => i >= 0) ?? -1;
+  const boxCol = first([/거래처주문번호/, /묶음배송번호/, /고객주문번호|판매처주문번호|쇼핑몰주문번호|마켓주문번호/, /^주문번호$/]);
   const invCol = col(/운송장|송장번호/);
   const courCol = col(/택배사|배송사|택배/);
-  if (boxCol < 0) return { rows: [], error: "주문번호 열이 없어요. 어드민플러스에서 송장 엑셀을 받을 때 '거래처 주문번호' 항목을 넣어 주세요." };
+  const nameCol = first([/^(수령인|받는분|받는사람|수취인이름|수취인|\(수\)성명)$/]);
+  const phoneCol = first([/^(수령인연락처1?|받는분연락처|수취인전화번호|수취인연락처|\(수\)연락처)$/]);
+  if (boxCol < 0 && nameCol < 0) return { rows: [], error: "주문번호나 받는 분(수령인) 열이 없어요. 어드민플러스에서 받은 송장 엑셀이 맞는지 확인해 주세요." };
   const out: TrackingRow[] = [];
   const seen = new Set<string>();
+  const val = (r: string[], i: number) => (i >= 0 ? String(r[i] ?? "").trim() : "");
   for (const r of rows.slice(headerAt + 1)) {
-    const box = norm(r[boxCol]).replace(/\.0$/, "");
-    const invoice = norm(r[invCol]).replace(/[^0-9A-Za-z]/g, "");
-    if (!box || !invoice || seen.has(box)) continue;
-    seen.add(box);
-    out.push({ box, invoice, courier: courCol >= 0 ? String(r[courCol] ?? "").trim() : "" });
+    const box = norm(val(r, boxCol)).replace(/\.0$/, "");
+    const invoice = norm(val(r, invCol)).replace(/[^0-9A-Za-z]/g, "");
+    const name = val(r, nameCol);
+    const key = box || phoneKey(name, val(r, phoneCol));
+    if (!invoice || (!box && !name) || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ box, invoice, courier: val(r, courCol), name, phone: val(r, phoneCol) });
   }
   return { rows: out };
 }

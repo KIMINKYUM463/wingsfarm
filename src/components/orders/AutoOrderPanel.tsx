@@ -87,7 +87,7 @@ export function AutoOrderPanel() {
       const j = await post({ action: "tracking", rows: parsed.rows }, "송장 입력");
       const r = j?.result;
       // 하나도 안 맞으면 주문번호 열을 잘못 읽은 것 — 조용히 '건너뜀'으로 끝내지 않는다
-      if (r && r.unknown === parsed.rows.length) return setMsg({ tone: "loss", text: `엑셀의 주문번호 ${r.unknown}건이 쿠팡 진행 중 주문과 하나도 맞지 않아요. 어드민플러스 엑셀에 쿠팡 주문번호(거래처 주문번호) 열이 있는지 확인해 주세요. 모두 이미 출고된 주문이면 괜찮아요.` });
+      if (r && r.unknown === parsed.rows.length) return setMsg({ tone: "loss", text: `엑셀의 ${r.unknown}건이 쿠팡 진행 중 주문과 하나도 맞지 않아요(주문번호·받는 분 이름+연락처 모두). 모두 이미 출고된 주문이면 괜찮아요.` });
       if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped + r.unknown ? ` · 이미 끝난 주문 ${r.skipped + r.unknown}건은 건너뜀` : ""}` });
     } catch (err) {
       setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });

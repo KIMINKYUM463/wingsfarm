@@ -7,7 +7,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
+import { courierCode, phoneKey, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { acknowledgeWing, getWingSheets, uploadWingInvoices, wingConfigured } from '../../lib/server/coupangWing.ts';
 
 type Store = {
@@ -118,21 +118,35 @@ export const applyTrackings = (rows: TrackingRow[]) =>
     // 송장 입력이 필요한 건 쿠팡에서 아직 결제완료·상품준비중인 주문뿐. 기간 전체 엑셀을 올려도
     // 이미 출고(송장 입력)된 주문·30일 지난 주문은 여기 없으므로 건너뛴다.
     const now = new Date().toISOString();
-    const open = jobsFromSheets(await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']), now);
+    const sheets = await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']);
+    const open = jobsFromSheets(sheets, now);
     const openBox = new Set(open.map((j) => j.box));
+    // 받는 분 이름+연락처 → 묶음배송번호 (메모리에서만)
+    const byPerson = new Map<string, string>();
+    for (const sh of sheets) {
+      const rc = sh.receiver ?? {};
+      for (const ph of [rc.safeNumber, rc.receiverNumber]) if (rc.name && ph) byPerson.set(phoneKey(rc.name, ph), String(sh.shipmentBoxId ?? sh.orderId));
+    }
     update((x) => {
       for (const j of open) if (!x.jobs[j.box]) x.jobs[j.box] = j;
     });
     const s = load();
     // 엑셀 주문번호는 묶음배송번호일 수도, 쿠팡 주문번호일 수도 있다
-    const find = (code: string) => s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code && openBox.has(j.box)) ?? Object.values(s.jobs).find((j) => j.orderId === code);
+    // ponytail: 한 주문번호에 묶음배송이 여럿이면 아직 진행 중인 첫 묶음에 넣는다 — 상품명까지 맞춰야 하면 그때 추가
+    const byCode = (code: string) => (code ? (s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code && openBox.has(j.box)) ?? Object.values(s.jobs).find((j) => j.orderId === code)) : undefined);
+    const find = (row: TrackingRow) => {
+      const j = byCode(row.box);
+      if (j && (openBox.has(j.box) || !row.name)) return j;
+      const b = byPerson.get(phoneKey(row.name, row.phone));
+      return (b && s.jobs[b]) || j;
+    };
     const items = [];
     const ready = new Map<string, TrackingRow>();
     let unknown = 0;
     let skipped = 0;
     const at = new Date().toISOString();
     for (const row of rows) {
-      const j = find(row.box);
+      const j = find(row);
       const r = j ? { ...row, box: j.box } : row;
       if (!j) {
         unknown++;

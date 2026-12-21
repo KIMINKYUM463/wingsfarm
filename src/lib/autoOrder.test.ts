@@ -27,8 +27,10 @@ test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 ·
     ["767207533297683", "가", "CJ대한통운", "689012345678"],
     ["111", "나", "", ""],
   ];
-  assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678" }]);
-  assert.ok(parseTrackingSheet([["수령인", "운송장번호"]]).error);
+  assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678", name: "가", phone: "" }]);
+  assert.ok(parseTrackingSheet([["상품", "운송장번호"]]).error);
+  // 주문번호 없이 수령인+연락처만 있어도 읽는다
+  assert.deepEqual(parseTrackingSheet([["수령인", "수령인 연락처1", "택배사", "운송장번호"], ["홍길동", "0502-1234-5678", "CJ", "111"]]).rows, [{ box: "", courier: "CJ", invoice: "111", name: "홍길동", phone: "0502-1234-5678" }]);
   assert.deepEqual(parseTrackingSheet([["주문번호", "묶음배송번호", "송장번호"], ["301", "767", "123"]]).rows[0].box, "767");
 });
 
