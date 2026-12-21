@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AppLink } from "@/components/AppLink";
@@ -82,36 +83,88 @@ function WorkingProduct() {
   );
 }
 
+const OPEN_KEY = "sidebar-open";
+// 펼친 묶음은 이 브라우저에 기억 (서버 렌더에선 모두 접힘)
+const subscribeOpen = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  window.addEventListener(OPEN_KEY, cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener(OPEN_KEY, cb);
+  };
+};
+const readOpen = (raw: string): string[] => {
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+
+function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
+  const active = isActive(item.href, pathname);
+  return (
+    <AppLink
+      href={item.href}
+      className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${active ? "bg-emerald-50 font-semibold text-emerald-700" : "text-stone-600 hover:bg-stone-100"}`}
+    >
+      <span aria-hidden>{item.icon}</span>
+      {item.label}
+    </AppLink>
+  );
+}
+
 export function Sidebar() {
   const pathname = usePathname();
+  // 제목 있는 묶음(찾기·만들기·운영)은 눌러서 펼친다. 지금 보는 화면의 묶음은 늘 펼친다. 펼친 상태는 기억한다
+  const open = readOpen(useSyncExternalStore(subscribeOpen, () => localStorage.getItem(OPEN_KEY) ?? "[]", () => "[]"));
+  const toggle = (title: string) => {
+    localStorage.setItem(OPEN_KEY, JSON.stringify(open.includes(title) ? open.filter((t) => t !== title) : [...open, title]));
+    window.dispatchEvent(new Event(OPEN_KEY));
+  };
 
   return (
-    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white px-3 py-5 md:flex">
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-stone-200 bg-white px-3 py-5 md:flex">
       <Link href="/" className="mb-5 px-3">
         <Logo />
       </Link>
       <WorkingProduct />
-      <nav className="flex flex-col gap-4">
-        {NAV_GROUPS.map((group, gi) => (
-          <div key={gi} className="flex flex-col gap-0.5">
-            {group.title && <p className="px-3 pb-1 text-xs font-semibold tracking-widest text-stone-500">{group.title}</p>}
-            {group.items.map((item) => {
-              const active = isActive(item.href, pathname);
-              return (
-                <AppLink
-                  key={item.href}
-                  href={item.href}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition ${
-                    active ? "bg-emerald-50 font-semibold text-emerald-700" : "text-stone-600 hover:bg-stone-100"
-                  }`}
-                >
-                  <span aria-hidden>{item.icon}</span>
-                  {item.label}
-                </AppLink>
-              );
-            })}
-          </div>
-        ))}
+      <nav className="flex flex-col gap-1">
+        {NAV_GROUPS.map((group, gi) => {
+          if (!group.title)
+            return (
+              <div key={gi} className={`flex flex-col gap-0.5 ${gi ? "mt-2 border-t border-stone-100 pt-2" : "mb-1"}`}>
+                {group.items.map((item) => (
+                  <NavLink key={item.href} item={item} pathname={pathname} />
+                ))}
+              </div>
+            );
+          const here = group.items.some((item) => isActive(item.href, pathname));
+          const expanded = here || open.includes(group.title);
+          return (
+            <div key={gi} className="flex flex-col gap-0.5">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => toggle(group.title)}
+                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-bold text-stone-800 hover:bg-stone-100"
+              >
+                {group.title}
+                <span aria-hidden className={`text-xs text-stone-400 transition-transform ${expanded ? "rotate-180" : ""}`}>
+                  ▾
+                </span>
+              </button>
+              {expanded && (
+                <div className="ml-3 flex flex-col gap-0.5 border-l border-stone-200 pl-2">
+                  {group.items.map((item) => (
+                    <NavLink key={item.href} item={item} pathname={pathname} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
       <p className="mt-auto px-3 pt-4 text-xs leading-relaxed text-stone-500">데이터는 이 브라우저에만 저장됩니다. 설정에서 백업하세요.</p>
     </aside>
