@@ -46,6 +46,12 @@ const dataUrlOf = (file: File) =>
     fr.readAsDataURL(file);
   });
 
+// ponytail: 마켓 가이드 기준 권장값을 직접 적어 둠 — 마켓 정책이 바뀌면 여기만 고치면 된다
+const IMAGE_SPECS = [
+  { market: "coupang", label: "🟥 쿠팡", main: "1000×1000px 정사각 (최소 500×500)", extra: "최대 9장", detail: "가로 780px 권장" },
+  { market: "naver", label: "🟩 스마트스토어", main: "1000×1000px 정사각 (최소 640×640)", extra: "최대 9장", detail: "가로 860px 권장" },
+] as const;
+
 type PrepState = "…" | "✓" | "✕";
 
 // 마켓별 필수 항목 — 쿠팡 윙·스마트스토어 센터 상품등록 화면의 * 항목 기준 (고시정보·구매옵션은 이 값으로 자동 작성)
@@ -573,6 +579,33 @@ export default function MarketUploadPage() {
           </Card>
 
           <Card title="2. 이미지">
+            <div className="mb-4 overflow-x-auto rounded-xl bg-stone-50 p-3">
+              <p className="mb-2 text-sm font-semibold text-stone-700">📐 마켓별 권장 이미지</p>
+              <table className="w-full text-left text-sm">
+                <thead className="text-xs text-stone-500">
+                  <tr>
+                    <th className="py-1 pr-3 font-medium"></th>
+                    <th className="py-1 pr-3 font-medium">대표 이미지</th>
+                    <th className="py-1 pr-3 font-medium">추가 이미지</th>
+                    <th className="py-1 font-medium">상세페이지</th>
+                  </tr>
+                </thead>
+                <tbody className="text-stone-700">
+                  {IMAGE_SPECS.filter((x) => markets[x.market]).map((x) => (
+                    <tr key={x.market} className="border-t border-stone-200 align-top">
+                      <td className="py-1.5 pr-3 font-semibold whitespace-nowrap">{x.label}</td>
+                      <td className="py-1.5 pr-3">{x.main}</td>
+                      <td className="py-1.5 pr-3">{x.extra}</td>
+                      <td className="py-1.5">{x.detail}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-stone-500">
+                공통: JPG·PNG, 한 장 10MB 이하. 대표 이미지는 흰 배경에 상품이 화면의 80% 이상 차게, 글자·워터마크·테두리는 넣지 않는 게 좋아요 (검색 노출 제한 사유).
+                {markets.coupang && markets.naver && " 두 곳에 같이 올리면 상세페이지는 가로 860px로 만들어도 쿠팡에서 줄여서 보여줘요."}
+              </p>
+            </div>
             <div className="space-y-4">
               <ImagePick
                 required={need("main")}
