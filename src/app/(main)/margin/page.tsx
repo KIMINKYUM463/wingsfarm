@@ -137,7 +137,7 @@ export default function MarginPage() {
   return (
     <>
       <PageHeader
-        title="가격·마진"
+        title="가격 마진 계산기"
         description="등록 상품 전체의 역마진을 점검하고, 한 상품의 실마진이나 2·3·5kg 중량 옵션 가격을 설계합니다."
         actions={
           <Select className="w-56" defaultValue="" onChange={(e) => loadSku(e.target.value)}>

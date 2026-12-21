@@ -146,7 +146,7 @@ export default function SettingsPage() {
             <EmptyState>
               {suppliers.length === 0
                 ? "공급처를 먼저 등록한 뒤 상품을 추가하세요."
-                : "등록된 상품이 없습니다. CS 도우미·가격·마진에서 쓸 상품을 추가하세요."}
+                : "등록된 상품이 없습니다. CS 도우미·가격 마진 계산기에서 쓸 상품을 추가하세요."}
             </EmptyState>
           ) : (
             <Table>

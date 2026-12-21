@@ -146,7 +146,7 @@ export default function OpsPage() {
                 💬 CS 도우미
               </Link>
               <Link className="rounded-lg px-2 py-1.5 text-stone-700 hover:bg-stone-50" href="/margin">
-                🧮 가격·마진
+                🧮 가격 마진 계산기
               </Link>
               <Link className="rounded-lg px-2 py-1.5 text-stone-700 hover:bg-stone-50" href="/marketing">
                 📣 마케팅

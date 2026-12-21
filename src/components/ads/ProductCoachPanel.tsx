@@ -18,7 +18,7 @@ const ISSUE_STYLE: Record<IssueKind, { tone: "warn" | "loss" | "info"; short: st
       { href: "/detail-page", label: "상세페이지" },
     ],
   },
-  margin: { tone: "info", short: "마진", links: [{ href: "/margin", label: "가격·마진" }] },
+  margin: { tone: "info", short: "마진", links: [{ href: "/margin", label: "가격 마진 계산기" }] },
 };
 
 type ActionKind = "exclude" | "cut" | "scale" | "promising";

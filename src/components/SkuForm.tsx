@@ -84,7 +84,7 @@ export function SkuForm({ initial, onDone }: { initial: Sku; onDone: () => void 
       </div>
       <div>
         <p className="mb-1 text-xs font-medium text-stone-600">채널별 판매가</p>
-        <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">판매 중인 채널만 입력하세요(0 = 미판매). 가격·마진의 &quot;전체 상품&quot; 탭에서 역마진을 자동 점검합니다.</p>
+        <p className="mb-2 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">판매 중인 채널만 입력하세요(0 = 미판매). 가격 마진 계산기의 &quot;전체 상품&quot; 탭에서 역마진을 자동 점검합니다.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {channels.map((ch) => (
             <Field key={ch.id} label={ch.name}>
