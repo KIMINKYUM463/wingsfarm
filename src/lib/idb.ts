@@ -5,11 +5,11 @@
  */
 
 const DB_NAME = "wingsfarm-ai-archive";
-const DB_VERSION = 2;
-export const STORES = { archive: "items" } as const;
+const DB_VERSION = 3;
+export const STORES = { archive: "items", handoff: "handoff" } as const;
 type StoreName = (typeof STORES)[keyof typeof STORES];
 /** 스토어별 정렬용 시간 인덱스 */
-const TIME_INDEX: Record<StoreName, string> = { items: "createdAt" };
+const TIME_INDEX: Record<StoreName, string> = { items: "createdAt", handoff: "createdAt" };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 

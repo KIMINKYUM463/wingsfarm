@@ -7,6 +7,7 @@ import { useStageRefStore } from '@/features/editor/store/useStageRefStore';
 import { combineImagesClient, MIME_TYPES, type CombineFormat } from '@/features/editor/utils/combineImagesClient';
 import { CANVAS_WIDTH, qualityValue, type DownloadOptions } from '@/features/editor/lib/download-options';
 import { showToast } from '@/utils/toast';
+import { putMarketHandoff } from '@/lib/marketHandoff';
 
 interface ExportConfig {
   format: CombineFormat;
@@ -255,5 +256,34 @@ export const useImageDownload = () => {
     }
   };
 
-  return { download, isDownloading, frames };
+  /** 전체 페이지를 마켓용 이미지(가로 860 JPG)로 만들고, 첫 페이지 윗부분을 정사각 대표 이미지로 잘라 등록 화면으로 넘긴다 */
+  const sendToMarket = async () => {
+    if (!frames.length) return;
+    setIsDownloading(true);
+    try {
+      const exported = await exportFrames(frames, { format: 'jpg', quality: 0.92, pixelRatio: 860 / (frames[0].width || CANVAS_WIDTH) });
+      if (!exported.length) return showToast.error('이미지를 만들 수 없어요. 새로고침 후 다시 시도해주세요.');
+      const toBlob = (url: string) => fetch(url).then((r) => r.blob());
+      const first = await loadImage(exported[0].dataUrl);
+      const side = Math.min(first.width, first.height);
+      const square = document.createElement('canvas');
+      square.width = square.height = 1000;
+      square.getContext('2d')!.drawImage(first, (first.width - side) / 2, 0, side, side, 0, 0, 1000, 1000);
+      await putMarketHandoff({
+        name: productName ?? '',
+        main: await new Promise<Blob>((ok) => square.toBlob((b) => ok(b!), 'image/jpeg', 0.92)),
+        detail: await Promise.all(exported.map((e) => toBlob(e.dataUrl))),
+      });
+      // 편집기와 메인 화면은 레이아웃이 달라 전체 새로 열기가 맞다
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/market-upload?from=detail';
+    } catch (error) {
+      console.error('[Market] 넘기기 실패:', error);
+      showToast.error('마켓 등록 화면으로 넘기지 못했어요. 다시 시도해주세요.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
+  return { download, sendToMarket, isDownloading, frames };
 };

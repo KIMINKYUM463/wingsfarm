@@ -3,11 +3,31 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Card, Field, Notice, PageHeader, TextArea, TextInput } from "@/components/ui";
 import { cleanTags, listPriceFor, priceFor, type MarketResult } from "@/lib/market";
+import { takeMarketHandoff } from "@/lib/marketHandoff";
+import type { ThumbnailPlan } from "@/lib/thumbnailAi";
 
 type Status = { coupang: boolean; naver: boolean; images: boolean };
 type Cat = { id: string; name: string };
 
 const won = (n: number) => `${n.toLocaleString()}원`;
+
+const postJson = async (url: string, body: unknown) => {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error ?? "요청 실패");
+  return j;
+};
+const jpg = (b: Blob, name: string) => new File([b], name, { type: "image/jpeg" });
+const dataUrlOf = (file: File) =>
+  new Promise<string>((ok, fail) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result));
+    fr.onerror = fail;
+    fr.readAsDataURL(file);
+  });
+
+type PrepState = "…" | "✓" | "✕";
+const PREP_STEPS = ["상세페이지 이미지", "대표 이미지", "상품명", "검색어", "쿠팡 카테고리", "스마트스토어 카테고리"] as const;
 
 /** 이미지 고르기 — 끌어다 놓거나 눌러서 */
 function ImagePick({ label, hint, multiple, files, onChange }: { label: string; hint: string; multiple?: boolean; files: File[]; onChange: (f: File[]) => void }) {
@@ -75,21 +95,68 @@ export default function MarketUploadPage() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [results, setResults] = useState<MarketResult[]>([]);
+  // 상세페이지에서 넘어왔을 때 자동 준비 진행 상황
+  const [prep, setPrep] = useState<Partial<Record<(typeof PREP_STEPS)[number], PrepState>>>({});
+  const [titleIdeas, setTitleIdeas] = useState<string[]>([]);
 
   useEffect(() => {
-    fetch("/api/market").then((r) => r.json()).then((s: Status) => {
+    const mark = (k: (typeof PREP_STEPS)[number], v: PrepState) => setPrep((p) => ({ ...p, [k]: v }));
+    const step = async (k: (typeof PREP_STEPS)[number], fn: () => Promise<void>) => {
+      mark(k, "…");
+      try {
+        await fn();
+        mark(k, "✓");
+      } catch {
+        mark(k, "✕");
+      }
+    };
+    void (async () => {
+      const s: Status = await fetch("/api/market").then((r) => r.json());
       setSt(s);
       setMarkets({ coupang: s.coupang, naver: s.naver });
-    });
+      if (!window.location.search.includes("from=detail")) return;
+      const h = await takeMarketHandoff();
+      if (!h) return;
+      window.history.replaceState(null, "", "/market-upload");
+      setDetail(h.detail.map((b, i) => jpg(b, `detail-${String(i + 1).padStart(2, "0")}.jpg`)));
+      setMain([jpg(h.main, "main.jpg")]);
+      mark("상세페이지 이미지", "✓");
+      mark("대표 이미지", "✓");
+      const keyword = h.name.trim();
+      setF((x) => ({ ...x, name: keyword }));
+      setNaverQ(keyword);
+      if (!keyword) return;
+      let name = keyword;
+      await Promise.all([
+        step("상품명", async () => {
+          const j = (await postJson("/api/titles/ai", { keyword })) as { titles: { title: string }[] };
+          const titles = j.titles.map((t) => t.title);
+          setTitleIdeas(titles);
+          if (titles[0]) setF((x) => ({ ...x, name: (name = titles[0]) }));
+        }),
+        step("검색어", async () => {
+          const j = (await postJson("/api/tags", { product: keyword, channel: "coupang" })) as { tags: string[] };
+          setF((x) => ({ ...x, tags: j.tags.join(", ") }));
+        }),
+        s.naver &&
+          step("스마트스토어 카테고리", async () => {
+            const cats = (await postJson("/api/market", { action: "naverCategory", q: keyword })).categories as Cat[];
+            if (!cats.length) throw new Error("없음");
+            setNaverCats(cats);
+            setNaverCat(cats[0]);
+          }),
+      ]);
+      if (s.coupang)
+        await step("쿠팡 카테고리", async () => {
+          const j = await postJson("/api/market", { action: "coupangCategory", name });
+          if (!j.category) throw new Error("없음");
+          setCoupangCat(j.category);
+        });
+    })();
   }, []);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const json = async (url: string, body: unknown) => {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const j = await r.json();
-    if (j.error) throw new Error(j.error);
-    return j;
-  };
+  const json = postJson;
   const guard = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
     setErr("");
@@ -101,6 +168,17 @@ export default function MarketUploadPage() {
       setBusy("");
     }
   };
+
+  // 대표 이미지를 AI 썸네일로 (이미지 생성 비용이 드니 버튼으로만)
+  const aiThumbnail = () =>
+    guard("AI 썸네일", async () => {
+      if (!main[0] || !f.name) throw new Error("대표 이미지와 상품명이 필요해요.");
+      const image = await dataUrlOf(main[0]);
+      const plan = (await json("/api/thumbnails/plan", { image, product: f.name.slice(0, 60), note: "", includeMain: true, subCount: 0 })) as ThumbnailPlan;
+      if (!plan.main) throw new Error("썸네일 구성을 만들지 못했어요.");
+      const out = await json("/api/thumbnails/generate", { image, product: f.name.slice(0, 60), shot: plan.main });
+      setMain([jpg(await fetch(out.image).then((r) => r.blob()), "main-ai.jpg")]);
+    });
 
   const suggested = priceFor(f.cost, f.margin, f.fee, f.deliveryFee);
   const listPrice = listPriceFor(f.salePrice, f.discount);
@@ -143,6 +221,35 @@ export default function MarketUploadPage() {
         </Notice>
       )}
 
+      {Object.keys(prep).length > 0 && (
+        <Card title="🪄 상세페이지에서 자동으로 채웠어요" className="mb-5">
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {PREP_STEPS.filter((k) => prep[k]).map((k) => (
+              <li key={k}>
+                <Badge tone={prep[k] === "✓" ? "good" : prep[k] === "✕" ? "loss" : "default"}>
+                  {prep[k] === "…" ? "⏳" : prep[k]} {k}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+          {titleIdeas.length > 1 && (
+            <div className="mt-3">
+              <p className="mb-1 text-xs text-stone-500">다른 상품명 후보 — 누르면 바뀌어요</p>
+              <div className="flex flex-wrap gap-1.5">
+                {titleIdeas.map((t) => (
+                  <button key={t} type="button" onClick={() => set("name", t)} className={`rounded-full border px-3 py-1 text-xs ${f.name === t ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-stone-200 text-stone-600 hover:border-stone-400"}`}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <p className="mt-3 text-sm text-stone-600">
+            ✕ 표시는 직접 채워 주세요. 이제 <b>원가·옵션·중량</b>만 넣고 맨 아래 <b>등록</b>을 누르면 끝이에요.
+          </p>
+        </Card>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         <div className="space-y-5">
           <Card title="1. 상품 정보">
@@ -182,6 +289,11 @@ export default function MarketUploadPage() {
           <Card title="2. 이미지">
             <div className="space-y-4">
               <ImagePick label="대표 이미지 (썸네일, 정사각형 500px 이상)" hint="썸네일 제조기에서 받은 이미지를 끌어다 놓으세요" files={main} onChange={setMain} />
+              {main[0] && (
+                <Button variant="secondary" disabled={!f.name || !!busy} onClick={aiThumbnail}>
+                  {busy === "AI 썸네일" ? "만드는 중… (1분쯤)" : "🎨 이 사진으로 AI 썸네일 만들기 (이미지 생성 비용 발생)"}
+                </Button>
+              )}
               <ImagePick label="추가 이미지 (선택, 최대 9장)" hint="다른 각도 사진" multiple files={extra} onChange={setExtra} />
               <ImagePick label="상세페이지 이미지 (위에서부터 순서대로)" hint="상세페이지에서 내려받은 이미지를 순서대로 끌어다 놓으세요" multiple files={detail} onChange={setDetail} />
             </div>
