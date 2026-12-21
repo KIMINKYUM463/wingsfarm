@@ -7,6 +7,22 @@ import { ENV_GROUPS } from "@/lib/envFile";
 
 type GroupKey = keyof typeof ENV_GROUPS;
 
+/** 헷갈리는 칸 이름 — [화면 이름, 입력 예시] */
+const FIELD: Record<string, [string, string]> = {
+  COUPANG_VENDOR_ID: ["업체코드", "A00123456"],
+  COUPANG_ACCESS_KEY: ["Access Key", "키 붙여넣기"],
+  COUPANG_SECRET_KEY: ["Secret Key", "키 붙여넣기"],
+  COUPANG_WING_USER_ID: ["윙 로그인 아이디 (비밀번호 아님)", "윙에 로그인할 때 쓰는 아이디"],
+  NAVER_COMMERCE_CLIENT_ID: ["애플리케이션 ID", "키 붙여넣기"],
+  NAVER_COMMERCE_CLIENT_SECRET: ["애플리케이션 시크릿", "키 붙여넣기"],
+  NAVER_AD_CUSTOMER_ID: ["고객 ID (CUSTOMER_ID)", "숫자"],
+  ADMINPLUS_CLIENT_ID: ["Client ID", "키 붙여넣기"],
+  ADMINPLUS_CLIENT_SECRET: ["Client Secret", "키 붙여넣기"],
+  ADMINPLUS_SITE: ["사이트 주소", "table063 (주소 앞부분)"],
+  ADMINPLUS_ID: ["아이디", "어드민플러스 로그인 아이디"],
+  ADMINPLUS_PW: ["비밀번호", "어드민플러스 로그인 비밀번호"],
+};
+
 const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
   { key: "openai", label: "OpenAI", uses: "상세페이지 판매 문구·CS·상품명·태그·썸네일·마케팅·리뷰 분석" },
   { key: "naverDatalab", label: "네이버 데이터랩", uses: "대시보드 트렌드·검색 추이·고객층" },
@@ -130,11 +146,14 @@ function KeyForm({ envs, connected, onCancel, onSaved }: { envs: readonly string
     <form onSubmit={submit} className="mt-3 space-y-2">
       {envs.map((env) => (
         <label key={env} className="block">
-          <span className="mb-1 block font-mono text-xs text-stone-500">{env}</span>
+          <span className="mb-1 block text-xs text-stone-500">
+            {FIELD[env] && <b className="mr-1.5 text-sm text-stone-700">{FIELD[env][0]}</b>}
+            <span className="font-mono">{env}</span>
+          </span>
           <TextInput
             type="password"
             autoComplete="off"
-            placeholder={connected ? "바꿀 때만 입력 (비워 두면 그대로)" : "키 붙여넣기"}
+            placeholder={connected ? "바꿀 때만 입력 (비워 두면 그대로)" : (FIELD[env]?.[1] ?? "키 붙여넣기")}
             value={values[env] ?? ""}
             onChange={(e) => setValues((v) => ({ ...v, [env]: e.target.value }))}
           />
