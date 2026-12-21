@@ -402,7 +402,7 @@ export default function MarketUploadPage() {
               key={k}
               type="button"
               aria-pressed={markets[k]}
-              onClick={() => setMarkets((m) => ({ ...m, [k]: !m[k] }))}
+              onClick={() => setMarkets((m) => (m[k] && !m[k === "coupang" ? "naver" : "coupang"] ? m : { ...m, [k]: !m[k] }))}
               className={`flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left ${markets[k] ? "border-emerald-500 bg-emerald-50" : "border-stone-200 hover:border-stone-400"}`}
             >
               <span className="font-semibold text-stone-800">{label}</span>
@@ -414,7 +414,7 @@ export default function MarketUploadPage() {
           ))}
         </div>
         <p className="mt-2 text-xs text-stone-500">
-          둘 다 고르면 한 번에 두 곳에 올라가요. 고른 마켓에 맞춰 아래 양식과
+          둘 다 고르면 한 번에 두 곳에 올라가요. 최소 한 곳은 골라져 있어야 해요. 고른 마켓에 맞춰 아래 양식과
           필수 표시가 바뀌어요.
         </p>
       </Card>
