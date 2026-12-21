@@ -93,7 +93,13 @@ export function NumberInput({
         {...rest}
         type="number"
         inputMode="decimal"
-        value={Number.isFinite(value) ? value : 0}
+        // 0은 빈칸+회색 0으로 보여 준다 — "0" 뒤에 이어 쳐서 02951처럼 되는 걸 막는다
+        value={Number.isFinite(value) && value !== 0 ? value : ""}
+        placeholder={rest.placeholder ?? "0"}
+        onFocus={(e) => {
+          e.target.select();
+          rest.onFocus?.(e);
+        }}
         onChange={(e) => onValueChange(e.target.value === "" ? 0 : Number(e.target.value))}
         className={cx(inputClass, "text-right tabular-nums", suffix && "pr-9")}
       />
