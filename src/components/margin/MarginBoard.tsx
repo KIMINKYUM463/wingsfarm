@@ -28,11 +28,12 @@ export function MarginBoard() {
   if (skus.length === 0) {
     return (
       <EmptyState>
-        등록된 상품이 없습니다.{" "}
+        등록된 상품이 없어요.
+        <br />
         <Link href="/settings" className="text-emerald-700 underline">
           설정
         </Link>
-        에서 공급처와 상품(채널별 판매가 포함)을 등록하면, 모든 상품의 마진을 한눈에 점검할 수 있어요.
+        에서 상품을 등록하면 전체 마진을 한눈에 볼 수 있어요.
       </EmptyState>
     );
   }
@@ -70,7 +71,9 @@ export function MarginBoard() {
           </button>
         </div>
         <p className="mt-2 text-xs text-stone-500">
-          경락가·산지 시세가 오르면 어떤 상품이 먼저 역마진이 되는지 미리 확인하세요. 권장가는 이 가정 기준으로 다시 계산됩니다.
+          공급가가 오르면 어떤 상품이 먼저 손해가 나는지 미리 봐요.
+          <br />
+          권장가도 이 값 기준으로 다시 계산돼요.
         </p>
       </Card>
 
@@ -79,7 +82,7 @@ export function MarginBoard() {
         actions={<Toggle checked={onlyIssues} onChange={setOnlyIssues} label="문제 있는 상품만" />}
       >
         {rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-emerald-700">역마진·목표 미달 상품이 없습니다 👍</p>
+          <p className="py-8 text-center text-sm text-emerald-700">손해 보거나 목표에 못 미치는 상품이 없어요 👍</p>
         ) : (
           <Table>
             <thead>
@@ -154,7 +157,7 @@ function ListingCell({ price, evaluation, onPrice }: { price?: number; evaluatio
               type="button"
               onClick={() => onPrice(evaluation.recommended)}
               className="rounded-full bg-white px-2 py-0.5 font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-50"
-              title="목표 마진을 맞추는 최소 판매가로 바꿉니다"
+              title="목표 마진이 나오는 최소 판매가로 바꿔요"
             >
               권장 {won(evaluation.recommended)} 적용
             </button>

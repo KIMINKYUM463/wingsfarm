@@ -138,7 +138,7 @@ export default function MarginPage() {
     <>
       <PageHeader
         title="가격 마진 계산기"
-        description="등록 상품 전체의 역마진을 점검하고, 한 상품의 실마진이나 2·3·5kg 중량 옵션 가격을 설계합니다."
+        description="상품마다 얼마 남는지 계산하고, 중량 옵션 가격을 정해요."
         actions={
           <Select className="w-56" defaultValue="" onChange={(e) => loadSku(e.target.value)}>
             <option value="">등록 상품에서 불러오기…</option>
@@ -200,16 +200,16 @@ export default function MarginPage() {
               <Field label="판매가">
                 <NumberInput value={form.salePrice} onValueChange={update("salePrice")} suffix="원" />
               </Field>
-              <Field label="고객결제 배송비" hint="무료배송이면 0">
+              <Field label="고객결제 배송비" hint="무료배송은 0">
                 <NumberInput value={form.customerShippingFee} onValueChange={update("customerShippingFee")} suffix="원" />
               </Field>
               <Field label="공급가(매입가)">
                 <NumberInput value={form.supplyPrice} onValueChange={update("supplyPrice")} suffix="원" />
               </Field>
-              <Field label="셀러부담 택배비" hint="공급가에 미포함 시">
+              <Field label="셀러부담 택배비" hint="공급가에 택배비가 없을 때">
                 <NumberInput value={form.extraShippingCost} onValueChange={update("extraShippingCost")} suffix="원" />
               </Field>
-              <Field label="광고비율" hint="판매가 중 광고비로 쓸 비율 (예: 3만원에 10% → 개당 3,000원)">
+              <Field label="광고비율" hint="판매가 중 광고비 (안 하면 0)">
                 <NumberInput value={form.adRate} onValueChange={update("adRate")} suffix="%" />
               </Field>
               <Field label="CS 손실 적립률" hint="파손·상함 환불 대비">
@@ -219,17 +219,17 @@ export default function MarginPage() {
             <p className="mt-4 rounded-lg bg-stone-50 p-3 text-xs leading-relaxed text-stone-500">
               {channel.name} 수수료: 판매 {channel.saleFeeRate}% · 결제 {channel.paymentFeeRate}% · 배송비 {channel.shippingFeeRate}%
               <br />
-              요율은 설정 메뉴에서 본인 카테고리 기준으로 수정하세요.
+              수수료율은 설정에서 바꿀 수 있어요.
             </p>
           </Card>
 
           <div className="space-y-6">
             <Card title={<span className="flex items-center gap-2">결과 <StatusBadge status={status} /></span>}>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Stat label="마진금액 (개당)" value={won(result.profit)} tone={status} hint="모든 비용·수수료를 뺀 실제 남는 돈" />
-                <Stat label="마진율" value={percent(result.marginRate)} tone={status} hint={`= 마진금액 ${won(result.profit)} ÷ 매출 · 마크업 ${percent(result.markupRate)}`} />
-                <Stat label="정산 예정액" value={won(result.settlement)} hint="매출 − 채널수수료" />
-                <Stat label="손익분기 ROAS" value={result.breakEvenRoas ? `${num(result.breakEvenRoas)}%` : "불가"} hint="이보다 광고효율이 낮으면 적자" />
+                <Stat label="마진금액 (개당)" value={won(result.profit)} tone={status} hint="비용 다 빼고 남는 돈" />
+                <Stat label="마진율" value={percent(result.marginRate)} tone={status} hint={`원가 대비 ${percent(result.markupRate)}`} />
+                <Stat label="정산 예정액" value={won(result.settlement)} hint="매출 − 마켓 수수료" />
+                <Stat label="손익분기 ROAS" value={result.breakEvenRoas ? `${num(result.breakEvenRoas)}%` : "불가"} hint="이보다 낮으면 적자" />
                 <Stat label="손익분기 판매가" value={current.breakEven ? won(current.breakEven) : "-"} />
                 <Stat label={`목표 ${targetMargin}% 판매가`} value={current.target ? won(current.target) : "달성 불가"} tone="good" />
                 <Stat label="부가세 부담" value={won(result.vat)} hint={taxFree ? "면세 상품" : "매출세액−매입세액"} />
@@ -289,13 +289,13 @@ export default function MarginPage() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
           <Card title="입력">
             <div className="space-y-3">
-              <Field label="kg당 공급단가" hint="산지 경락가·공급처 단가">
+              <Field label="kg당 공급단가" hint="공급처 1kg 가격">
                 <NumberInput value={perKg} onValueChange={setPerKg} suffix="원" />
               </Field>
-              <Field label="박스당 고정비" hint="택배비 + 박스·완충재 등 중량과 무관한 비용">
+              <Field label="박스당 고정비" hint="택배비·박스값 (무게와 상관없음)">
                 <NumberInput value={boxCost} onValueChange={setBoxCost} suffix="원" />
               </Field>
-              <Field label="옵션 중량(kg)" hint="쉼표로 구분">
+              <Field label="옵션 중량(kg)" hint="쉼표로 구분 (예: 2, 3, 5)">
                 <TextInput value={weightsText} onChange={(e) => setWeightsText(e.target.value)} />
               </Field>
               <Field label="가격 끝자리">
@@ -308,7 +308,7 @@ export default function MarginPage() {
             <p className="mt-4 rounded-lg bg-stone-50 p-3 text-xs leading-relaxed text-stone-500">
               광고비율 {costs.adRate}% · CS 손실 {costs.lossRate}% · 고객결제 배송비 {won(costs.customerShippingFee)}
               <br />
-              {channel.name} 수수료로 계산 · 요율·기본비용은 설정에서 변경
+              {channel.name} 수수료 기준이에요. 설정에서 바꿀 수 있어요.
             </p>
           </Card>
 
@@ -342,13 +342,17 @@ export default function MarginPage() {
 
             <div className="mt-4 space-y-2 rounded-lg bg-stone-50 p-4 text-xs leading-relaxed text-stone-600">
               <p>
-                <b>왜 옵션별로 따로 계산하나요?</b> 박스당 고정비 {won(boxCost)}은(는) 2kg이든 10kg이든 똑같이 들어서, 작은 옵션일수록 원가
-                부담이 큽니다. 같은 마진율을 적용하면 큰 옵션의 kg당 가격이 자연스럽게 내려가 &quot;큰 걸 사면 이득&quot;이라는 인식을 줍니다.
+                <b>왜 옵션별로 따로 계산하나요?</b>
+                <br />
+                박스당 고정비 {won(boxCost)}은 2kg이든 10kg이든 같아요.
+                <br />
+                그래서 큰 옵션일수록 kg당 가격이 싸져서 &quot;큰 게 이득&quot;으로 보여요.
               </p>
               {inverted.size > 0 && (
                 <p className="text-amber-700">
-                  ⚠ 일부 옵션에서 큰 용량의 kg당 가격이 더 비쌉니다. 끝자리 반올림 영향일 수 있으니 해당 옵션 가격을 조금 낮추거나 목표 마진을
-                  조정하세요.
+                  ⚠ 큰 옵션이 kg당 더 비싸요.
+                  <br />
+                  해당 옵션 가격을 조금 내리거나 목표 마진을 바꿔 주세요.
                 </p>
               )}
             </div>
