@@ -11,12 +11,13 @@ import { detectMapping, findHeaderRow, toOrders } from "@/lib/orders";
 import { matchSku } from "@/lib/skuMatch";
 import { useAppStore } from "@/store/useAppStore";
 
-const TABS = [
-  { id: "auto", label: "⚡ 자동 발주·송장" },
+const MAIN_TABS = [{ id: "auto", label: "⚡ 자동 발주·송장" }] as const;
+// 자동 발주에 다 들어 있지만, 쿠팡 키 없이 엑셀로 하나씩 할 때 쓰는 단계
+const SINGLE_TABS = [
   { id: "purchase", label: "📦 발주서 만들기" },
-  { id: "invoice", label: "🚚 송장 등록" },
+  { id: "invoice", label: "🚚 송장 파일 바꾸기" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
+type Tab = (typeof MAIN_TABS)[number]["id"] | (typeof SINGLE_TABS)[number]["id"];
 
 const LOAD_TABS = [
   { id: "coupang", label: "쿠팡에서 가져오기" },
@@ -60,9 +61,13 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="발주 자동화"
-        description="쿠팡 주문을 모아 상품준비중으로 바꾸고, 어드민플러스에서 받은 송장 엑셀을 올리면 쿠팡에 자동으로 입력해요. 엑셀 발주서·송장 파일 방식도 그대로 쓸 수 있어요."
+        description="쿠팡 주문을 모으고, 송장 엑셀만 올리면 쿠팡에 자동 입력해요."
       />
-      <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-5" />
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <Tabs tabs={MAIN_TABS} value={tab} onChange={setTab} />
+        <span className="text-xs text-stone-400">개별 작업 (엑셀로 하나씩)</span>
+        <Tabs tabs={SINGLE_TABS} value={tab} onChange={setTab} />
+      </div>
 
       {source && tab !== "auto" && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-600">
