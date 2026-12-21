@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Card, Field, Notice, PageHeader, TextArea, TextInput } from "@/components/ui";
+import { Badge, Button, Card, Field, Notice, PageHeader, RequiredMark, TextArea, TextInput } from "@/components/ui";
 import { cleanTags, listPriceFor, priceFor, type MarketResult } from "@/lib/market";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
@@ -30,11 +30,14 @@ type PrepState = "…" | "✓" | "✕";
 const PREP_STEPS = ["상세페이지 이미지", "대표 이미지", "상품명", "검색어", "쿠팡 카테고리", "스마트스토어 카테고리"] as const;
 
 /** 이미지 고르기 — 끌어다 놓거나 눌러서 */
-function ImagePick({ label, hint, multiple, files, onChange }: { label: string; hint: string; multiple?: boolean; files: File[]; onChange: (f: File[]) => void }) {
+function ImagePick({ label, hint, multiple, required, files, onChange }: { label: string; hint: string; multiple?: boolean; required?: boolean; files: File[]; onChange: (f: File[]) => void }) {
   const add = (list: FileList | null) => list && onChange(multiple ? [...files, ...Array.from(list)] : Array.from(list).slice(0, 1));
   return (
     <div>
-      <p className="mb-1 text-sm font-semibold text-stone-700">{label}</p>
+      <p className="mb-1 text-sm font-semibold text-stone-700">
+        {label}
+        {required && <RequiredMark />}
+      </p>
       <label
         className="flex min-h-24 cursor-pointer flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-stone-300 p-3 text-sm text-stone-500 hover:border-emerald-400"
         onDragOver={(e) => e.preventDefault()}
@@ -180,6 +183,19 @@ export default function MarketUploadPage() {
       setMain([jpg(await fetch(out.image).then((r) => r.blob()), "main-ai.jpg")]);
     });
 
+  // 쿠팡 윙 상품등록에서 * 표시된 항목과 같게 (상품고시정보·구매옵션은 아래 값으로 자동 작성)
+  const missing = [
+    !f.name.trim() && "상품명",
+    !f.weight.trim() && "중량·용량",
+    !f.origin.trim() && "원산지",
+    f.salePrice < 100 && "판매가",
+    f.stock < 1 && "재고",
+    !main.length && "대표 이미지",
+    !detail.length && "상세페이지 이미지",
+    markets.coupang && !coupangCat && "쿠팡 카테고리",
+    markets.naver && !naverCat && "스마트스토어 카테고리",
+  ].filter((x): x is string => Boolean(x));
+
   const suggested = priceFor(f.cost, f.margin, f.fee, f.deliveryFee);
   const listPrice = listPriceFor(f.salePrice, f.discount);
   const profit = f.salePrice ? Math.round(f.salePrice * (1 - f.fee / 100) - f.cost - f.deliveryFee) : 0;
@@ -211,7 +227,7 @@ export default function MarketUploadPage() {
 
   return (
     <>
-      <PageHeader title="마켓 상품 등록" description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡과 스마트스토어에 바로 올려요. 올린 상품의 주문은 발주 자동화에서 어드민플러스 엑셀로 바로 이어져요." />
+      <PageHeader title="마켓 상품 등록" description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡과 스마트스토어에 바로 올려요. 빨간 필수 표시는 쿠팡 윙 상품등록에서 꼭 넣어야 하는 항목과 같아요." />
 
       {(!st.coupang || !st.naver || !st.images) && (
         <Notice tone="warn" className="mb-5">
@@ -254,19 +270,19 @@ export default function MarketUploadPage() {
         <div className="space-y-5">
           <Card title="1. 상품 정보">
             <div className="grid gap-3 md:grid-cols-2">
-              <Field label="상품명 (최대 100자)">
+              <Field label="상품명 (최대 100자)" required>
                 <TextInput value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 가정용 꿀사과 5kg 산지직송" />
               </Field>
               <Field label="옵션 이름">
                 <TextInput value={f.optionName} onChange={(e) => set("optionName", e.target.value)} placeholder="예: 5kg 가정용 (중과)" />
               </Field>
-              <Field label="중량·용량" hint="쿠팡 필수 구매옵션에 들어가요. 예: 5kg">
+              <Field label="중량·용량" required hint="쿠팡 필수 구매옵션에 들어가요. 예: 5kg">
                 <TextInput value={f.weight} onChange={(e) => set("weight", e.target.value)} placeholder="5kg" />
               </Field>
-              <Field label="개수 (한 상자에 든 수)">
+              <Field label="개수 (한 상자에 든 수)" required>
                 <TextInput type="number" min={1} value={f.count} onChange={(e) => set("count", Number(e.target.value) || 1)} />
               </Field>
-              <Field label="원산지">
+              <Field label="원산지" required>
                 <TextInput value={f.origin} onChange={(e) => set("origin", e.target.value)} placeholder="국산(경북 청송)" />
               </Field>
               <Field label="고객센터 전화">
@@ -288,21 +304,24 @@ export default function MarketUploadPage() {
 
           <Card title="2. 이미지">
             <div className="space-y-4">
-              <ImagePick label="대표 이미지 (썸네일, 정사각형 500px 이상)" hint="썸네일 제조기에서 받은 이미지를 끌어다 놓으세요" files={main} onChange={setMain} />
+              <ImagePick required label="대표 이미지 (썸네일, 정사각형 500px 이상)" hint="썸네일 제조기에서 받은 이미지를 끌어다 놓으세요" files={main} onChange={setMain} />
               {main[0] && (
                 <Button variant="secondary" disabled={!f.name || !!busy} onClick={aiThumbnail}>
                   {busy === "AI 썸네일" ? "만드는 중… (1분쯤)" : "🎨 이 사진으로 AI 썸네일 만들기 (이미지 생성 비용 발생)"}
                 </Button>
               )}
               <ImagePick label="추가 이미지 (선택, 최대 9장)" hint="다른 각도 사진" multiple files={extra} onChange={setExtra} />
-              <ImagePick label="상세페이지 이미지 (위에서부터 순서대로)" hint="상세페이지에서 내려받은 이미지를 순서대로 끌어다 놓으세요" multiple files={detail} onChange={setDetail} />
+              <ImagePick required label="상세페이지 이미지 (위에서부터 순서대로)" hint="상세페이지에서 내려받은 이미지를 순서대로 끌어다 놓으세요" multiple files={detail} onChange={setDetail} />
             </div>
           </Card>
 
           <Card title="3. 카테고리">
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <p className="mb-1 text-sm font-semibold text-stone-700">쿠팡</p>
+                <p className="mb-1 text-sm font-semibold text-stone-700">
+                  쿠팡
+                  <RequiredMark />
+                </p>
                 <div className="flex gap-2">
                   <Button variant="secondary" disabled={!st.coupang || !f.name || !!busy} onClick={() => guard("쿠팡 카테고리", async () => {
                     const j = await json("/api/market", { action: "coupangCategory", name: f.name });
@@ -319,7 +338,10 @@ export default function MarketUploadPage() {
                 )}
               </div>
               <div>
-                <p className="mb-1 text-sm font-semibold text-stone-700">스마트스토어</p>
+                <p className="mb-1 text-sm font-semibold text-stone-700">
+                  스마트스토어
+                  <RequiredMark />
+                </p>
                 <div className="flex gap-2">
                   <TextInput value={naverQ} onChange={(e) => setNaverQ(e.target.value)} placeholder="예: 사과" className="w-40" />
                   <Button variant="secondary" disabled={!st.naver || !naverQ || !!busy} onClick={() => guard("네이버 카테고리", async () => setNaverCats((await json("/api/market", { action: "naverCategory", q: naverQ })).categories))}>
@@ -368,7 +390,7 @@ export default function MarketUploadPage() {
               </Button>
             )}
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <Field label="판매가">
+              <Field label="판매가" required>
                 <TextInput type="number" value={f.salePrice || ""} onChange={(e) => set("salePrice", Number(e.target.value) || 0)} />
               </Field>
               <Field label="할인율 표시 %">
@@ -381,17 +403,17 @@ export default function MarketUploadPage() {
               </p>
             )}
             <div className="mt-3 grid grid-cols-3 gap-2">
-              <Field label="배송비 (0=무료)">
+              <Field label="배송비 (0=무료)" required>
                 <TextInput type="number" value={f.deliveryFee} onChange={(e) => set("deliveryFee", Number(e.target.value) || 0)} />
               </Field>
-              <Field label="반품배송비">
+              <Field label="반품배송비" required>
                 <TextInput type="number" value={f.returnFee} onChange={(e) => set("returnFee", Number(e.target.value) || 0)} />
               </Field>
-              <Field label="출고일">
+              <Field label="출고일" required>
                 <TextInput type="number" min={1} value={f.shipDays} onChange={(e) => set("shipDays", Number(e.target.value) || 1)} />
               </Field>
             </div>
-            <Field label="재고">
+            <Field label="재고" required>
               <TextInput type="number" value={f.stock} onChange={(e) => set("stock", Number(e.target.value) || 1)} />
             </Field>
           </Card>
@@ -405,7 +427,12 @@ export default function MarketUploadPage() {
                 <input type="checkbox" checked={markets.naver} disabled={!st.naver} onChange={(e) => setMarkets({ ...markets, naver: e.target.checked })} className="accent-emerald-600" /> 스마트스토어
               </label>
             </div>
-            <Button className="mt-3 w-full" disabled={!!busy || (!markets.coupang && !markets.naver)} onClick={submit}>
+            {missing.length > 0 && (
+              <Notice tone="warn" className="mt-3">
+                아직 비어 있는 <b>필수</b> 항목: {missing.join(", ")}
+              </Notice>
+            )}
+            <Button className="mt-3 w-full" disabled={!!busy || missing.length > 0 || (!markets.coupang && !markets.naver)} onClick={submit}>
               {busy === "등록" ? "올리는 중… (이미지 업로드 포함 1분 안팎)" : "🛒 선택한 마켓에 올리기"}
             </Button>
             {busy && busy !== "등록" && <p className="mt-2 text-xs text-stone-500">{busy} 중…</p>}

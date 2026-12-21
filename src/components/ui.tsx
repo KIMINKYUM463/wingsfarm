@@ -49,10 +49,16 @@ export function Stat({ label, value, hint, tone = "default" }: { label: string; 
   );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** 꼭 넣어야 하는 칸 표시 */
+export const RequiredMark = () => <span className="ml-1 rounded bg-rose-50 px-1 py-px text-xs font-bold text-rose-600">필수</span>;
+
+export function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-medium text-stone-600">{label}</span>
+      <span className="mb-1 block text-xs font-medium text-stone-600">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
       {hint && <span className="mt-1 block text-xs text-stone-500">{hint}</span>}
     </label>
