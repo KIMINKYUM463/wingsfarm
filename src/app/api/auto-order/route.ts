@@ -1,4 +1,4 @@
-import { autoStatus, applyTrackings, orderSheet, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
+import { autoStatus, applyTrackings, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export function GET() {
 const TIME = /^\d\d:\d\d$/;
 const BOX = /^\d{1,20}$/;
 
-/** POST { action } — settings · collect · sheet(boxes?) · tracking(rows) · reset */
+/** POST { action } — settings · collect · tracking(rows) · reset */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
@@ -25,11 +25,6 @@ export async function POST(req: Request) {
       }
       case "collect":
         return Response.json({ result: await runCollect(), ...autoStatus() });
-      case "sheet": {
-        // 받는 분 정보가 든 행 — 화면이 바로 엑셀로 만들고, 서버에는 남기지 않는다
-        const boxes = Array.isArray(body.boxes) ? body.boxes.map(String).filter((b) => BOX.test(b)) : undefined;
-        return Response.json({ sheet: await orderSheet(boxes), ...autoStatus() }, { headers: { "Cache-Control": "no-store" } });
-      }
       case "tracking": {
         const rows = (Array.isArray(body.rows) ? body.rows : [])
           .slice(0, 5000)

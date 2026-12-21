@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminplusRows, courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
+import { courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
 const sheet = (box: string, vendorItemId: string, shipping = 1, cancel = 0): WingOrderSheet => ({
@@ -19,13 +19,6 @@ test("jobsFromSheets: 묶음배송 하나로, 전부 취소된 건 빼고, 받�
   assert.ok(!JSON.stringify(jobs).includes("홍길동"));
 });
 
-test("adminplusRows: 어드민플러스 머리글 + 고른 묶음배송만, 거래처 주문번호 = 묶음배송번호", () => {
-  const rows = adminplusRows([sheet("B1", "111", 3), sheet("B2", "222")], new Set(["B1"]));
-  assert.equal(rows.length, 2);
-  assert.equal(rows[0][0], "거래처 주문번호");
-  assert.deepEqual(rows[1].slice(0, 7), ["B1", "사과", "5kg", "3", "주문자", "홍길동", "0502-1234-5678"]);
-});
-
 test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 · 주문번호 열 없으면 안내", () => {
   const rows = [
     ["배송 목록"],
@@ -36,6 +29,7 @@ test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 ·
   ];
   assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678" }]);
   assert.ok(parseTrackingSheet([["수령인", "운송장번호"]]).error);
+  assert.deepEqual(parseTrackingSheet([["주문번호", "묶음배송번호", "송장번호"], ["301", "767", "123"]]).rows[0].box, "767");
 });
 
 test("courierCode: 거래처 택배사 이름을 쿠팡 코드로", () => {

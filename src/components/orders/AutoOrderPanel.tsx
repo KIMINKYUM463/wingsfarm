@@ -3,14 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Notice } from "@/components/ui";
 import { parseTrackingSheet, STATE_TEXT, type AutoSettings, type Job } from "@/lib/autoOrder";
-import { downloadBlob } from "@/lib/file";
-import { toDateKey } from "@/lib/format";
-import { readXlsx, writeXlsx } from "@/lib/xlsx";
+import { readXlsx } from "@/lib/xlsx";
 
 type Status = {
   coupang: boolean;
   settings: AutoSettings;
-  counts: { new: number; sent: number; check: number };
+  counts: { new: number; check: number };
   jobs: Job[];
   log: { at: string; text: string }[];
   running: string | null;
@@ -32,7 +30,7 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { new: "warn", sent: "info", check: "loss", invoiced: "good" };
+const STATE_TONE: Record<Job["state"], "default" | "good" | "warn" | "loss" | "info"> = { new: "info", check: "loss", invoiced: "good" };
 
 /** 위에서 아래로 이어지는 단계 — 왼쪽 번호와 세로줄이 순서를 보여 준다 */
 function Step({ n, who, title, last, children }: { n: number; who: "auto" | "me"; title: string; last?: boolean; children: React.ReactNode }) {
@@ -63,7 +61,7 @@ export function AutoOrderPanel() {
     setMsg(null);
     try {
       const res = await fetch("/api/auto-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = (await res.json()) as Status & { error?: string; sheet?: { rows: string[][]; count: number }; result?: Record<string, number> };
+      const json = (await res.json()) as Status & { error?: string; result?: Record<string, number> };
       if (json.settings) setS(json);
       if (json.error) setMsg({ tone: "loss", text: json.error });
       return json;
@@ -82,21 +80,13 @@ export function AutoOrderPanel() {
     return () => clearInterval(t);
   }, []);
 
-  const downloadSheet = async (boxes?: string[]) => {
-    const j = await post({ action: "sheet", boxes }, "발주 엑셀");
-    if (!j?.sheet) return;
-    if (!j.sheet.count) return setMsg({ tone: "good", text: "새 주문이 없어요. 엑셀을 만들 주문이 생기면 다시 눌러 주세요." });
-    downloadBlob(await writeXlsx(j.sheet.rows, "주문"), `어드민플러스_발주_${toDateKey(new Date())}_${j.sheet.count}건.xlsx`);
-    setMsg({ tone: "good", text: `${j.sheet.count}건 발주 엑셀을 받았어요. 어드민플러스 → 주문입력 → 대량 주문입력(엑셀)에 올리고 결제해 주세요.` });
-  };
-
   const uploadTracking = async (file: File) => {
     try {
       const parsed = parseTrackingSheet(await readXlsx(await file.arrayBuffer()));
       if (parsed.error) return setMsg({ tone: "loss", text: parsed.error });
       const j = await post({ action: "tracking", rows: parsed.rows }, "송장 입력");
       const r = j?.result;
-      if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped ? ` · 이미 입력 ${r.skipped}건` : ""}${r.unknown ? ` · 윙스팜에서 받은 엑셀이 아닌 주문 ${r.unknown}건` : ""}` });
+      if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped ? ` · 이미 입력 ${r.skipped}건` : ""}${r.unknown ? ` · 쿠팡에서 찾지 못한 주문번호 ${r.unknown}건` : ""}` });
     } catch (err) {
       setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
     }
@@ -135,27 +125,26 @@ export function AutoOrderPanel() {
             </div>
           </Step>
 
-          <Step n={2} who="auto" title="발주 엑셀 만들기">
-            <p className="mb-3 text-sm text-stone-600">어드민플러스가 바로 알아보는 양식이에요. 거래처 주문번호 칸에 쿠팡 묶음배송번호가 들어가 송장이 저절로 짝지어져요.</p>
-            <Button disabled={!!busy || !s.coupang} onClick={() => downloadSheet()}>
-              {busy === "발주 엑셀" ? "만드는 중…" : `📥 발주 엑셀 받기${s.counts.new ? ` (새 주문 ${s.counts.new}건)` : ""}`}
-            </Button>
-          </Step>
-
-          <Step n={3} who="me" title="어드민플러스에 올리고 결제">
+          <Step n={2} who="me" title="쿠팡 주문 엑셀을 어드민플러스에 올리고 결제">
             <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
+              <li>
+                <a href="https://wing.coupang.com/" target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 underline">
+                  쿠팡 윙
+                </a>{" "}
+                → 배송관리에서 상품준비중 주문 엑셀 받기
+              </li>
               <li>
                 <a href={ADMINPLUS} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 underline">
                   어드민플러스
                 </a>{" "}
-                → 주문입력 → <b>대량 주문입력(엑셀)</b>에 받은 엑셀 올리기
+                → 주문입력 → <b>대량 주문입력(엑셀)</b>에 그 엑셀 그대로 올리기
               </li>
               <li>처음 보는 상품만 거래처 상품과 매칭 (다음부터는 기억해요)</li>
               <li>주문서 생성 → 예치금으로 결제</li>
             </ol>
           </Step>
 
-          <Step n={4} who="me" title="송장 엑셀 받아서 올리기" last>
+          <Step n={3} who="me" title="송장 엑셀 받아서 올리기" last>
             <p className="mb-3 text-sm text-stone-600">
               어드민플러스에서 운송장이 나온 주문의 엑셀을 받아 여기에 올려요. 올리면 <b>쿠팡 송장 입력은 바로 자동</b>으로 돼요. 같은 파일을 또 올려도 이미 넣은 건은 건너뛰어요.
             </p>
@@ -170,7 +159,7 @@ export function AutoOrderPanel() {
                   if (f) uploadTracking(f);
                 }}
               />
-              {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.sent ? ` (운송장 대기 ${s.counts.sent}건)` : ""}`}
+              {busy === "송장 입력" ? "쿠팡에 입력하는 중…" : `🚚 송장 엑셀 올리기${s.counts.new ? ` (운송장 대기 ${s.counts.new}건)` : ""}`}
             </label>
           </Step>
         </ol>
@@ -203,15 +192,10 @@ export function AutoOrderPanel() {
                     </td>
                     <td className="whitespace-nowrap pr-3 text-xs text-stone-500">{j.invoice ? `${j.courier} ${j.invoice}` : ""}</td>
                     <td className="whitespace-nowrap text-xs">
-                      {j.state === "sent" && (
-                        <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => downloadSheet([j.box])}>
-                          엑셀 다시 받기
-                        </button>
-                      )}
                       {j.state === "check" && (
                         <>
                           <button type="button" disabled={!!busy} className="mr-2 text-stone-500 underline" onClick={() => post({ action: "reset", box: j.box, to: "new" })}>
-                            다시 엑셀로
+                            운송장 대기로
                           </button>
                           <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => post({ action: "reset", box: j.box, to: "invoiced" })}>
                             처리 끝

@@ -1,7 +1,7 @@
 /**
  * 반자동 발주·송장 — 화면과 서버가 함께 쓰는 모양과 계산 (호출·저장은 server/autoOrder).
  * 어드민플러스는 공식 API 말고는 자동 접근을 금지하므로, 그쪽 작업(엑셀 올리기·결제·송장 엑셀 받기)만 사람이 한다.
- * 쿠팡 주문 모으기·발주 엑셀 만들기·쿠팡 송장 입력은 자동.
+ * 쿠팡 주문 모으기(상품준비중)·쿠팡 송장 입력은 자동. 어드민플러스는 쿠팡 주문 엑셀을 그대로 읽는다.
  */
 import { COUPANG_COURIER_CODES, type WingOrderSheet } from "./coupangWing.ts";
 
@@ -14,8 +14,8 @@ export interface AutoSettings {
 
 export const DEFAULT_SETTINGS: AutoSettings = { orderOn: false, orderTimes: ["08:00"] };
 
-/** new: 엑셀 받기 전 · sent: 엑셀 받음(어드민 발주·운송장 대기) · invoiced: 쿠팡 송장 입력 끝 · check: 확인 필요 */
-export type JobState = "new" | "sent" | "invoiced" | "check";
+/** new: 운송장 대기 · invoiced: 쿠팡 송장 입력 끝 · check: 확인 필요 */
+export type JobState = "new" | "invoiced" | "check";
 
 export interface JobItem {
   vendorItemId: string;
@@ -23,13 +23,12 @@ export interface JobItem {
   qty: number;
 }
 
-/** 쿠팡 묶음배송 하나 = 어드민플러스 주문 하나(거래처 주문번호 = 묶음배송번호). 받는 분 정보는 담지 않는다 */
+/** 쿠팡 묶음배송 하나. 받는 분 정보는 담지 않는다 */
 export interface Job {
   box: string;
   orderId: string;
   items: JobItem[];
   state: JobState;
-  sentAt?: string;
   courier?: string;
   invoice?: string;
   message?: string;
@@ -38,8 +37,7 @@ export interface Job {
 }
 
 export const STATE_TEXT: Record<JobState, string> = {
-  new: "새 주문 · 엑셀 받기 전",
-  sent: "엑셀 받음 · 운송장 대기",
+  new: "상품준비중 · 운송장 대기",
   invoiced: "쿠팡 송장 입력 완료",
   check: "확인 필요",
 };
@@ -80,45 +78,12 @@ export function jobsFromSheets(sheets: WingOrderSheet[], now: string): Job[] {
   return [...out.values()];
 }
 
-/** 어드민플러스 엑셀 주문 입력이 머리글로 자동 인식하는 이름 그대로 */
-export const ADMINPLUS_HEADERS = ["거래처 주문번호", "주문상품", "주문옵션", "주문수량", "주문자", "수령인", "수령인 연락처1", "수령인 연락처2", "수령인 우편번호", "수령인 주소1", "수령인 주소2", "배송 메세지"];
-
-/** 어드민플러스 발주 엑셀 행 (상품 한 줄 = 한 행, 묶음배송번호가 같으면 한 주문) */
-export function adminplusRows(sheets: WingOrderSheet[], boxes: Set<string>): string[][] {
-  const rows: string[][] = [ADMINPLUS_HEADERS];
-  const done = new Set<string>();
-  for (const s of sheets) {
-    const box = String(s.shipmentBoxId ?? s.orderId);
-    if (!boxes.has(box) || done.has(box)) continue;
-    done.add(box);
-    const r = s.receiver ?? {};
-    for (const it of s.orderItems ?? []) {
-      const qty = liveQty(it);
-      if (!qty) continue;
-      rows.push([
-        box,
-        it.sellerProductName || it.vendorItemName || "",
-        it.sellerProductItemName || "",
-        String(qty),
-        s.orderer?.name ?? r.name ?? "",
-        r.name ?? "",
-        r.safeNumber || r.receiverNumber || "",
-        r.receiverNumber && r.receiverNumber !== r.safeNumber ? r.receiverNumber : "",
-        r.postCode ?? "",
-        r.addr1 ?? "",
-        r.addr2 ?? "",
-        s.parcelPrintMessage ?? "",
-      ]);
-    }
-  }
-  return rows;
-}
-
+/** box: 엑셀의 주문번호 — 쿠팡 묶음배송번호나 주문번호 어느 쪽이든 */
 export type TrackingRow = { box: string; courier: string; invoice: string };
 
 /**
- * 어드민플러스에서 받은 송장(배송) 엑셀 → 묶음배송번호별 운송장.
- * 머리글 줄을 앞 10줄에서 찾고, 거래처 주문번호·택배사·운송장번호 열을 이름으로 고른다.
+ * 어드민플러스에서 받은 송장(배송) 엑셀 → 주문번호별 운송장.
+ * 머리글 줄을 앞 10줄에서 찾고, 주문번호(거래처 주문번호·묶음배송번호 우선)·택배사·운송장번호 열을 이름으로 고른다.
  */
 export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; error?: string } {
   const norm = (s: string) => String(s ?? "").replace(/\s/g, "");
@@ -126,10 +91,10 @@ export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; err
   if (headerAt < 0) return { rows: [], error: "운송장번호 열을 찾지 못했어요. 어드민플러스에서 송장(배송) 엑셀을 받아 올려 주세요." };
   const h = rows[headerAt].map(norm);
   const col = (re: RegExp) => h.findIndex((c) => re.test(c));
-  const boxCol = [/거래처주문번호/, /고객주문번호|판매처주문번호|쇼핑몰주문번호/, /주문번호/].map(col).find((i) => i >= 0) ?? -1;
+  const boxCol = [/거래처주문번호/, /묶음배송번호/, /고객주문번호|판매처주문번호|쇼핑몰주문번호|마켓주문번호/, /주문번호/].map(col).find((i) => i >= 0) ?? -1;
   const invCol = col(/운송장|송장번호/);
   const courCol = col(/택배사|배송사|택배/);
-  if (boxCol < 0) return { rows: [], error: "거래처 주문번호 열이 없어요. 어드민플러스 엑셀 받기에서 '거래처 주문번호' 항목을 넣어 받아 주세요." };
+  if (boxCol < 0) return { rows: [], error: "주문번호 열이 없어요. 어드민플러스에서 송장 엑셀을 받을 때 '거래처 주문번호' 항목을 넣어 주세요." };
   const out: TrackingRow[] = [];
   const seen = new Set<string>();
   for (const r of rows.slice(headerAt + 1)) {

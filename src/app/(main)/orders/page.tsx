@@ -60,7 +60,7 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="발주 자동화"
-        description="쿠팡 주문을 모아 어드민플러스 발주 엑셀로 만들고, 어드민플러스에서 받은 송장 엑셀을 올리면 쿠팡에 자동으로 입력해요. 엑셀 발주서·송장 파일 방식도 그대로 쓸 수 있어요."
+        description="쿠팡 주문을 모아 상품준비중으로 바꾸고, 어드민플러스에서 받은 송장 엑셀을 올리면 쿠팡에 자동으로 입력해요. 엑셀 발주서·송장 파일 방식도 그대로 쓸 수 있어요."
       />
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-5" />
 

@@ -1,13 +1,13 @@
 /**
  * 반자동 발주·송장 실행기.
- * 자동: 쿠팡 결제완료 주문 모으기 → 상품준비중 처리 → 어드민플러스 발주 엑셀 만들기 → (사람이 올린) 송장 엑셀로 쿠팡 송장 입력.
- * 사람: 어드민플러스에 엑셀 올리기·예치금 결제·송장 엑셀 받기 (어드민플러스가 비공식 자동 접근을 금지).
- * 설정·진행 기록은 .data/auto-order.json — 받는 분 정보는 저장하지 않고 엑셀을 만들 때마다 쿠팡에서 새로 읽는다.
+ * 자동: 쿠팡 결제완료 주문 모으기 → 상품준비중 처리 → (사람이 올린) 송장 엑셀로 쿠팡 송장 입력.
+ * 사람: 윙 주문 엑셀을 어드민플러스에 올리기·예치금 결제·송장 엑셀 받기 (어드민플러스가 비공식 자동 접근을 금지).
+ * 설정·진행 기록은 .data/auto-order.json — 받는 분 정보는 저장하지 않는다.
  * 예약은 1분마다 도는 러너(src/instrumentation.ts)가 처리한다. PC·서버가 꺼져 있었으면 켜진 뒤 밀린 예약을 돌린다.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { adminplusRows, courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
+import { courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { acknowledgeWing, getWingSheets, uploadWingInvoices, wingConfigured } from '../../lib/server/coupangWing.ts';
 
 type Store = {
@@ -27,6 +27,8 @@ function load(): Store {
     const s = JSON.parse(readFileSync(FILE, 'utf8')) as Partial<Store>;
     const settings = { ...DEFAULT_SETTINGS, ...s.settings };
     if (!Array.isArray(settings.orderTimes)) settings.orderTimes = DEFAULT_SETTINGS.orderTimes;
+    // 예전 '엑셀 받음' 상태는 운송장 대기로
+    for (const j of Object.values(s.jobs ?? {})) if (!['new', 'invoiced', 'check'].includes(j.state)) j.state = 'new';
     return { ...empty, ...s, settings };
   } catch {
     return empty;
@@ -54,7 +56,7 @@ export function autoStatus() {
   return {
     coupang: wingConfigured(),
     settings: s.settings,
-    counts: { new: count('new'), sent: count('sent'), check: count('check') },
+    counts: { new: count('new'), check: count('check') },
     jobs: jobs.slice(0, 300),
     log: s.log.slice(-80).reverse(),
     running,
@@ -109,41 +111,26 @@ export const runCollect = (trigger = '버튼') =>
     return { added: await collect(trigger) };
   });
 
-/**
- * 어드민플러스 발주 엑셀 행. 새 주문을 먼저 모으고, 'new'(또는 boxes로 고른) 주문을 쿠팡에서 다시 읽어 받는 분을 채운다.
- * 받은 주문은 'sent'로 바뀐다. 행은 화면에서 xlsx로 만든다(저장 안 함).
- */
-export const orderSheet = (boxes?: string[]) =>
-  exclusive('발주 엑셀', async () => {
-    needCoupang();
-    await collect('엑셀 받기');
-    const s = load();
-    const want = new Set(boxes?.length ? boxes : Object.values(s.jobs).filter((j) => j.state === 'new').map((j) => j.box));
-    if (!want.size) return { rows: [] as string[][], count: 0 };
-    const sheets = await getWingSheets(dayAgo(14), kstNow().date, ['ACCEPT', 'INSTRUCT']);
-    const rows = adminplusRows(sheets, want);
-    const found = new Set(rows.slice(1).map((r) => r[0]));
-    const at = new Date().toISOString();
-    update((x) => {
-      for (const b of found) if (x.jobs[b] && x.jobs[b].state !== 'invoiced') Object.assign(x.jobs[b], { state: 'sent', sentAt: at, message: undefined, updated: at });
-      for (const b of want) if (!found.has(b) && x.jobs[b]?.state === 'new') Object.assign(x.jobs[b], { state: 'check', message: '쿠팡에서 주문을 찾지 못했어요 (취소됐거나 이미 출고)', updated: at });
-    });
-    note(`발주 엑셀 ${found.size}건 받음`);
-    return { rows, count: found.size };
-  });
-
 /** 어드민플러스 송장 엑셀에서 읽은 운송장 → 쿠팡 송장 입력 */
 export const applyTrackings = (rows: TrackingRow[]) =>
   exclusive('송장 입력', async () => {
     needCoupang();
     const s = load();
+    // 엑셀 주문번호는 묶음배송번호일 수도, 쿠팡 주문번호일 수도 있다. 모으기 전 주문이면 쿠팡에서 찾아 기록한다
+    const find = (code: string) => s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code);
+    if (rows.some((r) => !find(r.box))) {
+      const now = new Date().toISOString();
+      for (const j of jobsFromSheets(await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']), now)) if (!s.jobs[j.box]) s.jobs[j.box] = j;
+      update((x) => Object.assign(x.jobs, s.jobs));
+    }
     const items = [];
     const ready = new Map<string, TrackingRow>();
     let unknown = 0;
     let skipped = 0;
     const at = new Date().toISOString();
-    for (const r of rows) {
-      const j = s.jobs[r.box];
+    for (const row of rows) {
+      const j = find(row.box);
+      const r = j ? { ...row, box: j.box } : row;
       if (!j) {
         unknown++;
         continue;
@@ -171,7 +158,7 @@ export const applyTrackings = (rows: TrackingRow[]) =>
         Object.assign(x.jobs[b.shipmentBoxId], b.ok ? { state: 'invoiced', courier: r.courier, invoice: r.invoice, message: undefined, updated: at } : { state: 'check', courier: r.courier, invoice: r.invoice, message: `쿠팡 송장 입력 실패: ${b.message}`, updated: at });
       }
     });
-    note(`송장 엑셀: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 윙스팜 기록에 없는 주문번호 ${unknown}건` : ''}`);
+    note(`송장 엑셀: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 쿠팡에서 찾지 못한 주문번호 ${unknown}건` : ''}`);
     return { uploaded, failed, skipped, unknown };
   });
 
