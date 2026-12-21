@@ -68,9 +68,9 @@ export function InvoiceMatcher({ orders, headers, orderLoader }: { orders: Order
             <li>✔ 쿠팡은 버튼 한 번으로 송장 등록</li>
             <li>✔ 다른 마켓은 업로드용 엑셀로 만들어 드려요</li>
           </ul>
-          <p className="text-xs text-stone-500">필요한 열: 거래처주문번호 · 택배사 · 운송장번호 (어드민플러스 파일은 고치지 않아도 돼요)</p>
+          <p className="text-xs text-stone-500">필요한 열: 거래처주문번호 · 택배사 · 운송장번호</p>
         </div>
-        <TableLoader multiple onLoad={addReplies} hint="공급처마다 받은 회신 파일을 한꺼번에 올려도 돼요. 송장번호 열만 있으면 됩니다." />
+        <TableLoader multiple onLoad={addReplies} hint="여러 파일을 한꺼번에 올려도 돼요." />
         {badFiles.length > 0 && (
           <Notice tone="loss" className="mt-3">
             송장번호 열을 못 찾은 파일: {badFiles.join(", ")}. 머리글에 &lsquo;송장번호&rsquo;나 &lsquo;운송장번호&rsquo;가 있는지 확인해 주세요.

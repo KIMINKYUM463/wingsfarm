@@ -51,7 +51,9 @@ export default function OrdersPage() {
         />
       )}
       <Notice className="mt-4">
-        주문(고객 이름·연락처·주소)은 이 브라우저 안에서만 처리되고 어디에도 저장되지 않아요. 새로고침하면 다시 불러와야 해요.
+        고객 정보는 이 브라우저에서만 쓰고 저장하지 않아요.
+        <br />
+        새로고침하면 다시 불러와 주세요.
       </Notice>
     </Card>
   );
@@ -78,8 +80,8 @@ export default function OrdersPage() {
       <div hidden={tab !== "auto"}>
         <AutoOrderPanel />
       </div>
-      <div hidden={tab !== "manual"} className="space-y-8">
-        <section>
+      <div hidden={tab !== "manual"} className="grid items-start gap-5 lg:grid-cols-2">
+        <section className="min-w-0">
           <h2 className="mb-3 text-lg font-bold text-stone-800">📦 발주서 만들기</h2>
           {source ? (
             <OrderBuilder source={source} orders={orders} onMappingChange={(mapping) => setSource({ ...source, mapping })} />
@@ -87,12 +89,12 @@ export default function OrdersPage() {
             orderLoader("1. 주문 불러오기")
           )}
         </section>
-        <section className="border-t border-stone-200 pt-8">
+        <section className="min-w-0">
           <h2 className="mb-3 text-lg font-bold text-stone-800">🚚 송장 파일 바꾸기</h2>
           <InvoiceMatcher
             orders={orders}
             headers={source?.headers ?? []}
-            orderLoader={source ? null : <Notice tone="warn">위 발주서 만들기에서 주문을 먼저 불러와 주세요. 송장과 주문번호로 맞춰요.</Notice>}
+            orderLoader={source ? null : <Notice tone="warn">왼쪽에서 주문을 먼저 불러와 주세요.<br />송장과 주문번호로 맞춰요.</Notice>}
           />
         </section>
       </div>

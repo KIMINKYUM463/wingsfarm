@@ -50,7 +50,7 @@ export function CoupangOrderLoader({ onLoad }: { onLoad: (table: LoadedTable) =>
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-stone-600">쿠팡에서 결제완료·상품준비중인 주문을 바로 가져와요. 파일을 내려받을 필요 없어요.</p>
+      <p className="text-sm text-stone-600">쿠팡에서 결제완료·상품준비중 주문을 바로 가져와요.</p>
       <div className="flex flex-wrap items-end gap-2">
         <Field label="기간 (오늘 포함)">
           <Select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -67,7 +67,7 @@ export function CoupangOrderLoader({ onLoad }: { onLoad: (table: LoadedTable) =>
       </div>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <p className="text-xs text-stone-500">
-        이미 발송한 주문은 빠져요. 공급처 송장을 받으면 다시 가져온 뒤 송장 등록 탭에서 쿠팡에 바로 등록할 수 있어요.
+        이미 발송한 주문은 빠져요.
       </p>
     </div>
   );
