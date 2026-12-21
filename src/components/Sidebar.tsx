@@ -19,8 +19,9 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/archive", label: "보관함", short: "보관함", icon: "🗂️" },
     ],
   },
+  // 판매 순서대로: 상품 찾기 → 상품 페이지 만들기 → 가격 정하고 올리기 → 알리기 → 주문 처리 → 고객 관리
   {
-    title: "찾기",
+    title: "🔎 상품 찾기",
     items: [
       { href: "/keywords", label: "키워드 분석", short: "키워드", icon: "🔍" },
       { href: "/season", label: "제철·콘텐츠 캘린더", short: "제철", icon: "🍑" },
@@ -29,25 +30,40 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "만들기",
+    title: "🛠️ 상품 페이지 만들기",
     items: [
       { href: "/titles", label: "상품명 제조기", short: "상품명", icon: "✍️" },
       { href: "/tags", label: "검색 태그", short: "태그", icon: "🏷️" },
       { href: "/thumbnails", label: "썸네일 제조기", short: "썸네일", icon: "🖼️" },
       { href: "/detail-page", label: `${BRAND} 상세페이지`, short: "상세", icon: "📄" },
-      { href: "/marketing", label: `${BRAND} 마케팅`, short: "마케팅", icon: "📣" },
+    ],
+  },
+  {
+    title: "🛒 가격·마켓 등록",
+    items: [
+      { href: "/margin", label: "가격·마진", short: "마진", icon: "🧮" },
       { href: "/market-upload", label: "마켓 상품 등록", short: "등록", icon: "🛒" },
     ],
   },
   {
-    title: "운영",
+    title: "📣 마케팅·광고",
+    items: [
+      { href: "/marketing", label: `${BRAND} 마케팅`, short: "마케팅", icon: "📣" },
+      { href: "/ads", label: "쿠팡 광고 분석", short: "광고", icon: "🎯" },
+    ],
+  },
+  {
+    title: "📦 주문·배송",
     items: [
       { href: "/orders", label: "발주 자동화", short: "발주", icon: "📦" },
-      { href: "/margin", label: "가격·마진", short: "마진", icon: "🧮" },
-      { href: "/ads", label: "쿠팡 광고 분석", short: "광고", icon: "🎯" },
+      { href: "/ops", label: "운영 체크리스트", short: "체크", icon: "✅" },
+    ],
+  },
+  {
+    title: "💬 고객 관리",
+    items: [
       { href: "/cs", label: "CS 도우미", short: "CS", icon: "💬" },
       { href: "/reviews", label: "리뷰 분석", short: "리뷰", icon: "⭐" },
-      { href: "/ops", label: "운영 체크리스트", short: "체크", icon: "✅" },
     ],
   },
   {
