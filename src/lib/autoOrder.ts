@@ -79,7 +79,38 @@ export function jobsFromSheets(sheets: WingOrderSheet[], now: string): Job[] {
 }
 
 /** box: 엑셀의 주문번호(묶음배송번호·쿠팡 주문번호 어느 쪽이든, 없으면 ""). name·phone: 주문번호로 못 찾을 때 받는 분으로 찾기 */
-export type TrackingRow = { box: string; courier: string; invoice: string; name: string; phone: string };
+export type TrackingRow = { box: string; courier: string; invoice: string; name: string; phone: string; product: string };
+
+const flat = (s: string) => s.replace(/\s/g, "").toLowerCase();
+
+/** 송장 줄의 상품명이 이 묶음의 상품과 얼마나 맞나: 2 옵션까지, 1 상품명만, 0 모름 */
+function productScore(product: string, job: Job) {
+  const text = flat(product);
+  if (!text) return 0;
+  let best = 0;
+  for (const it of job.items) {
+    const [name, ...opt] = it.name.split(" / ");
+    // 쿠팡 옵션 앞의 "1개 "·"2박스 " 같은 수량은 거래처 상품명에 없을 수 있어 뗀다
+    const o = flat(opt.join("").replace(/^\d+\s*(개|박스|팩|봉|세트|통)\s*/, ""));
+    if (o && text.includes(o)) return 2;
+    if (name && (text.includes(flat(name)) || flat(name).includes(text))) best = 1;
+  }
+  return best;
+}
+
+/**
+ * 송장 한 줄을 넣을 묶음배송 고르기 — 한 주문이 여러 상자로 나뉜 경우를 위해.
+ * 아직 진행 중 → 이번에 송장 안 받은 상자 → 상품명이 맞는 상자 순. 모두 이미 받았으면 undefined(같은 상자의 다른 줄).
+ */
+export function pickJob(row: TrackingRow, candidates: Job[], open: Set<string>, taken: Set<string>): Job | undefined {
+  const uniq = [...new Map(candidates.map((j) => [j.box, j])).values()];
+  if (!uniq.length) return undefined;
+  const live = uniq.filter((j) => open.has(j.box));
+  if (!live.length) return uniq[0];
+  const free = live.filter((j) => !taken.has(j.box));
+  if (!free.length) return undefined;
+  return free.sort((a, b) => productScore(row.product, b) - productScore(row.product, a))[0];
+}
 
 export const phoneKey = (name: string, phone: string) => `${name.replace(/\s/g, "")}|${phone.replace(/\D/g, "")}`;
 
@@ -100,6 +131,7 @@ export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; err
   const courCol = col(/택배사|배송사|택배/);
   const nameCol = first([/^(수령인|받는분|받는사람|수취인이름|수취인|\(수\)성명)$/]);
   const phoneCol = first([/^(수령인연락처1?|받는분연락처|수취인전화번호|수취인연락처|\(수\)연락처)$/]);
+  const prodCols = [first([/^(주문상품|상품명|제품명|등록상품명)$/]), first([/^(주문옵션|옵션|옵션명|등록옵션명)$/])].filter((i) => i >= 0);
   if (boxCol < 0 && nameCol < 0) return { rows: [], error: "주문번호나 받는 분(수령인) 열이 없어요. 어드민플러스에서 받은 송장 엑셀이 맞는지 확인해 주세요." };
   const out: TrackingRow[] = [];
   const seen = new Set<string>();
@@ -108,10 +140,11 @@ export function parseTrackingSheet(rows: string[][]): { rows: TrackingRow[]; err
     const box = norm(val(r, boxCol)).replace(/\.0$/, "");
     const invoice = norm(val(r, invCol)).replace(/[^0-9A-Za-z]/g, "");
     const name = val(r, nameCol);
-    const key = box || phoneKey(name, val(r, phoneCol));
+    // 같은 송장이 상품마다 여러 줄로 오면 한 번만. 같은 주문이라도 송장이 다르면 다른 상자일 수 있어 둘 다 남긴다
+    const key = `${box || phoneKey(name, val(r, phoneCol))}|${invoice}`;
     if (!invoice || (!box && !name) || seen.has(key)) continue;
     seen.add(key);
-    out.push({ box, invoice, courier: val(r, courCol), name, phone: val(r, phoneCol) });
+    out.push({ box, invoice, courier: val(r, courCol), name, phone: val(r, phoneCol), product: prodCols.map((i) => val(r, i)).join(" ") });
   }
   return { rows: out };
 }

@@ -29,7 +29,7 @@ export async function POST(req: Request) {
         const rows = (Array.isArray(body.rows) ? body.rows : [])
           .slice(0, 5000)
           .map((r) => r as Record<string, unknown>)
-          .map((r) => ({ box: String(r.box ?? ""), courier: String(r.courier ?? "").slice(0, 40), invoice: String(r.invoice ?? "").slice(0, 40), name: String(r.name ?? "").slice(0, 40), phone: String(r.phone ?? "").slice(0, 30) }))
+          .map((r) => ({ box: String(r.box ?? ""), courier: String(r.courier ?? "").slice(0, 40), invoice: String(r.invoice ?? "").slice(0, 40), name: String(r.name ?? "").slice(0, 40), phone: String(r.phone ?? "").slice(0, 30), product: String(r.product ?? "").slice(0, 200) }))
           // 주문번호가 숫자가 아니면(어드민플러스 자체 번호 등) 버리고 받는 분으로 찾는다
           .map((r) => (BOX.test(r.box) ? r : { ...r, box: "" }))
           .filter((r) => r.invoice && (r.box || r.name));

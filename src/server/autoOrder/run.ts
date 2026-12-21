@@ -7,7 +7,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { courierCode, phoneKey, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
+import { courierCode, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { acknowledgeWing, getWingSheets, uploadWingInvoices, wingConfigured } from '../../lib/server/coupangWing.ts';
 
 type Store = {
@@ -122,36 +122,42 @@ export const applyTrackings = (rows: TrackingRow[]) =>
     const open = jobsFromSheets(sheets, now);
     const openBox = new Set(open.map((j) => j.box));
     // 받는 분 이름+연락처 → 묶음배송번호 (메모리에서만)
-    const byPerson = new Map<string, string>();
+    const byPerson = new Map<string, Set<string>>();
     for (const sh of sheets) {
       const rc = sh.receiver ?? {};
-      for (const ph of [rc.safeNumber, rc.receiverNumber]) if (rc.name && ph) byPerson.set(phoneKey(rc.name, ph), String(sh.shipmentBoxId ?? sh.orderId));
+      for (const ph of [rc.safeNumber, rc.receiverNumber]) {
+        if (!rc.name || !ph) continue;
+        const k = phoneKey(rc.name, ph);
+        byPerson.set(k, (byPerson.get(k) ?? new Set()).add(String(sh.shipmentBoxId ?? sh.orderId)));
+      }
     }
     update((x) => {
       for (const j of open) if (!x.jobs[j.box]) x.jobs[j.box] = j;
     });
     const s = load();
-    // 엑셀 주문번호는 묶음배송번호일 수도, 쿠팡 주문번호일 수도 있다
-    // ponytail: 한 주문번호에 묶음배송이 여럿이면 아직 진행 중인 첫 묶음에 넣는다 — 상품명까지 맞춰야 하면 그때 추가
-    const byCode = (code: string) => (code ? (s.jobs[code] ?? Object.values(s.jobs).find((j) => j.orderId === code && openBox.has(j.box)) ?? Object.values(s.jobs).find((j) => j.orderId === code)) : undefined);
-    const find = (row: TrackingRow) => {
-      const j = byCode(row.box);
-      if (j && (openBox.has(j.box) || !row.name)) return j;
-      const b = byPerson.get(phoneKey(row.name, row.phone));
-      return (b && s.jobs[b]) || j;
-    };
+    // 엑셀 주문번호(묶음배송번호·쿠팡 주문번호)와 받는 분 이름+연락처로 후보 상자를 모으고, 상품명으로 고른다
+    const all = Object.values(s.jobs);
+    const candidates = (row: TrackingRow) => [
+      ...(row.box ? all.filter((j) => j.box === row.box || j.orderId === row.box) : []),
+      ...[...(byPerson.get(phoneKey(row.name, row.phone)) ?? [])].map((b) => s.jobs[b]).filter(Boolean),
+    ];
+    const taken = new Set<string>();
     const items = [];
     const ready = new Map<string, TrackingRow>();
     let unknown = 0;
     let skipped = 0;
     const at = new Date().toISOString();
     for (const row of rows) {
-      const j = find(row);
+      const cands = candidates(row);
+      const j = pickJob(row, cands, openBox, taken);
       const r = j ? { ...row, box: j.box } : row;
       if (!j) {
-        unknown++;
+        // 후보는 있는데 모두 이번에 송장을 받음 = 같은 상자의 추가 송장(2박스 등) → 첫 송장만 쓴다
+        if (cands.length) skipped++;
+        else unknown++;
         continue;
       }
+      taken.add(j.box);
       if (!openBox.has(j.box)) {
         skipped++;
         if (j.state !== 'invoiced') update((x) => Object.assign(x.jobs[j.box], { state: 'invoiced', courier: r.courier, invoice: r.invoice, message: '쿠팡에서 이미 출고 처리된 주문', updated: at }));

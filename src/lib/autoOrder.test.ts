@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { courierCode, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
+import { courierCode, pickJob, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
 const sheet = (box: string, vendorItemId: string, shipping = 1, cancel = 0): WingOrderSheet => ({
@@ -27,10 +27,10 @@ test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 ·
     ["767207533297683", "가", "CJ대한통운", "689012345678"],
     ["111", "나", "", ""],
   ];
-  assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678", name: "가", phone: "" }]);
+  assert.deepEqual(parseTrackingSheet(rows).rows, [{ box: "767207533297683", courier: "CJ대한통운", invoice: "689012345678", name: "가", phone: "", product: "" }]);
   assert.ok(parseTrackingSheet([["상품", "운송장번호"]]).error);
   // 주문번호 없이 수령인+연락처만 있어도 읽는다
-  assert.deepEqual(parseTrackingSheet([["수령인", "수령인 연락처1", "택배사", "운송장번호"], ["홍길동", "0502-1234-5678", "CJ", "111"]]).rows, [{ box: "", courier: "CJ", invoice: "111", name: "홍길동", phone: "0502-1234-5678" }]);
+  assert.deepEqual(parseTrackingSheet([["수령인", "수령인 연락처1", "택배사", "운송장번호"], ["홍길동", "0502-1234-5678", "CJ", "111"]]).rows, [{ box: "", courier: "CJ", invoice: "111", name: "홍길동", phone: "0502-1234-5678", product: "" }]);
   assert.deepEqual(parseTrackingSheet([["주문번호", "묶음배송번호", "송장번호"], ["301", "767", "123"]]).rows[0].box, "767");
 });
 
@@ -47,4 +47,23 @@ test("dueSlots: 꺼진 예약은 안 돌고, 지난 시각 중 오늘 안 돈 �
   assert.deepEqual(dueSlots(settings, {}, now), ["order@08:00", "order@14:00"]);
   assert.deepEqual(dueSlots(settings, { "order@08:00": "2026-12-21" }, now), ["order@14:00"]);
   assert.deepEqual(dueSlots({ ...settings, orderOn: false }, {}, now), []);
+});
+
+test("pickJob: 한 주문이 두 상자로 나뉘면 상품명으로 나눠 넣고, 같은 상자 추가 송장은 건너뜀", () => {
+  const job = (box: string, name: string) => ({ box, orderId: "O1", items: [{ vendorItemId: box, name, qty: 1 }], state: "new" as const, at: "", updated: "" });
+  const apple = job("111", "꿀사과 / 1개 5kg 가정용");
+  const pear = job("222", "신고배 / 3kg");
+  const open = new Set(["111", "222"]);
+  const row = (product: string, invoice: string) => ({ box: "O1", courier: "CJ", invoice, name: "", phone: "", product });
+  const taken = new Set<string>();
+  // 엑셀에 배가 먼저 와도 배 상자로
+  const first = pickJob(row("청송 신고배 3kg", "B"), [apple, pear], open, taken);
+  assert.equal(first?.box, "222");
+  taken.add("222");
+  assert.equal(pickJob(row("꿀사과 5kg 가정용", "A"), [apple, pear], open, taken)?.box, "111");
+  taken.add("111");
+  // 두 상자 다 받았으면 더 넣지 않는다
+  assert.equal(pickJob(row("꿀사과", "C"), [apple, pear], open, taken), undefined);
+  // 이미 출고된 주문이면 그 주문을 돌려줘 '이미 끝남'으로 처리하게
+  assert.equal(pickJob(row("", "D"), [apple], new Set(), new Set())?.box, "111");
 });
