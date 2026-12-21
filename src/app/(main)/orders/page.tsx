@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button, Card, Notice, PageHeader, Tabs } from "@/components/ui";
 import { AutoOrderPanel } from "@/components/orders/AutoOrderPanel";
 import { CoupangOrderLoader } from "@/components/orders/CoupangOrderLoader";
@@ -63,10 +63,27 @@ export default function OrdersPage() {
         title="발주 자동화"
         description="쿠팡 주문을 모으고, 송장 엑셀만 올리면 쿠팡에 자동 입력해요."
       />
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Tabs tabs={MAIN_TABS} value={tab} onChange={setTab} />
-        <span className="text-xs text-stone-400">개별 작업 (엑셀로 하나씩)</span>
-        <Tabs tabs={SINGLE_TABS} value={tab} onChange={setTab} />
+      {/* 한 줄 탭 — 자동 | 구분선 | 개별 작업 두 개 */}
+      <div role="tablist" className="mb-5 inline-flex flex-wrap items-center rounded-xl border border-stone-200 bg-white p-1">
+        {[...MAIN_TABS, ...SINGLE_TABS].map((t, i) => (
+          <Fragment key={t.id}>
+            {i === MAIN_TABS.length && (
+              <span className="mx-2 flex items-center gap-2 text-xs text-stone-400">
+                <span className="h-5 w-px bg-stone-200" />
+                개별 작업
+              </span>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${tab === t.id ? "bg-emerald-600 text-white shadow-sm" : "text-stone-600 hover:bg-stone-50"}`}
+            >
+              {t.label}
+            </button>
+          </Fragment>
+        ))}
       </div>
 
       {source && tab !== "auto" && (
