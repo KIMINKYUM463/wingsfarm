@@ -64,7 +64,7 @@ export default function MarginPage() {
       ...f,
       supplyPrice: sku.supplyPrice,
       extraShippingCost: sku.extraShippingCost,
-      packagingCost: sku.packagingCost,
+      packagingCost: 0, // 포장비 칸은 뺐다 — 숨은 값이 계산에 섞이지 않게
       taxFree: sku.taxFree,
       salePrice: sku.listings[channelId] ?? Object.values(sku.listings)[0] ?? f.salePrice,
     }));
@@ -209,10 +209,7 @@ export default function MarginPage() {
               <Field label="셀러부담 택배비" hint="공급가에 미포함 시">
                 <NumberInput value={form.extraShippingCost} onValueChange={update("extraShippingCost")} suffix="원" />
               </Field>
-              <Field label="포장비" hint="아이스팩·보냉박스 등">
-                <NumberInput value={form.packagingCost} onValueChange={update("packagingCost")} suffix="원" />
-              </Field>
-              <Field label="광고비율" hint="판매가 대비">
+              <Field label="광고비율" hint="판매가 중 광고비로 쓸 비율 (예: 3만원에 10% → 개당 3,000원)">
                 <NumberInput value={form.adRate} onValueChange={update("adRate")} suffix="%" />
               </Field>
               <Field label="CS 손실 적립률" hint="파손·상함 환불 대비">
