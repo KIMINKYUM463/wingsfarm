@@ -15,7 +15,9 @@ const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
   { key: "farmMap", label: "공공데이터포털", uses: "전국 산지 지도 — GAP·친환경 인증 생산자·APC (무료 키)" },
   { key: "pexels", label: "Pexels 무료 영상", uses: "상세페이지 맨 위 움직이는 컷을 무료 영상으로 바꾸기 (무료 키)" },
   { key: "pixabay", label: "Pixabay 무료 영상", uses: "무료 영상 검색 결과 늘리기 — Pexels와 함께 보여줌 (무료 키)" },
-  { key: "coupangWing", label: "쿠팡 윙 Open API", uses: "광고 분석 — 광고 기간의 실제 쿠팡 매출로 전체 매출 대비 광고비 보기" },
+  { key: "coupangWing", label: "쿠팡 윙 Open API", uses: "자동 발주·송장 입력, 상품 등록, 광고 분석 — 키 발급 때 이 PC(서버)의 IP를 등록하세요" },
+  { key: "adminplusApi", label: "어드민플러스 OPEN API", uses: "자동 발주 — 거래처 사이트 OPEN API → 키발급의 client_id·client_secret (있으면 아이디·비밀번호보다 먼저 씀)" },
+  { key: "adminplusWeb", label: "어드민플러스 로그인", uses: "자동 발주 — API 키가 없을 때. 사이트 주소(예: table063)·아이디·비밀번호" },
   { key: "youtubeUpload", label: "유튜브 업로드", uses: "숏폼 Studio 완성 영상 → 유튜브 쇼츠 자동 업로드 (구글 클라우드 OAuth 클라이언트)" },
   { key: "instagram", label: "인스타그램 릴스", uses: "숏폼 Studio 완성 영상 → 릴스 자동 게시 (비즈니스/크리에이터 계정 토큰)" },
   { key: "tiktok", label: "틱톡", uses: "숏폼 Studio 완성 영상 → 틱톡 자동 게시 (틱톡 개발자 앱)" },
@@ -28,7 +30,7 @@ const ITEMS: { key: GroupKey; label: string; uses: string }[] = [
 ];
 
 /** 배포할 때만 필요한 항목 — 꺼져 있어도 경고하지 않는다 */
-const OPTIONAL = new Set<string>(["supabase", "passwordLock"]);
+const OPTIONAL = new Set<string>(["supabase", "passwordLock", "adminplusApi", "adminplusWeb"]);
 
 export function ConnectionStatus() {
   const [health, setHealth] = useState<HealthResponse | null>(null);

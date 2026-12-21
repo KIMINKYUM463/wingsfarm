@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, Notice, PageHeader, Tabs } from "@/components/ui";
+import { AutoOrderPanel } from "@/components/orders/AutoOrderPanel";
 import { CoupangOrderLoader } from "@/components/orders/CoupangOrderLoader";
 import { InvoiceMatcher } from "@/components/orders/InvoiceMatcher";
 import { OrderBuilder, type OrderSource } from "@/components/orders/OrderBuilder";
@@ -11,6 +12,7 @@ import { matchSku } from "@/lib/skuMatch";
 import { useAppStore } from "@/store/useAppStore";
 
 const TABS = [
+  { id: "auto", label: "⚡ 자동 발주·송장" },
   { id: "purchase", label: "📦 발주서 만들기" },
   { id: "invoice", label: "🚚 송장 등록" },
 ] as const;
@@ -30,7 +32,7 @@ function toSource(table: LoadedTable, warnings: string[] = []): OrderSource {
 
 export default function OrdersPage() {
   const skus = useAppStore((s) => s.skus);
-  const [tab, setTab] = useState<Tab>("purchase");
+  const [tab, setTab] = useState<Tab>("auto");
   const [loadTab, setLoadTab] = useState<LoadTab>("coupang");
   const [source, setSource] = useState<OrderSource | null>(null);
 
@@ -58,11 +60,11 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="발주 자동화"
-        description="쿠팡 주문을 가져와 공급처별 발주서 엑셀로 나누고, 공급처가 보낸 송장 파일은 쿠팡에 바로 등록해요. 다른 마켓은 주문 파일·송장 업로드 파일로 처리해요."
+        description="쿠팡 주문을 어드민플러스 거래처에 자동으로 발주·결제하고, 나온 송장은 쿠팡에 자동으로 입력해요. 엑셀 발주서·송장 파일 방식도 그대로 쓸 수 있어요."
       />
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-5" />
 
-      {source && (
+      {source && tab !== "auto" && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-600">
           <span>
             불러온 주문: <b className="text-stone-800">{source.name}</b> · {orders.length}건
@@ -73,6 +75,9 @@ export default function OrdersPage() {
         </div>
       )}
 
+      <div hidden={tab !== "auto"}>
+        <AutoOrderPanel />
+      </div>
       <div hidden={tab !== "purchase"}>
         {source ? (
           <OrderBuilder source={source} orders={orders} onMappingChange={(mapping) => setSource({ ...source, mapping })} />

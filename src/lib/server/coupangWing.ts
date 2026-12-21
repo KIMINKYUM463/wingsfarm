@@ -81,6 +81,20 @@ async function collectSheets(from: string, to: string, statuses: readonly string
   return sheets;
 }
 
+/** 자동 발주용: 기간·상태의 발주서 원본 (받는 분 정보 포함 — 저장하지 말 것) */
+export const getWingSheets = (from: string, to: string, statuses: readonly string[]) => collectSheets(from, to, statuses);
+
+/** 결제완료 → 상품준비중. 성공한 배송번호 목록을 돌려준다 */
+export async function acknowledgeWing(boxIds: string[]) {
+  const vendorId = process.env.COUPANG_VENDOR_ID!.trim();
+  const path = `/v2/providers/openapi/apis/api/v4/vendors/${encodeURIComponent(vendorId)}/ordersheets/acknowledgement`;
+  const ok: string[] = [];
+  for (const ids of chunk(boxIds, 50)) {
+    for (const r of await sendWing("PATCH", path, { vendorId, shipmentBoxIds: ids })) if (r.succeed) ok.push(String(r.shipmentBoxId));
+  }
+  return ok;
+}
+
 /** 기간 안에 들어온, 아직 발송하지 않은 주문(결제완료·상품준비중)을 주문 표로 */
 export async function getWingOrderRows(from: string, to: string) {
   return orderSheetsToTable(await collectSheets(from, to, NEW_ORDER_STATUSES));
