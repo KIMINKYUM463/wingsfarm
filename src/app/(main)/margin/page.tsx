@@ -131,7 +131,7 @@ export default function MarginPage() {
     { label: "광고비", value: result.adCost, color: "bg-violet-400" },
     { label: "CS 손실 적립", value: result.lossReserve, color: "bg-amber-400" },
     { label: "부가세", value: result.vat, color: "bg-rose-300" },
-    { label: "순이익", value: Math.max(0, result.profit), color: "bg-emerald-500" },
+    { label: "마진금액", value: Math.max(0, result.profit), color: "bg-emerald-500" },
   ];
 
   return (
@@ -229,8 +229,8 @@ export default function MarginPage() {
           <div className="space-y-6">
             <Card title={<span className="flex items-center gap-2">결과 <StatusBadge status={status} /></span>}>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <Stat label="개당 순이익" value={won(result.profit)} tone={status} />
-                <Stat label="마진율" value={percent(result.marginRate)} tone={status} hint={`마크업 ${percent(result.markupRate)}`} />
+                <Stat label="마진금액 (개당)" value={won(result.profit)} tone={status} hint="모든 비용·수수료를 뺀 실제 남는 돈" />
+                <Stat label="마진율" value={percent(result.marginRate)} tone={status} hint={`= 마진금액 ${won(result.profit)} ÷ 매출 · 마크업 ${percent(result.markupRate)}`} />
                 <Stat label="정산 예정액" value={won(result.settlement)} hint="매출 − 채널수수료" />
                 <Stat label="손익분기 ROAS" value={result.breakEvenRoas ? `${num(result.breakEvenRoas)}%` : "불가"} hint="이보다 광고효율이 낮으면 적자" />
                 <Stat label="손익분기 판매가" value={current.breakEven ? won(current.breakEven) : "-"} />
@@ -262,7 +262,7 @@ export default function MarginPage() {
                   <tr>
                     <th>채널</th>
                     <th className="text-right">수수료</th>
-                    <th className="text-right">순이익</th>
+                    <th className="text-right">마진금액</th>
                     <th className="text-right">마진율</th>
                     <th className="text-right">손익분기가</th>
                     <th className="text-right">목표마진 판매가</th>
@@ -322,7 +322,7 @@ export default function MarginPage() {
                   <th>옵션</th>
                   <th className="text-right">원가</th>
                   <th className="text-right">권장 판매가</th>
-                  <th className="text-right">순이익</th>
+                  <th className="text-right">마진금액</th>
                   <th className="text-right">마진율</th>
                   <th className="text-right">소비자 kg당</th>
                   <th />
