@@ -15,6 +15,24 @@ import { useUpdateProject } from '@/features/projects/hooks';
 import { useHistory } from '@/features/editor/hooks/useHistory';
 import { VersionHistoryButton } from '@/features/editor/components/overlay/VersionHistory';
 import { PagePreviewButton } from '@/features/editor/components/overlay/PagePreview';
+import { useImageDownload } from '@/features/editor/hooks/useImageDownload';
+
+/** 상세페이지를 받지 않고 바로 마켓 상품 등록 화면으로 (상품명·검색어·카테고리 자동 채움) */
+function MarketRegisterButton() {
+  const { sendToMarket, isDownloading, frames } = useImageDownload();
+  return (
+    <IconButton
+      customIcon={<span aria-hidden>🛒</span>}
+      textClassName="p"
+      text="바로 마켓 등록"
+      onClick={sendToMarket}
+      isLoading={isDownloading}
+      disabled={!frames.length || isDownloading}
+      title="쿠팡·스마트스토어 등록 화면으로 바로 넘어가요"
+      className="h-(--btn-h) rounded-lg bg-emerald-600 px-(--control-x) text-white hover:bg-emerald-700 disabled:bg-gray-200"
+    />
+  );
+}
 
 interface EditorHeaderProps {
   productName?: string;
@@ -175,6 +193,7 @@ export function EditorHeader({ productName = '' }: EditorHeaderProps) {
             />
           }
         />
+        <MarketRegisterButton />
         <a
           href="https://adaptive-bucket-63a.notion.site/LeverPage-2ef3d7ccabd980789146d8889a005f51"
           target="_blank"

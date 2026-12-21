@@ -65,7 +65,7 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
  * 페이지 수·크기·예상 용량을 미리 보여준다. 다운로드는 무료·무제한
  */
 const DownloadPopover = () => {
-  const { download, sendToMarket, isDownloading, frames } = useImageDownload();
+  const { download, isDownloading, frames } = useImageDownload();
   const [platform, setPlatform] = useState<PlatformId>('smartstore');
   const [customWidth, setCustomWidth] = useState(String(CANVAS_WIDTH));
   const [format, setFormat] = useState<DownloadFormat>('jpg');
@@ -229,10 +229,6 @@ const DownloadPopover = () => {
         <Button className="btn-primary w-full" onClick={startDownload} isLoading={isDownloading} disabled={!canDownload}>
           <span className="p-bold">다운로드</span>
         </Button>
-        <Button className="btn-secondary mt-2 w-full" onClick={sendToMarket} isLoading={isDownloading} disabled={!frames.length || isDownloading}>
-          <span className="p-bold">🛒 받지 않고 바로 마켓 등록으로</span>
-        </Button>
-        <p className="mt-2 text-center text-xs text-gray-400">상품명·검색어·카테고리·대표 이미지가 자동으로 채워진 등록 화면이 열려요</p>
         <p className="mt-2 text-center text-xs text-gray-400">다운로드는 무료 · 무제한이에요 · 움직이는 컷 GIF는 에디터 위쪽 ▶ 버튼에서 받아요</p>
       </div>
     </div>
