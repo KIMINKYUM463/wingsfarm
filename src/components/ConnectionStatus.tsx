@@ -123,6 +123,7 @@ export function ConnectionStatus() {
 
 function KeyForm({ envs, connected, onCancel, onSaved }: { envs: readonly string[]; connected: boolean; onCancel: () => void; onSaved: (health: HealthResponse) => void }) {
   const [values, setValues] = useState<Record<string, string>>({});
+  const [shown, setShown] = useState<Record<string, boolean>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -150,13 +151,24 @@ function KeyForm({ envs, connected, onCancel, onSaved }: { envs: readonly string
             {FIELD[env] && <b className="mr-1.5 text-sm text-stone-700">{FIELD[env][0]}</b>}
             <span className="font-mono">{env}</span>
           </span>
+          <span className="relative block">
           <TextInput
-            type="password"
+            type={shown[env] ? "text" : "password"}
             autoComplete="off"
+            className="pr-16"
             placeholder={connected ? "바꿀 때만 입력 (비워 두면 그대로)" : (FIELD[env]?.[1] ?? "키 붙여넣기")}
             value={values[env] ?? ""}
             onChange={(e) => setValues((v) => ({ ...v, [env]: e.target.value }))}
           />
+          <button
+            type="button"
+            aria-label={shown[env] ? "입력한 값 숨기기" : "입력한 값 보기"}
+            onClick={(e) => { e.preventDefault(); setShown((x) => ({ ...x, [env]: !x[env] })); }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold text-stone-500 hover:bg-stone-100 hover:text-stone-800"
+          >
+            {shown[env] ? "🙈 숨기기" : "👁 보기"}
+          </button>
+          </span>
         </label>
       ))}
       {error && <p className="text-xs text-rose-600">{error}</p>}
