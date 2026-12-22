@@ -55,6 +55,15 @@ describe('Supabase 저장소', () => {
     assert.equal(JSON.parse(String(calls[1].body)).public, false);
   });
 
+  it('잠금: 새로 만들면 true, 이미 있으면 false, 다른 오류는 던진다', async () => {
+    const dup = () => new Response(JSON.stringify({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }), { status: 400 });
+    const { impl } = fakeFetch([new Response('{}'), dup(), new Response('boom', { status: 500 })]);
+    const storage = createSupabaseStorage(config, impl);
+    assert.equal(await storage.create('a.lock', '1'), true);
+    assert.equal(await storage.create('a.lock', '1'), false);
+    await assert.rejects(storage.create('a.lock', '1'));
+  });
+
   it('목록: 하위 폴더는 빼고 1000개씩 끝까지 읽는다', async () => {
     const page1 = Array.from({ length: 1000 }, (_, i) => ({ name: `${i}.json`, id: `id${i}` }));
     const page2 = [{ name: 'last.json', id: 'x' }, { name: 'sub', id: null }];

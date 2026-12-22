@@ -37,6 +37,11 @@ npm run lint
 - `APP_PASSWORD`를 설정하면 사이트 전체가 잠기고 비밀번호만 입력하는 로그인 화면(`/login`)이 뜹니다(`src/proxy.ts`). 비워 두면 잠금 없음.
 - AI 라우트는 IP별 호출 한도가 있습니다(기본 텍스트 10분 60회, 이미지 1시간 40회 · `AI_TEXT_LIMIT`, `AI_IMAGE_LIMIT`로 조정). 서버 메모리 기준이라 서버 1대 운영을 가정합니다.
 - **Vercel**은 서버에 파일을 저장할 수 없으므로 상세페이지에 `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`가 필수입니다(비공개 버킷 `detail-page` 자동 생성). 내 PC 데이터는 `.env.local`에 같은 키를 넣고 `npm run migrate:supabase`로 옮깁니다. 상세페이지 Gemini 키는 Vercel 환경변수 `GEMINI_API_KEY`로 넣습니다. 맨 위 움직이는 컷은 PC에 ffmpeg가 없으면 npm 패키지 `ffmpeg-static`의 ffmpeg를 씁니다(Vercel 포함). 무료 영상은 `PEXELS_API_KEY` / `PIXABAY_API_KEY`도 Vercel에 넣어야 합니다(최대 3개를 골라 Gemini가 장면·자막을 골라 모션그래픽 컷 편집, 키가 없으면 기본 편집. 자막 글꼴은 `assets/fonts/Pretendard-Bold.otf`).
+- **Vercel에서 자동 발주·송장**
+  1. 요금제는 **Pro**여야 합니다. `vercel.json`의 예약(10분마다)은 Hobby에서 배포가 실패합니다. AI 기능만 Hobby로 올리려면 `vercel.json`의 `crons`를 지우세요.
+  2. 환경변수: `SUPABASE_URL` · `SUPABASE_SERVICE_ROLE_KEY`(진행 기록 저장), `CRON_SECRET`(예약 실행, 긴 임의 글자), `APP_PASSWORD`(없으면 쿠팡 주문·마켓 등록 API가 막힘), `COUPANG_*`
+  3. 프로젝트 Settings → Networking에서 **Static IPs**(유료)를 서울(`icn1`)로 켜고, 거기 나온 IP를 **모두** 쿠팡 윙 API 키(스마트스토어는 커머스API)에 등록합니다.
+  4. 예약은 정한 시각이 지나고 10분 안에 돕니다. PC와 Vercel의 진행 기록은 따로 저장되므로 예약은 **한쪽에서만** 켜세요.
 
 ## 기능
 

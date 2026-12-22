@@ -1,10 +1,15 @@
 import { autoStatus, applyTrackings, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /** GET /api/auto-order → 설정·진행 상황 (받는 분 정보 없음) */
-export function GET() {
-  return Response.json(autoStatus());
+export async function GET() {
+  try {
+    return Response.json(await autoStatus());
+  } catch (err) {
+    return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
+  }
 }
 
 const TIME = /^\d\d:\d\d$/;
@@ -20,11 +25,11 @@ export async function POST(req: Request) {
         const patch: Record<string, unknown> = {};
         if (typeof p.orderOn === "boolean") patch.orderOn = p.orderOn;
         if (Array.isArray(p.orderTimes)) patch.orderTimes = p.orderTimes.filter((t) => typeof t === "string" && TIME.test(t));
-        saveSettings(patch);
+        await saveSettings(patch);
         break;
       }
       case "collect":
-        return Response.json({ result: await runCollect(), ...autoStatus() });
+        return Response.json({ result: await runCollect(), ...(await autoStatus()) });
       case "tracking": {
         const rows = (Array.isArray(body.rows) ? body.rows : [])
           .slice(0, 5000)
@@ -33,20 +38,20 @@ export async function POST(req: Request) {
           // 주문번호가 숫자가 아니면(어드민플러스 자체 번호 등) 버리고 받는 분으로 찾는다
           .map((r) => (BOX.test(r.box) ? r : { ...r, box: "" }))
           .filter((r) => r.invoice && (r.box || r.name));
-        if (!rows.length) return Response.json({ error: "엑셀에서 운송장이 있는 주문을 찾지 못했어요.", ...autoStatus() }, { status: 400 });
-        return Response.json({ result: await applyTrackings(rows), ...autoStatus() });
+        if (!rows.length) return Response.json({ error: "엑셀에서 운송장이 있는 주문을 찾지 못했어요.", ...(await autoStatus()) }, { status: 400 });
+        return Response.json({ result: await applyTrackings(rows), ...(await autoStatus()) });
       }
       case "reset": {
         const to = body.to;
         if (to !== "new" && to !== "invoiced") return Response.json({ error: "바꿀 상태가 올바르지 않아요." }, { status: 400 });
-        resetJob(String(body.box ?? ""), to);
+        await resetJob(String(body.box ?? ""), to);
         break;
       }
       default:
         return Response.json({ error: "알 수 없는 요청" }, { status: 400 });
     }
-    return Response.json(autoStatus());
+    return Response.json(await autoStatus());
   } catch (err) {
-    return Response.json({ error: err instanceof Error ? err.message : String(err), ...autoStatus() }, { status: 502 });
+    return Response.json({ error: err instanceof Error ? err.message : String(err), ...(await autoStatus().catch(() => ({}))) }, { status: 502 });
   }
 }

@@ -91,6 +91,25 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     if (!res.ok) await fail('저장', res);
   }
 
+  /** 파일이 없을 때만 만든다. 이미 있으면 false (여러 서버 사이의 잠금용) */
+  async function create(relPath: string, data: string): Promise<boolean> {
+    const upload = () =>
+      call(objectUrl(relPath), {
+        method: 'POST',
+        headers: { 'Content-Type': contentTypeOf(relPath), 'x-upsert': 'false', 'Cache-Control': 'no-cache' },
+        body: data,
+      });
+    let res = await upload();
+    if (!res.ok && isMissing(res.status, await res.clone().text())) {
+      await ensureBucket();
+      res = await upload();
+    }
+    if (res.ok) return true;
+    const body = await res.text();
+    if (res.status === 409 || /"statusCode"\s*:\s*"409"|Duplicate|already exists/i.test(body)) return false;
+    throw new SupabaseStorageError('잠금', res.status, body);
+  }
+
   async function remove(relPath: string) {
     const res = await call(`${base}/object/${config.bucket}`, {
       method: 'DELETE',
@@ -136,7 +155,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     return { token: new URL(signedUrl).searchParams.get('token') ?? '', signedUrl };
   }
 
-  return { read, write, remove, list, signedUploadUrl };
+  return { read, write, create, remove, list, signedUploadUrl };
 }
 
 export type SupabaseStorage = ReturnType<typeof createSupabaseStorage>;

@@ -21,4 +21,10 @@ const sameText = (a: string, b: string) => {
 
 export const isValidPassword = (input: string, password: string) => Boolean(password) && sameText(input, password);
 
+/** Vercel Cron이 보내는 Authorization: Bearer <CRON_SECRET> 확인. 비밀값이 없으면 항상 거절 */
+export const isCronRequest = (header: string | null, secret = process.env.CRON_SECRET?.trim() || "") => Boolean(secret && header) && sameText(header!, `Bearer ${secret}`);
+
+/** 인터넷(Vercel)에 비밀번호 없이 올리면 누구나 고객 정보를 보거나 내 쿠팡에 쓸 수 있는 API */
+export const needsPassword = (pathname: string, onVercel = Boolean(process.env.VERCEL)) => onVercel && /^\/api\/(auto-order|coupang|market)(\/|$)/.test(pathname);
+
 export const isValidSession = (token: string | undefined, password: string) => Boolean(password && token) && sameText(token!, sessionToken(password));

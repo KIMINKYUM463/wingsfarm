@@ -12,6 +12,7 @@ type Status = {
   jobs: Job[];
   log: { at: string; text: string }[];
   running: string | null;
+  setup?: string[];
   error?: string;
 };
 
@@ -74,7 +75,10 @@ export function AutoOrderPanel() {
   }, []);
 
   useEffect(() => {
-    const load = () => fetch("/api/auto-order").then((r) => r.json()).then(setS).catch(() => {});
+    const load = () => fetch("/api/auto-order")
+        .then((r) => r.json())
+        .then((j: Status) => (j.settings ? setS(j) : setMsg({ tone: "loss", text: j.error ?? "자동 발주 상태를 불러오지 못했어요." })))
+        .catch(() => {});
     load();
     const t = setInterval(load, 30_000);
     return () => clearInterval(t);
@@ -94,12 +98,13 @@ export function AutoOrderPanel() {
     }
   };
 
-  if (!s) return <Card>불러오는 중…</Card>;
+  if (!s) return msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : <Card>불러오는 중…</Card>;
   const set = (patch: Partial<AutoSettings>) => post({ action: "settings", settings: patch });
 
   return (
     <div className="space-y-5">
       {!s.coupang && <Notice tone="warn">쿠팡 윙 Open API 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.</Notice>}
+      {!!s.setup?.length && <Notice tone="warn">Vercel 환경변수에 넣고 다시 배포해 주세요: {s.setup.join(", ")}</Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <Card title="하루 흐름">
@@ -178,7 +183,7 @@ export function AutoOrderPanel() {
             <p className="mt-2 text-xs text-stone-500">기간 전체 엑셀을 올려도 돼요. 이미 송장이 들어간 주문은 건너뛰고, 빠진 주문만 쿠팡에 입력해요.</p>
           </Step>
         </ol>
-        <p className="mt-1 text-xs text-stone-500">예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요.</p>
+        <p className="mt-1 text-xs text-stone-500">{s.setup ? "예약은 정한 시각이 지나고 10분 안에 돌아요." : "예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요."}</p>
       </Card>
 
       <Card title={`진행 상황${s.counts.check ? ` · 확인 필요 ${s.counts.check}건` : ""}`}>
