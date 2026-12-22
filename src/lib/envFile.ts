@@ -27,6 +27,17 @@ export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat(
 export const SERVER_ONLY_GROUPS = new Set<string>(["supabase", "passwordLock"]);
 export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter(([g]) => !SERVER_ONLY_GROUPS.has(g)).flatMap(([, keys]) => keys));
 
+/** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
+export function isPublicSupabaseKey(key: string): boolean {
+  if (key.startsWith("sb_publishable_")) return true;
+  try {
+    return JSON.parse(atob(key.split(".")[1].replaceAll("-", "+").replaceAll("_", "/"))).role === "anon";
+  } catch {
+    return false;
+  }
+}
+export const PUBLIC_SUPABASE_KEY_MESSAGE = "공개용 키(publishable·anon)를 넣었어요. Supabase → API Keys → Secret keys에서 sb_secret_로 시작하는 키를 넣어 주세요.";
+
 /** .env 파일 글에서 KEY=값 줄을 바꾸거나 없으면 끝에 붙인다. 주석·다른 줄은 그대로 둔다. */
 export function upsertEnv(text: string, values: Record<string, string>): string {
   let out = text;

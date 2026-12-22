@@ -4,6 +4,7 @@
  * 2) 없으면 Supabase 공개 버킷(market-images)에 올린다.
  */
 import { randomBytes } from 'node:crypto';
+import { isPublicSupabaseKey, PUBLIC_SUPABASE_KEY_MESSAGE } from '../../lib/envFile.ts';
 import { supabaseConfig } from '../lever/supabaseStorage.ts';
 import { naverConfigured, naverUploadImages } from './naver.ts';
 
@@ -14,10 +15,15 @@ const BUCKET = 'market-images';
 async function supabasePublicUrls(files: ImageFile[]) {
   const cfg = supabaseConfig();
   if (!cfg) return null;
+  if (isPublicSupabaseKey(cfg.key)) throw new Error(`이미지 저장소: ${PUBLIC_SUPABASE_KEY_MESSAGE}`);
   const base = `${cfg.url}/storage/v1`;
   const auth = { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` };
   // 공개 버킷이 없으면 만든다 (있으면 409)
-  await fetch(`${base}/bucket`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true }) });
+  const made = await fetch(`${base}/bucket`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true }) });
+  if (!made.ok && made.status !== 409) {
+    const why = await made.text();
+    if (!/already exists|Duplicate/i.test(why)) throw new Error(`이미지 저장소를 만들지 못했어요 (Supabase ${made.status}): ${why.slice(0, 120)}`);
+  }
   const day = new Date().toISOString().slice(0, 10);
   const urls: string[] = [];
   for (const f of files) {

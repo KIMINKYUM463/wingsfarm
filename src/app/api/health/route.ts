@@ -4,7 +4,7 @@ import { withMember } from "@/server/member/request";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { OPENAI_IMAGE_MODEL, OPENAI_MODEL } from "@/lib/server/openai";
-import { EDITABLE_ENV_KEYS, ENV_GROUPS, MEMBER_ENV_KEYS, SERVER_ONLY_GROUPS, upsertEnv } from "@/lib/envFile";
+import { EDITABLE_ENV_KEYS, ENV_GROUPS, isPublicSupabaseKey, MEMBER_ENV_KEYS, PUBLIC_SUPABASE_KEY_MESSAGE, SERVER_ONLY_GROUPS, upsertEnv } from "@/lib/envFile";
 
 type GroupKey = keyof typeof ENV_GROUPS;
 
@@ -42,6 +42,7 @@ export const POST = withMember(async (request: Request) => {
     if (!value) continue;
     if (/\s/.test(value)) return Response.json({ error: `${key}: 공백·줄바꿈은 넣을 수 없습니다.` }, { status: 400 });
     if (value.length > 2000) return Response.json({ error: `${key}: 너무 깁니다.` }, { status: 400 });
+    if (key === "SUPABASE_SERVICE_ROLE_KEY" && isPublicSupabaseKey(value)) return Response.json({ error: PUBLIC_SUPABASE_KEY_MESSAGE }, { status: 400 });
     values[key] = value;
   }
   if (!Object.keys(values).length) return Response.json({ error: "입력한 값이 없습니다." }, { status: 400 });
