@@ -24,7 +24,7 @@ import { EVIDENCE_LABELS, findSectionType, sectionTypesFor, type EvidenceKey, ty
 import type { FrameNode } from '../frames/tree';
 import { notFound } from '../http';
 import { publicUrl, toStoragePath } from '../storage';
-import { listFiles, newId, nowIso, readJson, removeData, updateJson, writeJson } from '../store';
+import { expiresAt, listFiles, newId, nowIso, readJson, removeData, updateJson, writeJson } from '../store';
 import { buildSectionFrame } from '../templates/sectionLayouts';
 import { withCandidatePreviews } from './compositionPreviews';
 
@@ -388,4 +388,5 @@ export const toDraftSummary = (d: DraftRecord): DraftSummary => ({
   thumbnailUrl: d.input.productImagePaths[0] ? publicUrl(d.input.productImagePaths[0]) : null,
   sectionCount: d.plan?.sections.length ?? 0,
   updatedAt: d.updatedAt,
+  expiresAt: expiresAt(d),
 });

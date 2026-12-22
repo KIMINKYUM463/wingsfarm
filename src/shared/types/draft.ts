@@ -193,6 +193,8 @@ export interface DraftSummary {
   thumbnailUrl: string | null;
   sectionCount: number;
   updatedAt: string;
+  /** 자동으로 지워지는 시각 (안 지워지면 null) */
+  expiresAt: string | null;
 }
 
 /** 섹션 추가 패널용 섹션 종류 */

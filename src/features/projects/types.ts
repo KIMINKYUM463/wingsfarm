@@ -47,7 +47,7 @@ export interface Project {
   deletedAt: string | null;
   /** AI 초안으로 만든 페이지 → "이 페이지로 다른 상품 만들기" 가능 */
   reusable: boolean;
-  /** 마켓에 등록해서 곧 지워지는 시각 (안 지워지면 null) */
+  /** 자동으로 지워지는 시각 (안 지워지면 null) */
   expiresAt: string | null;
 }
 

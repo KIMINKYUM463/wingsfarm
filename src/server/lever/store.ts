@@ -124,6 +124,11 @@ const getSupabase = () => {
 /** 상세페이지 자료를 Supabase에 저장하는지 (아니면 이 컴퓨터 디스크) */
 export const usesBucket = () => Boolean(getSupabase());
 
+const KEEP_MS = 3 * 24 * 3600 * 1000;
+/** Supabase에 둔 상세페이지·초안이 지워지는 시각: 마지막으로 열거나 고치거나 등록한 때부터 3일 (디스크에 두면 null) */
+export const expiresAt = (d: { updatedAt: string }, bucket = usesBucket()) =>
+  bucket ? new Date(Date.parse(d.updatedAt) + KEEP_MS).toISOString() : null;
+
 const NO_STORAGE_ON_VERCEL =
   '배포 사이트에서 상세페이지를 쓰려면 Supabase 저장소를 연결해야 해요. Vercel 환경변수에 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY를 넣고 다시 배포해 주세요.';
 

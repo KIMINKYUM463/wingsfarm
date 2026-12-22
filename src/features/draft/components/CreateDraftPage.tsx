@@ -100,6 +100,9 @@ function DraftList() {
                     {PRODUCT_CATEGORIES.find((c) => c.id === d.categoryId)?.name ?? '카테고리 미선택'} · {STATUS_LABEL[d.status]}
                   </span>
                   <span className="text-[11px] text-gray-400">{new Date(d.updatedAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                  {d.expiresAt && (
+                    <span className="text-[11px] text-red-500">{new Date(d.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 자동 삭제</span>
+                  )}
                 </span>
               </a>
               <button type="button" aria-label="초안 삭제" onClick={() => void remove(d.id)} className="absolute top-1 right-1 hidden text-xs text-gray-400 group-hover:block">

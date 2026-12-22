@@ -465,7 +465,7 @@ export default function MarketUploadPage() {
       setResults(j.results ?? []);
       if (!j.results?.some((x) => x.ok)) return;
       await savePhotos();
-      // 내 컴퓨터에 저장한 뒤에만 '등록 끝'으로 표시한다 (Supabase에 있으면 7일 뒤 지워진다)
+      // 등록한 때부터 다시 3일 보관한다 (Supabase에 있을 때만 지워진다)
       const mark = projectId
         ? await fetch(`/api/lever/functions/v1/projects/${projectId}/market-saved`, { method: "POST" })
             .then((x) => x.json())
@@ -953,7 +953,7 @@ export default function MarketUploadPage() {
                     <br />
                     윙스팜에 있는 상세페이지는{" "}
                     <b>{new Date(saved.expiresAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}</b>에 자동으로
-                    지워져요. 그 전에 다시 열면 7일 더 보관해요.
+                    지워져요. 그 전에 다시 열면 그날부터 3일 더 보관해요.
                   </>
                 )}
               </Notice>
