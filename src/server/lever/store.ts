@@ -121,6 +121,9 @@ const getSupabase = () => {
   return supabase;
 };
 
+/** 상세페이지 자료를 Supabase에 저장하는지 (아니면 이 컴퓨터 디스크) */
+export const usesBucket = () => Boolean(getSupabase());
+
 const NO_STORAGE_ON_VERCEL =
   '배포 사이트에서 상세페이지를 쓰려면 Supabase 저장소를 연결해야 해요. Vercel 환경변수에 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY를 넣고 다시 배포해 주세요.';
 

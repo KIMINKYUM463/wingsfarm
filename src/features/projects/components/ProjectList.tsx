@@ -140,6 +140,9 @@ const ProjectList = ({
               </span>
             )}
             <p className="description mt-1 text-gray-300">{item.updatedAt}</p>
+            {project.expiresAt && (
+              <p className="description text-red-500">{new Date(project.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 자동 삭제</p>
+            )}
             {/* 더보기 메뉴 - 제목 라인에 맞춤 */}
             <Dropdown
               options={menuFor(project, filter)}

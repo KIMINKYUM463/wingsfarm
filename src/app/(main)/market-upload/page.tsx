@@ -20,6 +20,7 @@ import {
   type MarketResult,
 } from "@/lib/market";
 import { DetailPhotoPicker } from "@/components/market/DetailPhotoPicker";
+import { downloadBlob } from "@/lib/file";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
 
@@ -277,6 +278,8 @@ export default function MarketUploadPage() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [results, setResults] = useState<MarketResult[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [saved, setSaved] = useState<{ expiresAt: string | null } | null>(null);
   // 상세페이지에서 넘어왔을 때 자동 준비 진행 상황
   const [prep, setPrep] = useState<
     Partial<Record<(typeof PREP_STEPS)[number], PrepState>>
@@ -309,6 +312,7 @@ export default function MarketUploadPage() {
       const h = await takeMarketHandoff();
       if (!h) return;
       window.history.replaceState(null, "", "/market-upload");
+      setProjectId(h.projectId ?? "");
       setDetail(
         h.detail.map((b, i) =>
           jpg(b, `detail-${String(i + 1).padStart(2, "0")}.jpg`),
@@ -429,6 +433,8 @@ export default function MarketUploadPage() {
 
   const submit = () =>
     guard("등록", async () => {
+      setResults([]);
+      setSaved(null);
       const form = new FormData();
       form.set(
         "input",
@@ -457,7 +463,28 @@ export default function MarketUploadPage() {
       };
       if (j.error) throw new Error(j.error);
       setResults(j.results ?? []);
+      if (!j.results?.some((x) => x.ok)) return;
+      await savePhotos();
+      // 내 컴퓨터에 저장한 뒤에만 '등록 끝'으로 표시한다 (Supabase에 있으면 7일 뒤 지워진다)
+      const mark = projectId
+        ? await fetch(`/api/lever/functions/v1/projects/${projectId}/market-saved`, { method: "POST" })
+            .then((x) => x.json())
+            .catch(() => null)
+        : null;
+      setSaved({ expiresAt: mark?.data?.expiresAt ?? null });
     });
+
+  /** 등록에 쓴 사진을 ZIP 하나로 내 컴퓨터에 저장 */
+  async function savePhotos() {
+    const { default: JSZip } = await import("jszip");
+    const zip = new JSZip();
+    const put = (label: string, files: File[]) =>
+      files.forEach((x, i) => zip.file(`${label}_${String(i + 1).padStart(2, "0")}.${x.type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg"}`, x));
+    put("대표이미지", main.slice(0, 1));
+    put("추가이미지", extra);
+    put("상세페이지", detail);
+    downloadBlob(await zip.generateAsync({ type: "blob" }), `${f.name.replace(/[<>:"/\\|?*]/g, "").trim()}_상세페이지.zip`);
+  }
 
   if (!st) return <PageHeader title="마켓 상품 등록" />;
 
@@ -909,6 +936,24 @@ export default function MarketUploadPage() {
             {err && (
               <Notice tone="loss" className="mt-3">
                 {err}
+              </Notice>
+            )}
+            {saved && (
+              <Notice tone="info" className="mt-3">
+                💾 <b>상세페이지와 사진을 내 컴퓨터에 저장했어요.</b>
+                <br />
+                다운로드 폴더의 ZIP 파일을 확인해 주세요.{" "}
+                <button type="button" className="font-semibold underline" onClick={() => void savePhotos()}>
+                  다시 저장
+                </button>
+                {saved.expiresAt && (
+                  <>
+                    <br />
+                    윙스팜에 있는 상세페이지는{" "}
+                    <b>{new Date(saved.expiresAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}</b>에 자동으로
+                    지워져요. 그 전에 다시 열면 7일 더 보관해요.
+                  </>
+                )}
               </Notice>
             )}
             {results.map((r) => (

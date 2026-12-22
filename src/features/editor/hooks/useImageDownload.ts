@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useParams } from 'next/navigation';
 import Konva from 'konva';
 import JSZip from 'jszip';
 import { KonvaFrameElement } from '@/shared/types/konva';
@@ -148,6 +149,7 @@ ${fileNames.map((name, i) => `  <img src="images/${name}" alt="${escapeHtml(titl
 export const useImageDownload = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const frames = useActiveFrames();
+  const { id: projectId } = useParams<{ id?: string }>();
   const productName = useCanvasDataStore((state) => state.productName);
   const getStage = useStageRefStore((state) => state.getStage);
 
@@ -270,6 +272,7 @@ export const useImageDownload = () => {
       square.width = square.height = 1000;
       square.getContext('2d')!.drawImage(first, (first.width - side) / 2, 0, side, side, 0, 0, 1000, 1000);
       await putMarketHandoff({
+        projectId,
         name: productName ?? '',
         main: await new Promise<Blob>((ok) => square.toBlob((b) => ok(b!), 'image/jpeg', 0.92)),
         detail: await Promise.all(exported.map((e) => toBlob(e.dataUrl))),

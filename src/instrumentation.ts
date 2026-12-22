@@ -5,4 +5,6 @@ export async function register() {
   startPublishRunner();
   const { startAutoOrderRunner } = await import('@/server/autoOrder/run');
   startAutoOrderRunner();
+  const { startExpireRunner } = await import('@/server/lever/expire');
+  startExpireRunner();
 }

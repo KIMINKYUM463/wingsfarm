@@ -1,7 +1,7 @@
 import { STORES, withStore } from "@/lib/idb";
 
 /** 상세페이지 편집기 → 마켓 상품 등록 화면으로 넘기는 이미지 (이 브라우저 안에서만, 한 번 꺼내면 지움) */
-export type MarketHandoff = { name: string; main: Blob; detail: Blob[] };
+export type MarketHandoff = { projectId?: string; name: string; main: Blob; detail: Blob[] };
 const KEY = "market";
 
 export const putMarketHandoff = (h: MarketHandoff) =>

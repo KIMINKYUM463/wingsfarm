@@ -13,7 +13,7 @@ import { findCategory } from './catalog/categories';
 import { asNode, cloneWithNewIds, collectAssetIds, normalizeSellerFrame, type FrameNode } from './frames/tree';
 import { badRequest, notFound } from './http';
 import { publicUrl, saveFile } from './storage';
-import { listFiles, newId, nowIso, readJson, updateJson, writeJson } from './store';
+import { listFiles, newId, nowIso, readJson, updateJson, usesBucket, writeJson } from './store';
 import { instantiateTemplate, pickDraftTemplates, type TemplateRecord } from './templates/repo';
 
 /** AI가 상품 정보로 정리한 컨텍스트 (문구·이미지 생성에 재사용) */
@@ -58,6 +58,8 @@ export interface ProjectRecord {
   favorite?: boolean;
   /** 휴지통으로 옮긴 시각 */
   deletedAt?: string;
+  /** 마켓에 등록하고 내 컴퓨터에도 저장한 시각 — Supabase에 두면 7일 뒤 지운다 */
+  marketSavedAt?: string;
   /** 맨 위 움직이는 컷 */
   heroMotion?: HeroMotionRecord;
 }
@@ -198,6 +200,11 @@ export async function createProject(body: { productName?: string; categoryId?: s
   return { id, status: 'active', message: '초안 프로젝트가 생성되었습니다.' };
 }
 
+const EXPIRE_MS = 7 * 24 * 3600 * 1000;
+/** 지워지는 시각. 등록 뒤에도 열거나 고치면 그때부터 다시 7일 (편집 중인 페이지가 사라지지 않게) */
+export const expiresAt = (p: Pick<ProjectRecord, 'marketSavedAt' | 'updatedAt'>, bucket = usesBucket()) =>
+  p.marketSavedAt && bucket ? new Date(Math.max(Date.parse(p.marketSavedAt), Date.parse(p.updatedAt)) + EXPIRE_MS).toISOString() : null;
+
 const toProjectDto = (p: ProjectRecord): Project => ({
   id: p.id,
   title: p.title,
@@ -213,6 +220,7 @@ const toProjectDto = (p: ProjectRecord): Project => ({
   favorite: Boolean(p.favorite),
   deletedAt: p.deletedAt ?? null,
   reusable: Boolean(p.draftLayout),
+  expiresAt: expiresAt(p),
 });
 
 export async function listProjectRecords(status: ProjectRecord['status'] = 'active') {
@@ -320,6 +328,7 @@ export async function duplicateProject(id: string) {
     generationJobId: null,
     viewCount: 0,
     favorite: false,
+    marketSavedAt: undefined,
     createdAt: now,
     updatedAt: now,
     frames: [],

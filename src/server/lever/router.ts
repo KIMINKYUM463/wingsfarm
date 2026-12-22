@@ -46,6 +46,7 @@ import {
   updateFrame,
 } from './frames';
 import { isValidGeminiKey } from './gemini';
+import { markMarketSaved } from './expire';
 import { applyHeroMotion, buildHeroGif, getHeroMotion, searchHeroStock, startHeroMotion, uploadHeroStockVideo } from './media/heroMotion';
 import { confirmGeneration, getGenerationJob, getGenerationJobStatus, startGeneration } from './generation';
 import { ApiError, badRequest, createContext, fail, noContent, notFound, ok, toResponse, type RouteHandler } from './http';
@@ -90,6 +91,7 @@ const ROUTES: [Method, string, RouteHandler][] = [
   ['PATCH', 'projects/:id', async ({ params, body }) => patchProject(params.id, await body())],
   ['DELETE', 'projects/:id', ({ params, query }) => deleteProject(params.id, query.get('permanent') === 'true')],
   ['GET', 'projects/:id/photos', ({ params }) => listProjectPhotos(params.id)],
+  ['POST', 'projects/:id/market-saved', ({ params }) => markMarketSaved(params.id)],
   ['POST', 'projects/:id/restore', ({ params }) => restoreProject(params.id)],
   ['POST', 'projects/:id/duplicate', async ({ params }) => created(duplicateProject(params.id))],
   ['GET', 'projects/:id/versions', ({ params }) => listVersions(params.id)],
