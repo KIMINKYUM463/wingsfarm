@@ -4,6 +4,7 @@
  * 품질원 API(GAP·친환경)는 한 쪽에 최대 100건이라 한 번 받는 데 약 450번 호출·3~5분 걸린다.
  * 처음엔 백그라운드로 받고 화면은 진행률을 보여 준다. 기한이 지나면 옛 데이터를 보여 주면서 다시 받는다.
  */
+import { env } from "@/server/member/context";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -87,7 +88,7 @@ export interface LoadState {
 
 /** 포털이 주는 "Encoding" 키를 넣어도 동작하게 한 번 풀어 둔다 */
 function serviceKey() {
-  const raw = process.env.DATA_GO_KR_KEY?.trim() ?? "";
+  const raw = env("DATA_GO_KR_KEY")?.trim() ?? "";
   if (!/%[0-9A-F]{2}/i.test(raw)) return raw;
   try {
     return decodeURIComponent(raw);

@@ -12,8 +12,9 @@ import 'server-only';
 import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
+import { membersOn } from '@/server/member/context';
+import { currentAccount } from '@/server/member/request';
 import { createServerSupabaseClient } from '@/shared/lib/supabase/server';
-import { ROUTES } from '@/shared/constants/routes';
 import type { User } from '@supabase/supabase-js';
 
 /**
@@ -28,6 +29,10 @@ const fetchUser = cache(async (): Promise<User | null> => {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (user && membersOn()) {
+    const account = await currentAccount();
+    return account && { ...user, id: account.id, email: account.email, user_metadata: { name: account.email.split('@')[0] } };
+  }
   return user;
 });
 
@@ -64,7 +69,7 @@ export async function requireAuth(): Promise<User> {
   const user = await fetchUser();
 
   if (!user) {
-    redirect(ROUTES.LOGIN);
+    redirect('/login'); // ROUTES.LOGIN은 상세페이지 홈이라 회원 로그인 화면으로 직접 보낸다
   }
 
   return user;

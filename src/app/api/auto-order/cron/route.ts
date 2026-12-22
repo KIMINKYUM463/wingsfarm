@@ -1,5 +1,5 @@
 import { isCronRequest } from "@/lib/server/appAuth";
-import { runDue } from "@/server/autoOrder/run";
+import { runAllDue } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -8,7 +8,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   if (!isCronRequest(req.headers.get("authorization"))) return Response.json({ error: "허용되지 않은 요청" }, { status: 401 });
   try {
-    return Response.json({ ran: await runDue() });
+    return Response.json({ ran: (await runAllDue()) ?? null });
   } catch (err) {
     console.error("[자동 발주 예약]", err);
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });

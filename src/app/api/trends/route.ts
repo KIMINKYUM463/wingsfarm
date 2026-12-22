@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { SEASON_ITEMS } from "@/lib/data/season";
 import { completedWeeksRange, datalabKeywords, errorMessage, openApiCredentials } from "@/lib/server/naver";
 import { ANCHOR_KEYWORD, RECENT_WEEKS, combineBatches, seasonOnlyTrends, type TrendsResponse } from "@/lib/trends";
@@ -18,7 +19,7 @@ const seasonResponse = (today: Date, warning?: string): TrendsResponse => ({
   warning,
 });
 
-export async function GET() {
+export const GET = withMember(async () => {
   const today = new Date();
   const creds = openApiCredentials();
 
@@ -47,4 +48,4 @@ export async function GET() {
     console.error("[trends]", err);
     return Response.json(seasonResponse(today, errorMessage(err)));
   }
-}
+});

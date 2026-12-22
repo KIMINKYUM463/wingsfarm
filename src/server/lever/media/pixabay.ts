@@ -1,3 +1,4 @@
+import { env } from '@/server/member/context';
 import 'server-only';
 import { ApiError } from '../http';
 import { pixabayClipSource, pixabayToStock, preferOrientation, type PixabayVideo, type StockProvider } from './stockSources';
@@ -10,7 +11,7 @@ import { pixabayClipSource, pixabayToStock, preferOrientation, type PixabayVideo
  */
 const API = 'https://pixabay.com/api/videos/';
 
-const pixabayKey = () => process.env.PIXABAY_API_KEY?.trim() ?? '';
+const pixabayKey = () => env('PIXABAY_API_KEY')?.trim() ?? '';
 
 async function pixabay(params: Record<string, string>): Promise<PixabayVideo[]> {
   const key = pixabayKey();

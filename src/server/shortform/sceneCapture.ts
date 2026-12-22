@@ -2,6 +2,7 @@
  * 레퍼런스 장면 전환 캡처 — Python scene_capture.py 를 호출한다.
  * (yt-dlp + ffmpeg scene detect → scene_NN.jpg + 실측 초)
  */
+import { childEnv } from '@/server/member/context';
 import 'server-only';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -60,7 +61,7 @@ export function captureScenes(vid: string, force = false): Promise<CapturedScene
     const child = spawn(/*turbopackIgnore: true*/ pythonBin(), args, {
       cwd: path.join(process.cwd(), 'shortform'),
       windowsHide: true,
-      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' },
+      env: { ...childEnv(), PYTHONIOENCODING: 'utf-8', PYTHONUNBUFFERED: '1' },
     });
     let out = '';
     let err = '';

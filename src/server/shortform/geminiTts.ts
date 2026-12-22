@@ -1,6 +1,7 @@
 /**
  * Google Gemini TTS — Python voice_gemini.py 와 같은 API·모델·캐시 규칙.
  */
+import { env } from '@/server/member/context';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -36,7 +37,7 @@ export const GEMINI_VOICE_MAP: Record<string, string> = {
 };
 
 export function geminiApiKey(): string | undefined {
-  return process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined;
+  return env('GEMINI_API_KEY') || env('GOOGLE_API_KEY') || undefined;
 }
 
 export function isGeminiVoiceLabel(label: string) {

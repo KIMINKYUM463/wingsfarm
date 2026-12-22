@@ -10,6 +10,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./scripts/test-resolve.mjs --test \"src/**/*.test.ts\"",
+    "member": "node --env-file=.env.local --import ./scripts/test-resolve.mjs scripts/member.ts",
     "migrate:supabase": "node --env-file=.env.local scripts/migrate-detail-page-to-supabase.ts"
   },
   "dependencies": {

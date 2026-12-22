@@ -5,6 +5,7 @@ import type { Sku, Supplier } from "@/types";
 import { Badge, Button, Card, CommitNumber, EmptyState, Field, Modal, NumberInput, PageHeader, Table } from "@/components/ui";
 import { SkuForm, createEmptySku } from "@/components/SkuForm";
 import { SupplierForm } from "@/components/SupplierForm";
+import { AccountCard } from "@/components/Account";
 import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { emptySupplier } from "@/lib/data/defaults";
 import { downloadBlob } from "@/lib/file";
@@ -56,6 +57,7 @@ export default function SettingsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <AccountCard />
         <ConnectionStatus />
 
         <Card title="채널 수수료 (%)" actions={<span className="text-xs text-stone-400">본인 카테고리·등급 기준으로 수정</span>}>

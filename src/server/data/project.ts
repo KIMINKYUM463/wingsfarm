@@ -6,6 +6,7 @@
 import 'server-only';
 import { notFound } from 'next/navigation';
 import { ApiError, successEnvelope } from '@/server/lever/http';
+import { asMember } from '@/server/member/request';
 import { getProjectDetail } from '@/server/lever/projects';
 import type { ProjectDetailResponse } from '@/features/editor/types';
 
@@ -22,7 +23,7 @@ export async function getProjectDetailForPrefetch(
   projectId: string,
 ): Promise<ProjectDetailResponse> {
   try {
-    return successEnvelope(await getProjectDetail(projectId)) as ProjectDetailResponse;
+    return successEnvelope(await asMember(() => getProjectDetail(projectId))) as ProjectDetailResponse;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;

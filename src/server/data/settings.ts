@@ -6,6 +6,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { connection } from 'next/server';
+import { asMember } from '@/server/member/request';
 import { getApiKeyInfo, getCopyModelInfo } from '@/server/lever/settings';
 
 /**
@@ -18,11 +19,11 @@ import { getApiKeyInfo, getCopyModelInfo } from '@/server/lever/settings';
  */
 export const getApiKey = cache(async () => {
   await connection();
-  return getApiKeyInfo();
+  return asMember(getApiKeyInfo);
 });
 
 /** 판매 문구 AI 선택값 + OpenAI 키 유무 */
 export const getCopyModelSettings = cache(async () => {
   await connection();
-  return getCopyModelInfo();
+  return asMember(getCopyModelInfo);
 });

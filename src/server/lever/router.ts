@@ -62,7 +62,7 @@ import {
 import { chatEdit } from './chat';
 import { reviewSection } from './sectionReview';
 import { createVersion, deleteVersion, listVersions, restoreVersion } from './versions';
-import { getApiKeyInfo, getCopyModelInfo, updateSettings } from './settings';
+import { getApiKeyInfo, getCopyModelInfo, saveGeminiApiKey, updateSettings } from './settings';
 import { loadFile, mimeFromPath, saveFile, toStoragePath, verifyUploadToken } from './storage';
 import { getFigmaStatus, syncFigmaTemplates } from './templates/figmaSync';
 import { adminCategories, adminListTemplates, listTemplateGroups, updateExcludedCategories } from './templates/repo';
@@ -169,11 +169,11 @@ const ROUTES: [Method, string, RouteHandler][] = [
   ['POST', 'settings/api-keys', async ({ body }) => {
     const apiKey = String((await body<{ apiKey?: string }>()).apiKey ?? '').trim();
     if (!apiKey || !(await isValidGeminiKey(apiKey))) throw badRequest('유효하지 않은 API 키입니다.');
-    await updateSettings((s) => ({ ...s, geminiApiKey: apiKey }));
+    await saveGeminiApiKey(apiKey);
     return getApiKeyInfo();
   }],
   ['DELETE', 'settings/api-keys', async () => {
-    await updateSettings(({ geminiApiKey: _removed, ...rest }) => rest);
+    await saveGeminiApiKey(null);
     return noContent();
   }],
   ['GET', 'settings/copy-model', () => getCopyModelInfo()],
@@ -240,7 +240,7 @@ async function serveStorage(storagePath: string, rangeHeader: string | null) {
   const immutable = IMMUTABLE_PREFIXES.some((prefix) => storagePath.startsWith(prefix));
   const headers = {
     'Content-Type': mimeFromPath(storagePath),
-    'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': immutable ? 'private, max-age=31536000, immutable' : 'no-cache',
     'Accept-Ranges': 'bytes',
   };
   const range = parseRange(rangeHeader, data.length);

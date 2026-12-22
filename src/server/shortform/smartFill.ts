@@ -8,6 +8,7 @@
  *
  * ※ 유튜브/인스타 원본을 긁어오지 않는다. 레퍼런스의 shot·목적·제목을 검색어로만 쓴다.
  */
+import { env, shortformProductsDir } from '@/server/member/context';
 import 'server-only';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -62,7 +63,7 @@ export type SmartResolveOpts = {
 };
 
 function clipDir(productFolder: string) {
-  return path.join(process.cwd(), 'shortform', 'products', productFolder, '_clips');
+  return path.join(shortformProductsDir(), productFolder, '_clips');
 }
 
 function unique(list: string[]) {
@@ -154,7 +155,7 @@ async function tryStockVideo(
   avoidPaths: Set<string> | undefined,
   log?: (m: string) => Promise<void> | void,
 ): Promise<{ path: string; attribution: string } | null> {
-  if (!process.env.PEXELS_API_KEY && !process.env.PIXABAY_API_KEY) {
+  if (!env('PEXELS_API_KEY') && !env('PIXABAY_API_KEY')) {
     await log?.('스톡 키(PEXELS/PIXABAY)가 없어 스톡 영상을 건너뛰어요');
     return null;
   }
@@ -357,7 +358,7 @@ export async function resolveSmartVisual(
   }
 
   // 0.5) CC: AI가 대본에 맞는 유튜브/구글 CC를 골라 구간 절단 (수동 선택 아님)
-  if (process.env.YOUTUBE_API_KEY || process.env.GOOGLE_API_KEY || process.env.SERPAPI_API_KEY) {
+  if (env('YOUTUBE_API_KEY') || env('GOOGLE_API_KEY') || env('SERPAPI_API_KEY')) {
     const avoidIds = new Set(
       [...(opts?.avoidPaths || [])]
         .map((p) => {

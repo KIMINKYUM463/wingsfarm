@@ -1,3 +1,4 @@
+import { withMember } from '@/server/member/request';
 import { NextResponse } from 'next/server';
 import {
   cancel,
@@ -26,7 +27,7 @@ function page(title: string, body: string) {
   );
 }
 
-export async function GET(req: Request, ctx: RouteContext<'/api/publish/[...path]'>) {
+export const GET = withMember(async (req: Request, ctx: RouteContext<'/api/publish/[...path]'>) => {
   const p = (await ctx.params).path.join('/');
   const url = new URL(req.url);
   try {
@@ -44,9 +45,9 @@ export async function GET(req: Request, ctx: RouteContext<'/api/publish/[...path
     return fail(e);
   }
   return fail('없는 API예요', 404);
-}
+});
 
-export async function POST(req: Request, ctx: RouteContext<'/api/publish/[...path]'>) {
+export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publish/[...path]'>) => {
   const p = (await ctx.params).path.join('/');
   const body = await req.json().catch(() => ({}));
   try {
@@ -80,4 +81,4 @@ export async function POST(req: Request, ctx: RouteContext<'/api/publish/[...pat
     return fail(e);
   }
   return fail('없는 API예요', 404);
-}
+});

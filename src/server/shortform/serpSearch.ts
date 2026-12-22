@@ -2,6 +2,7 @@
  * SerpAPI로 유튜브·구글 영상 **검색 결과(링크·썸네일)** 만 가져온다.
  * 영상 파일을 내려받아 숏폼에 합성하지 않는다. (참고용)
  */
+import { env } from "@/server/member/context";
 import 'server-only';
 
 export type SerpRefHit = {
@@ -14,7 +15,7 @@ export type SerpRefHit = {
 };
 
 function apiKey() {
-  return process.env.SERPAPI_API_KEY?.trim() || '';
+  return env("SERPAPI_API_KEY")?.trim() || '';
 }
 
 export function hasSerpApi() {

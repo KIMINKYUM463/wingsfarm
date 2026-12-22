@@ -23,6 +23,10 @@ export const ENV_GROUPS = {
 
 export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat());
 
+/** 회원 웹사이트에서 서버 운영자만 정하는 항목 — 회원은 볼 수도 바꿀 수도 없다 */
+export const SERVER_ONLY_GROUPS = new Set<string>(["supabase", "passwordLock"]);
+export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter(([g]) => !SERVER_ONLY_GROUPS.has(g)).flatMap(([, keys]) => keys));
+
 /** .env 파일 글에서 KEY=값 줄을 바꾸거나 없으면 끝에 붙인다. 주석·다른 줄은 그대로 둔다. */
 export function upsertEnv(text: string, values: Record<string, string>): string {
   let out = text;

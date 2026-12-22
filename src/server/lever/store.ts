@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError } from './http';
+import { memberKey, memberPrefix } from '@/server/member/context';
 import { createSupabaseStorage, supabaseConfig, type SupabaseStorage } from './supabaseStorage';
 
 /**
@@ -19,8 +20,9 @@ export const DATA_ROOT = path.resolve(
 
 /** 저장소 밖 경로 접근(../) 차단 */
 export const resolveDataPath = (relPath: string) => {
-  const full = path.resolve(DATA_ROOT, relPath);
-  if (full !== DATA_ROOT && !full.startsWith(DATA_ROOT + path.sep)) {
+  const root = path.join(DATA_ROOT, memberPrefix()); // 회원 모드면 그 회원 폴더 밖으로 못 나간다
+  const full = path.resolve(root, relPath);
+  if (full !== root && !full.startsWith(root + path.sep)) {
     throw new Error(`잘못된 저장소 경로: ${relPath}`);
   }
   return full;
@@ -57,7 +59,11 @@ async function renameWithRetry(from: string, to: string) {
 interface Backend {
   read(relPath: string): Promise<Buffer | null>;
   write(relPath: string, data: string | Buffer): Promise<void>;
+  /** 없을 때만 만든다. 이미 있으면 false */
+  create(relPath: string, data: string): Promise<boolean>;
   remove(relPath: string): Promise<void>;
+  /** 폴더째 지우기 */
+  removeTree(relPath: string): Promise<void>;
   list(relDir: string): Promise<string[]>;
 }
 
@@ -78,9 +84,21 @@ const localBackend: Backend = {
     await writeFile(tmp, data);
     await renameWithRetry(tmp, full);
   },
+  async create(relPath, data) {
+    const full = resolveDataPath(relPath);
+    await mkdir(path.dirname(full), { recursive: true });
+    try {
+      await writeFile(full, data, { flag: 'wx' });
+      return true;
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'EEXIST') return false;
+      throw err;
+    }
+  },
   async remove(relPath) {
     await rm(resolveDataPath(relPath), { recursive: true, force: true });
   },
+  removeTree: (relPath) => localBackend.remove(relPath),
   async list(relDir) {
     try {
       return await readdir(resolveDataPath(relDir));
@@ -109,19 +127,21 @@ const getBackend = (): Backend => {
     return {
       read: (relPath) => storage.read(toKey(relPath)),
       write: (relPath, data) => storage.write(toKey(relPath), data),
+      create: (relPath, data) => storage.create(toKey(relPath), data),
       remove: (relPath) => storage.remove(toKey(relPath)),
+      removeTree: (relPath) => storage.removeTree(toKey(relPath)),
       list: (relDir) => storage.list(toKey(relDir)),
     };
   }
   return process.env.VERCEL ? readOnlyBackend : localBackend;
 };
 
-const refuseWrite = async () => {
+const refuseWrite = async (): Promise<never> => {
   throw new ApiError(503, NO_STORAGE_ON_VERCEL);
 };
 
 /** Supabase 없는 Vercel: 화면은 빈 상태로 열리고, 저장하려는 순간에만 안내한다 */
-const readOnlyBackend: Backend = { ...localBackend, write: refuseWrite, remove: refuseWrite };
+const readOnlyBackend: Backend = { ...localBackend, write: refuseWrite, create: refuseWrite, remove: refuseWrite, removeTree: refuseWrite };
 
 /** Supabase를 쓰면 브라우저 업로드 주소를 Supabase가 직접 발급한다 (로컬이면 null) */
 export const remoteUploadUrl = (relPath: string) => getSupabase()?.signedUploadUrl(toKey(relPath)) ?? null;
@@ -139,12 +159,17 @@ export const writeJson = (relPath: string, data: unknown) => writeData(relPath, 
 
 export const removeData = (relPath: string) => getBackend().remove(relPath);
 
+export const createData = (relPath: string, data: string) => getBackend().create(relPath, data);
+
+export const removeTree = (relPath: string) => getBackend().removeTree(relPath);
+
 export const listFiles = (relDir: string) => getBackend().list(relDir);
 
 const locks = new Map<string, Promise<unknown>>();
 
 /** 같은 key의 작업을 순서대로 실행 (읽기-수정-쓰기 경쟁 방지) */
-export function withLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+export function withLock<T>(name: string, task: () => Promise<T>): Promise<T> {
+  const key = memberKey(name);
   const previous = locks.get(key) ?? Promise.resolve();
   const run = previous.catch(() => undefined).then(task);
   const tail = run.catch(() => undefined);

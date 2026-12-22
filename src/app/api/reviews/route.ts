@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { MAX_REVIEW_CHARS, REVIEW_SYSTEM_PROMPT, ReviewAnalysisSchema, buildReviewPrompt } from "@/lib/reviewAi";
@@ -9,7 +10,7 @@ const RequestSchema = z.object({
   reviews: z.array(z.string().max(2000)).min(3).max(300),
 });
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "text");
   if (limited) return limited;
   const client = openaiClient();
@@ -34,4 +35,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "reviews", "리뷰 분석 중 오류가 발생했습니다.");
   }
-}
+});

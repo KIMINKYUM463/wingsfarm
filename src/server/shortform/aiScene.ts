@@ -2,6 +2,7 @@
  * Replicate로 상품 사진 → AI 장면 이미지 → (대본 길이에 맞춘) 영상.
  * 영상 생성 실패 시 이미지만 반환해 호출측이 초 단위로 패닝한다.
  */
+import { env, shortformProductsDir } from '@/server/member/context';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
@@ -223,15 +224,15 @@ export type AiSceneResult = {
 
 export function replicateToken(): string | undefined {
   return (
-    process.env.REPLICATE_API_TOKEN ||
-    process.env.REPLICATE_API_KEY ||
-    process.env.REPLICATE_TOKEN ||
+    env('REPLICATE_API_TOKEN') ||
+    env('REPLICATE_API_KEY') ||
+    env('REPLICATE_TOKEN') ||
     undefined
   );
 }
 
 export function hasAiSceneProvider() {
-  return Boolean(process.env.FAL_KEY || replicateToken());
+  return Boolean(env('FAL_KEY') || replicateToken());
 }
 
 /** 대본 글자 수로 TTS 길이 대략 추정 (초) */
@@ -314,7 +315,7 @@ async function downloadTo(url: string, dest: string) {
 }
 
 function clipCacheDir(productFolder: string) {
-  return path.join(process.cwd(), 'shortform', 'products', productFolder, '_clips');
+  return path.join(shortformProductsDir(), productFolder, '_clips');
 }
 
 /** Kling 등은 보통 5 또는 10초만 받음 */

@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { cleanTags, type MarketResult, type RegisterInput } from "@/lib/market";
 import { coupangCreateProduct, coupangPredictCategory, coupangProductConfigured } from "@/server/market/coupang";
 import { publicImageUrls, type ImageFile } from "@/server/market/images";
@@ -8,9 +9,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /** GET → 어느 마켓에 올릴 수 있는지 */
-export function GET() {
+export const GET = withMember(() => {
   return Response.json({ coupang: coupangProductConfigured(), naver: naverConfigured(), images: naverConfigured() || Boolean(supabaseConfig()) });
-}
+});
 
 const MAX_IMAGE = 10 * 1024 * 1024;
 const num = (v: unknown, min = 0) => Math.max(min, Math.round(Number(v) || 0));
@@ -57,7 +58,7 @@ async function filesOf(form: FormData, key: string): Promise<ImageFile[]> {
  * POST JSON { action: "coupangCategory", name } · { action: "naverCategory", q }
  * POST multipart { input(JSON), markets("coupang,naver"), main, extra[], detail[] } → 등록
  */
-export async function POST(req: Request) {
+export const POST = withMember(async (req: Request) => {
   try {
     if ((req.headers.get("content-type") ?? "").includes("application/json")) {
       const body = (await req.json()) as Record<string, unknown>;
@@ -106,4 +107,4 @@ export async function POST(req: Request) {
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
-}
+});

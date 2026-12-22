@@ -4,6 +4,8 @@
  * 이미 배포된 버전(2)보다 낮추면 열기가 실패하므로 버전은 내리지 않는다.
  */
 
+import { scoped } from "@/lib/browserScope";
+
 const DB_NAME = "wingsfarm-ai-archive";
 const DB_VERSION = 3;
 export const STORES = { archive: "items", handoff: "handoff" } as const;
@@ -15,7 +17,7 @@ let dbPromise: Promise<IDBDatabase> | null = null;
 
 function openDb() {
   dbPromise ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open(scoped(DB_NAME), DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const name of Object.values(STORES)) {

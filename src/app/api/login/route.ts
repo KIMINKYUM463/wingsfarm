@@ -1,3 +1,4 @@
+import { membersOn } from "@/server/member/context";
 import { cookies } from "next/headers";
 import { AUTH_COOKIE, AUTH_MAX_AGE, appPassword, isValidPassword, sessionToken } from "@/lib/server/appAuth";
 
@@ -6,6 +7,7 @@ const FAIL_DELAY_MS = 800;
 
 /** POST /api/login { password } → 맞으면 로그인 쿠키 설정 */
 export async function POST(req: Request) {
+  if (membersOn()) return Response.json({ error: "이메일로 로그인해 주세요." }, { status: 400 });
   const password = appPassword();
   if (!password) return Response.json({ ok: true });
 

@@ -4,6 +4,7 @@
  * 응답 필드(product_cls_code 01 소매·02 도매, item_name, unit, lastest_date, dpr1 최근·dpr2 1일전·dpr3 1개월전·dpr4 1년전)는
  * KAMIS Open-API 이용안내(boardno=6) 기준이며, 형식이 바뀌면 빈 목록과 안내를 돌려준다.
  */
+import { env } from "@/server/member/context";
 import { withUniqueIds, type KamisPrice, type KamisResponse } from "@/lib/kamis";
 
 const ENDPOINT = "https://www.kamis.or.kr/service/price/xml.do";
@@ -11,7 +12,7 @@ const CACHE_MS = 3 * 60 * 60 * 1000;
 
 let cache: { at: number; body: KamisResponse } | null = null;
 
-export const kamisConfigured = () => Boolean(process.env.KAMIS_CERT_KEY?.trim() && process.env.KAMIS_CERT_ID?.trim());
+export const kamisConfigured = () => Boolean(env("KAMIS_CERT_KEY")?.trim() && env("KAMIS_CERT_ID")?.trim());
 
 /** "12,340" → 12340, "-"·빈값 → null */
 const price = (value: unknown) => {
@@ -44,8 +45,8 @@ export async function getKamisPrices(): Promise<KamisResponse> {
   const url = new URL(ENDPOINT);
   url.search = new URLSearchParams({
     action: "dailySalesList",
-    p_cert_key: process.env.KAMIS_CERT_KEY!.trim(),
-    p_cert_id: process.env.KAMIS_CERT_ID!.trim(),
+    p_cert_key: env("KAMIS_CERT_KEY")!.trim(),
+    p_cert_id: env("KAMIS_CERT_ID")!.trim(),
     p_returntype: "json",
   }).toString();
 

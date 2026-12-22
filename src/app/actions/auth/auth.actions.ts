@@ -9,6 +9,8 @@
 'use server';
 
 import { createServerSupabaseClient } from '@/shared/lib/supabase/server';
+import { membersOn } from '@/server/member/context';
+import { clearSession } from '@/server/member/request';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { CustomError } from '@/shared/lib/CustomError';
@@ -46,7 +48,8 @@ export async function logoutAction() {
     }
   }
 
+  await clearSession();
   revalidatePath('/', 'layout');
-  redirect(ROUTES.LOGIN);
+  redirect(membersOn() ? '/login' : ROUTES.LOGIN);
 }
 

@@ -1,3 +1,4 @@
+import { env } from '@/server/member/context';
 import 'server-only';
 import { ApiError } from '../http';
 import { pexelsClipSource, pexelsToStock, type PexelsVideo, type StockProvider } from './stockSources';
@@ -9,7 +10,7 @@ import { pexelsClipSource, pexelsToStock, type PexelsVideo, type StockProvider }
  */
 const API = 'https://api.pexels.com/videos';
 
-const pexelsKey = () => process.env.PEXELS_API_KEY?.trim() ?? '';
+const pexelsKey = () => env('PEXELS_API_KEY')?.trim() ?? '';
 
 async function pexels<T>(pathname: string, params: Record<string, string> = {}): Promise<T> {
   const key = pexelsKey();

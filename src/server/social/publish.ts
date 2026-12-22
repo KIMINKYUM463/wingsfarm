@@ -4,6 +4,8 @@
  * 대기열·로그인 토큰은 .data/social.json (gitignore) 에 두고, 1분마다 도는 러너가 처리한다
  * (src/instrumentation.ts 에서 시작). PC·서버가 꺼져 있으면 켜진 뒤 바로 올린다.
  */
+import { forEachMember } from '@/server/member/accounts';
+import { dataDir, env, memberKey, memberPrefix, membersOn } from '@/server/member/context';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -35,19 +37,19 @@ type Store = {
   queue: QueueItem[];
 };
 
-const FILE = path.join(process.cwd(), '.data', 'social.json');
+const socialFile = () => path.join(dataDir(), 'social.json');
 const IG_GRAPH = 'https://graph.facebook.com/v23.0';
 
 function load(): Store {
   try {
-    return { queue: [], ...JSON.parse(readFileSync(FILE, 'utf8')) };
+    return { queue: [], ...JSON.parse(readFileSync(socialFile(), 'utf8')) };
   } catch {
     return { queue: [] };
   }
 }
 function save(s: Store) {
-  mkdirSync(path.dirname(FILE), { recursive: true });
-  writeFileSync(FILE, JSON.stringify(s, null, 2));
+  mkdirSync(dataDir(), { recursive: true });
+  writeFileSync(socialFile(), JSON.stringify(s, null, 2));
 }
 function update(fn: (s: Store) => void) {
   const s = load();
@@ -59,11 +61,10 @@ function update(fn: (s: Store) => void) {
 /* ---------- 화면에 보여 줄 연결 상태 (토큰은 절대 내보내지 않는다) ---------- */
 export function publishStatus() {
   const s = load();
-  const env = process.env;
   return {
-    youtube: { ready: !!(env.YOUTUBE_CLIENT_ID && env.YOUTUBE_CLIENT_SECRET), connected: !!s.youtube },
-    instagram: { ready: !!(env.INSTAGRAM_ACCESS_TOKEN && env.INSTAGRAM_USER_ID), connected: !!(env.INSTAGRAM_ACCESS_TOKEN && env.INSTAGRAM_USER_ID) },
-    tiktok: { ready: !!(env.TIKTOK_CLIENT_KEY && env.TIKTOK_CLIENT_SECRET && env.TIKTOK_REDIRECT_URI), connected: !!s.tiktok },
+    youtube: { ready: !!(env('YOUTUBE_CLIENT_ID') && env('YOUTUBE_CLIENT_SECRET')), connected: !!s.youtube },
+    instagram: { ready: !!(env('INSTAGRAM_ACCESS_TOKEN') && env('INSTAGRAM_USER_ID')), connected: !!(env('INSTAGRAM_ACCESS_TOKEN') && env('INSTAGRAM_USER_ID')) },
+    tiktok: { ready: !!(env('TIKTOK_CLIENT_KEY') && env('TIKTOK_CLIENT_SECRET') && env('TIKTOK_REDIRECT_URI')), connected: !!s.tiktok },
     queue: s.queue.slice(-50).reverse(),
   };
 }
@@ -75,10 +76,11 @@ export function disconnect(p: 'youtube' | 'tiktok') {
 /* ---------- 파일 ---------- */
 /** 완성 영상이 놓이는 곳: 파이썬 스튜디오(shortform/output)와 웹 렌더(저장소 files/shortform/output) */
 const VIDEO_ROOTS = (): [string, string][] => [
-  ['/api/shortform/media/output/', shortformRoots().output],
+  // 파이썬 스튜디오 폴더는 회원 구분이 없어 혼자 쓰기에서만
+  ...(membersOn() ? [] : [['/api/shortform/media/output/', shortformRoots().output] as [string, string]]),
   [
     '/api/lever/storage/shortform/output/',
-    path.join(process.env.LEVER_DATA_DIR || path.join(process.cwd(), '.data', 'detail-page'), 'files', 'shortform', 'output'),
+    path.join(process.env.LEVER_DATA_DIR || path.join(process.cwd(), '.data', 'detail-page'), memberPrefix(), 'files', 'shortform', 'output'),
   ],
 ];
 export function resolveVideo(file: string) {
@@ -123,7 +125,7 @@ async function json(res: Response, what: string) {
 
 export function youtubeAuthUrl(redirectUri: string) {
   const q = new URLSearchParams({
-    client_id: process.env.YOUTUBE_CLIENT_ID ?? '',
+    client_id: env('YOUTUBE_CLIENT_ID') ?? '',
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: 'https://www.googleapis.com/auth/youtube.upload',
@@ -141,8 +143,8 @@ export async function youtubeFinish(code: string, state: string | null, redirect
       method: 'POST',
       body: new URLSearchParams({
         code,
-        client_id: process.env.YOUTUBE_CLIENT_ID ?? '',
-        client_secret: process.env.YOUTUBE_CLIENT_SECRET ?? '',
+        client_id: env('YOUTUBE_CLIENT_ID') ?? '',
+        client_secret: env('YOUTUBE_CLIENT_SECRET') ?? '',
         redirect_uri: redirectUri,
         grant_type: 'authorization_code',
       }),
@@ -161,8 +163,8 @@ async function youtubeToken() {
       method: 'POST',
       body: new URLSearchParams({
         refresh_token: rt,
-        client_id: process.env.YOUTUBE_CLIENT_ID ?? '',
-        client_secret: process.env.YOUTUBE_CLIENT_SECRET ?? '',
+        client_id: env('YOUTUBE_CLIENT_ID') ?? '',
+        client_secret: env('YOUTUBE_CLIENT_SECRET') ?? '',
         grant_type: 'refresh_token',
       }),
     }),
@@ -173,10 +175,10 @@ async function youtubeToken() {
 
 export function tiktokAuthUrl() {
   const q = new URLSearchParams({
-    client_key: process.env.TIKTOK_CLIENT_KEY ?? '',
+    client_key: env('TIKTOK_CLIENT_KEY') ?? '',
     scope: 'user.info.basic,video.publish',
     response_type: 'code',
-    redirect_uri: process.env.TIKTOK_REDIRECT_URI ?? '',
+    redirect_uri: env('TIKTOK_REDIRECT_URI') ?? '',
     state: newState(),
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${q}`;
@@ -193,7 +195,7 @@ export async function tiktokFinish(pastedUrl: string) {
   const code = u.searchParams.get('code');
   if (!code) throw new Error(u.searchParams.get('error_description') || '주소에 code가 없어요. 틱톡 로그인 후 주소창 주소를 그대로 붙여 넣어 주세요');
   consumeState(u.searchParams.get('state'));
-  await tiktokTokenRequest({ code, grant_type: 'authorization_code', redirect_uri: process.env.TIKTOK_REDIRECT_URI ?? '' });
+  await tiktokTokenRequest({ code, grant_type: 'authorization_code', redirect_uri: env('TIKTOK_REDIRECT_URI') ?? '' });
 }
 
 async function tiktokTokenRequest(params: Record<string, string>) {
@@ -202,8 +204,8 @@ async function tiktokTokenRequest(params: Record<string, string>) {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_key: process.env.TIKTOK_CLIENT_KEY ?? '',
-        client_secret: process.env.TIKTOK_CLIENT_SECRET ?? '',
+        client_key: env('TIKTOK_CLIENT_KEY') ?? '',
+        client_secret: env('TIKTOK_CLIENT_SECRET') ?? '',
         ...params,
       }),
     }),
@@ -270,8 +272,8 @@ async function uploadYoutube(item: QueueItem, file: string, publishAt?: string) 
 }
 
 async function uploadInstagram(item: QueueItem, file: string) {
-  const token = process.env.INSTAGRAM_ACCESS_TOKEN ?? '';
-  const igId = process.env.INSTAGRAM_USER_ID ?? '';
+  const token = env('INSTAGRAM_ACCESS_TOKEN') ?? '';
+  const igId = env('INSTAGRAM_USER_ID') ?? '';
   if (!token || !igId) throw new Error('인스타그램 토큰·계정 ID가 없어요 (설정 → 연결 상태)');
   const buf = await readFile(file);
   const q = new URLSearchParams({ media_type: 'REELS', upload_type: 'resumable', caption: clip(item.caption, 2200), share_to_feed: 'true', access_token: token });
@@ -412,8 +414,8 @@ export function dueItems(queue: QueueItem[], now = Date.now()) {
   return queue.filter((q) => q.status === 'waiting' && new Date(q.at).getTime() <= now);
 }
 
-const g = globalThis as typeof globalThis & { __wingsfarmPublish?: { running: boolean; timer?: ReturnType<typeof setInterval> } };
-const run = (g.__wingsfarmPublish ??= { running: false });
+const g = globalThis as typeof globalThis & { __wingsfarmPublish?: { running: Set<string>; timer?: ReturnType<typeof setInterval> } };
+const run = (g.__wingsfarmPublish ??= { running: new Set() });
 
 function setItem(id: string, patch: Partial<QueueItem>) {
   update((s) => {
@@ -423,8 +425,9 @@ function setItem(id: string, patch: Partial<QueueItem>) {
 }
 
 export async function runQueue() {
-  if (run.running) return;
-  run.running = true;
+  const key = memberKey();
+  if (run.running.has(key)) return;
+  run.running.add(key);
   try {
     // 지난번에 서버가 꺼지며 멈춘 항목은 다시 시도하지 않고 알려 준다 (두 번 올라가는 것 방지)
     update((s) => s.queue.forEach((q) => q.status === 'running' && Object.assign(q, { status: 'error', message: '올리는 도중 서버가 꺼졌어요. 플랫폼에서 올라갔는지 확인해 주세요' })));
@@ -443,12 +446,13 @@ export async function runQueue() {
       }
     }
   } finally {
-    run.running = false;
+    run.running.delete(key);
   }
 }
 
 export function startPublishRunner() {
   if (run.timer) return;
-  run.timer = setInterval(() => void runQueue(), 60_000);
-  void runQueue();
+  const tick = () => void (membersOn() ? forEachMember(runQueue) : runQueue()).catch((err) => console.error('[SNS 업로드 예약]', err));
+  run.timer = setInterval(tick, 60_000);
+  tick();
 }

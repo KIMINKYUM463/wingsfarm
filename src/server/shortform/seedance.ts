@@ -3,6 +3,7 @@
  * 농부는 글로만 설명하고 상품 사진만 참고 이미지로 넣어 농부가 대사하는 세로 영상을 만든다.
  * 목소리는 모델이 같이 만든다. 호출측은 이 오디오를 지우지 않는다.
  */
+import { shortformProductsDir } from '@/server/member/context';
 import 'server-only';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -16,7 +17,7 @@ const SEEDANCE = 'bytedance/seedance-2.5';
 const SEEDANCE_RESOLUTION = '480p';
 
 function clipDir(folder: string) {
-  return path.join(process.cwd(), 'shortform', 'products', folder, '_clips');
+  return path.join(shortformProductsDir(), folder, '_clips');
 }
 
 function asUrl(output: unknown): string {

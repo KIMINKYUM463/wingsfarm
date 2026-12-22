@@ -64,6 +64,14 @@ describe('Supabase 저장소', () => {
     await assert.rejects(storage.create('a.lock', '1'));
   });
 
+  it('폴더째 지우기: 하위 폴더 안 파일까지 하나씩 지운다', async () => {
+    const list = (...items: [string, string | null][]) => Response.json(items.map(([name, id]) => ({ name, id })));
+    const { impl, calls } = fakeFetch([list(['a.json', '1'], ['sub', null]), new Response('[]'), list(['b.png', '2']), new Response('[]'), new Response('[]'), new Response('[]')]);
+    await createSupabaseStorage(config, impl).removeTree('members/m1');
+    const deleted = calls.filter((c) => c.method === 'DELETE').flatMap((c) => (JSON.parse(String(c.body)) as { prefixes: string[] }).prefixes);
+    assert.deepEqual(deleted, ['members/m1/a.json', 'members/m1/sub/b.png', 'members/m1/sub', 'members/m1']);
+  });
+
   it('목록: 하위 폴더는 빼고 1000개씩 끝까지 읽는다', async () => {
     const page1 = Array.from({ length: 1000 }, (_, i) => ({ name: `${i}.json`, id: `id${i}` }));
     const page2 = [{ name: 'last.json', id: 'x' }, { name: 'sub', id: null }];

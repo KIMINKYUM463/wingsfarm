@@ -4,6 +4,7 @@
  * 매출 합계(getWingSales)는 개인정보 없이 합계만 돌려준다.
  * 발주 자동화(getWingOrderRows)는 발주서를 만들려고 받는 분·주소를 브라우저에 넘기되 서버에 남기지 않는다(캐시 없음).
  */
+import { env, memberKey } from "@/server/member/context";
 import { createHmac } from "node:crypto";
 import { NEW_ORDER_STATUSES, ORDER_STATUSES, dateChunks, orderSheetsToTable, summarizeOrderSheets, type WingInvoiceBox, type WingInvoiceItem, type WingOrderSheet, type WingSales } from "../coupangWing.ts";
 
@@ -16,7 +17,7 @@ const CACHE_MS = 10 * 60 * 1000;
 
 const cache = new Map<string, { at: number; body: WingSales }>();
 
-export const wingConfigured = () => KEYS.every((k) => Boolean(process.env[k]?.trim()));
+export const wingConfigured = () => KEYS.every((k) => Boolean(env(k)?.trim()));
 
 /** UTC yyMMdd'T'HHmmss'Z' */
 export const signedDate = (now: Date) => `${now.toISOString().slice(2, 19).replace(/[-:]/g, "")}Z`;
@@ -49,12 +50,12 @@ const friendly = (status: number, message: string) => {
 };
 
 async function getOrderSheets(from: string, to: string, status: string, nextToken: string) {
-  const vendorId = process.env.COUPANG_VENDOR_ID!.trim();
+  const vendorId = env("COUPANG_VENDOR_ID")!.trim();
   const path = `/v2/providers/openapi/apis/api/v5/vendors/${encodeURIComponent(vendorId)}/ordersheets`;
   const query = `createdAtFrom=${from}%2B09:00&createdAtTo=${to}%2B09:00&status=${status}&maxPerPage=${PAGE_SIZE}${nextToken ? `&nextToken=${encodeURIComponent(nextToken)}` : ""}`;
   const res = await fetch(`${HOST}${path}?${query}`, {
     headers: {
-      Authorization: authorization("GET", path, query, process.env.COUPANG_ACCESS_KEY!.trim(), process.env.COUPANG_SECRET_KEY!.trim()),
+      Authorization: authorization("GET", path, query, env("COUPANG_ACCESS_KEY")!.trim(), env("COUPANG_SECRET_KEY")!.trim()),
       "Content-Type": "application/json;charset=UTF-8",
     },
     signal: AbortSignal.timeout(15_000),
@@ -86,7 +87,7 @@ export const getWingSheets = (from: string, to: string, statuses: readonly strin
 
 /** 결제완료 → 상품준비중. 성공한 배송번호 목록을 돌려준다 */
 export async function acknowledgeWing(boxIds: string[]) {
-  const vendorId = process.env.COUPANG_VENDOR_ID!.trim();
+  const vendorId = env("COUPANG_VENDOR_ID")!.trim();
   const path = `/v2/providers/openapi/apis/api/v4/vendors/${encodeURIComponent(vendorId)}/ordersheets/acknowledgement`;
   const ok: string[] = [];
   for (const ids of chunk(boxIds, 50)) {
@@ -102,7 +103,7 @@ export async function getWingOrderRows(from: string, to: string) {
 
 /** 기간(한국 날짜, 양 끝 포함)의 살아 있는 주문을 상태별·30일 단위로 모두 받아 합계를 낸다 */
 export async function getWingSales(from: string, to: string): Promise<WingSales> {
-  const key = `${from}~${to}`;
+  const key = memberKey(`${from}~${to}`);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.body;
 
@@ -117,7 +118,7 @@ async function sendWing(method: "PATCH" | "POST", path: string, body: unknown) {
   const res = await fetch(`${HOST}${path}`, {
     method,
     headers: {
-      Authorization: authorization(method, path, "", process.env.COUPANG_ACCESS_KEY!.trim(), process.env.COUPANG_SECRET_KEY!.trim()),
+      Authorization: authorization(method, path, "", env("COUPANG_ACCESS_KEY")!.trim(), env("COUPANG_SECRET_KEY")!.trim()),
       "Content-Type": "application/json;charset=UTF-8",
     },
     body: stringifyIds(body),
@@ -150,7 +151,7 @@ const resultText = (r: WingResult) => RESULT_TEXT[r.resultCode ?? ""] ?? r.resul
  * 둘 다 한 번에 50개씩. 상자마다 성공·실패를 돌려준다.
  */
 export async function uploadWingInvoices(items: WingInvoiceItem[]): Promise<WingInvoiceBox[]> {
-  const vendorId = process.env.COUPANG_VENDOR_ID!.trim();
+  const vendorId = env("COUPANG_VENDOR_ID")!.trim();
   const base = `/v2/providers/openapi/apis/api/v4/vendors/${encodeURIComponent(vendorId)}`;
   const failed = new Map<string, string>();
 

@@ -1,7 +1,9 @@
+import { withMember } from '@/server/member/request';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
+import { membersOn, shortformProductsDir } from '@/server/member/context';
 import { shortformRoots } from '@/server/shortform/paths';
 
 export const runtime = 'nodejs';
@@ -15,13 +17,13 @@ function resolveSafe(base: string, rest: string[]) {
   return target;
 }
 
-export async function GET(req: Request, ctx: RouteContext<'/api/shortform/media/[...path]'>) {
+export const GET = withMember(async (req: Request, ctx: RouteContext<'/api/shortform/media/[...path]'>) => {
   const parts = (await ctx.params).path;
   const kind = parts[0];
   const rest = parts.slice(1);
   const roots = shortformRoots();
   const base =
-    kind === 'output' ? roots.output : kind === 'products' ? roots.products : kind === 'frames' ? roots.frames : null;
+    kind === 'output' ? (membersOn() ? null : roots.output) : kind === 'products' ? shortformProductsDir() : kind === 'frames' ? roots.frames : null;
   if (!base || !rest.length) return NextResponse.json({ error: 'not found' }, { status: 404 });
 
   const file = resolveSafe(base, rest);
@@ -74,4 +76,4 @@ export async function GET(req: Request, ctx: RouteContext<'/api/shortform/media/
       'Cache-Control': kind === 'frames' ? 'public, max-age=86400' : 'no-cache',
     },
   });
-}
+});

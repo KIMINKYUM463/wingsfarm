@@ -2,6 +2,7 @@
  * 셀러가 직접 올린 영상·사진 — 스톡/AI보다 우선해 장면에 쓴다.
  * (유튜브·인스타 등 플랫폼 스크래핑이 아니라, 사용자가 권한 있는 파일을 올리는 경로)
  */
+import { shortformProductsDir } from '@/server/member/context';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -56,7 +57,7 @@ function assetFilePath(folder: string, id: string, ext: string) {
 }
 
 function diskUploadsDir(folder: string) {
-  return path.join(process.cwd(), 'shortform', 'products', safeFolder(folder), '_uploads');
+  return path.join(shortformProductsDir(), safeFolder(folder), '_uploads');
 }
 
 async function readMeta(folder: string): Promise<Omit<ProductAsset, 'url'>[]> {

@@ -1,22 +1,23 @@
+import { withMember } from "@/server/member/request";
 import { autoStatus, applyTrackings, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /** GET /api/auto-order → 설정·진행 상황 (받는 분 정보 없음) */
-export async function GET() {
+export const GET = withMember(async () => {
   try {
     return Response.json(await autoStatus());
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
-}
+});
 
 const TIME = /^\d\d:\d\d$/;
 const BOX = /^\d{1,20}$/;
 
 /** POST { action } — settings · collect · tracking(rows) · reset */
-export async function POST(req: Request) {
+export const POST = withMember(async (req: Request) => {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
     switch (body.action) {
@@ -54,4 +55,4 @@ export async function POST(req: Request) {
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : String(err), ...(await autoStatus().catch(() => ({}))) }, { status: 502 });
   }
-}
+});

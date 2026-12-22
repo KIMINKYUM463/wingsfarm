@@ -1,5 +1,6 @@
 "use client";
 
+import { scoped } from "@/lib/browserScope";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Channel, ChannelId, CostDefaults, Sku, Supplier } from "@/types";
@@ -191,7 +192,7 @@ export const useAppStore = create<AppData & AppActions>()(
       resetAll: () => set(initialData()),
     }),
     {
-      name: "wingsfarm-office",
+      name: scoped("wingsfarm-office"),
       version: STORE_VERSION,
       migrate: (persisted, version) => migrateData(persisted as AppData, version),
     },

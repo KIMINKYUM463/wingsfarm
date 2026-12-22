@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -14,7 +15,7 @@ const TagsSchema = z.object({
   tips: z.array(z.string()).describe("태그 활용 팁 2~3개"),
 });
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "text");
   if (limited) return limited;
   const client = openaiClient();
@@ -57,4 +58,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "tags", "검색 태그 생성 중 오류가 발생했습니다.");
   }
-}
+});

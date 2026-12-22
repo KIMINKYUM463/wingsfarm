@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { HealthResponse } from "@/app/api/health/route";
 import { Badge, Button, Card, TextInput } from "@/components/ui";
-import { ENV_GROUPS } from "@/lib/envFile";
+import { ENV_GROUPS, SERVER_ONLY_GROUPS } from "@/lib/envFile";
 
 type GroupKey = keyof typeof ENV_GROUPS;
 
@@ -147,7 +147,24 @@ export function ConnectionStatus() {
       {health && (
         <>
           <div className="space-y-4">
-            {SECTIONS.map((section) => {
+            {health.members && (
+              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
+                내 키만 넣고 내 키로만 작동해요. 다른 회원은 볼 수 없어요.
+                <br />
+                쿠팡·스마트스토어 키를 발급할 때는{" "}
+                {health.serverIp ? (
+                  <>
+                    서버 IP <b className="font-mono">{health.serverIp}</b>를 등록하세요.
+                  </>
+                ) : (
+                  "운영자가 알려 준 서버 IP를 등록하세요."
+                )}
+              </p>
+            )}
+            {SECTIONS.map((full) => {
+              const section = health.members
+                ? { ...full, items: full.items.filter((i) => !SERVER_ONLY_GROUPS.has(i.key)) }
+                : full;
               const list = (
                 <ul className="grid items-start gap-2 sm:grid-cols-2">
                   {section.items.map((item) => {
@@ -168,7 +185,9 @@ export function ConnectionStatus() {
                               {item.label}
                             </p>
                             <p className="whitespace-pre-line text-xs text-stone-500">
-                              {item.uses}
+                              {health.members
+                                ? item.uses.replace("이 PC의 IP", "서버 IP")
+                                : item.uses}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
@@ -235,7 +254,12 @@ export function ConnectionStatus() {
               );
             })}
           </div>
-          {health.editable ? (
+          {health.members ? (
+            <p className="mt-3 text-xs leading-relaxed text-stone-500">
+              키는 암호화해서 저장하고, 저장된 키는 화면에 다시 보여주지
+              않습니다.
+            </p>
+          ) : health.editable ? (
             <p className="mt-3 text-xs leading-relaxed text-stone-500">
               입력한 키는 이 PC의{" "}
               <code className="rounded bg-stone-100 px-1">.env.local</code>에

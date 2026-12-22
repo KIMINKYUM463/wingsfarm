@@ -122,8 +122,10 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
   }
 
   /** 폴더 바로 아래 파일 이름 목록 (하위 폴더 제외) */
-  async function list(relDir: string): Promise<string[]> {
-    const names: string[] = [];
+  const list = async (relDir: string) => (await entries(relDir)).filter((item) => !item.folder).map((item) => item.name);
+
+  async function entries(relDir: string): Promise<{ name: string; folder: boolean }[]> {
+    const names: { name: string; folder: boolean }[] = [];
     for (let offset = 0; ; offset += LIST_PAGE) {
       const res = await postJson(`${base}/object/list/${config.bucket}`, {
         prefix: storageKey(relDir),
@@ -136,9 +138,18 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
         await fail('목록', res);
       }
       const page = (await res.json()) as { name: string; id: string | null }[];
-      names.push(...page.filter((item) => item.id !== null).map((item) => fromStorageName(item.name)));
+      names.push(...page.map((item) => ({ name: fromStorageName(item.name), folder: item.id === null })));
       if (page.length < LIST_PAGE) return names;
     }
+  }
+
+  /** 파일 하나 또는 폴더 전체 삭제 (Supabase는 폴더째 지우기가 없어 하나씩 찾아 지운다) */
+  async function removeTree(relPath: string): Promise<void> {
+    for (const item of await entries(relPath)) {
+      const child = `${relPath}/${item.name}`;
+      await (item.folder ? removeTree(child) : remove(child));
+    }
+    await remove(relPath);
   }
 
   /** 브라우저가 Vercel을 거치지 않고 Supabase로 바로 PUT 업로드하는 주소 (Vercel 요청 4.5MB 제한 회피) */
@@ -155,7 +166,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     return { token: new URL(signedUrl).searchParams.get('token') ?? '', signedUrl };
   }
 
-  return { read, write, create, remove, list, signedUploadUrl };
+  return { read, write, create, remove, removeTree, list, signedUploadUrl };
 }
 
 export type SupabaseStorage = ReturnType<typeof createSupabaseStorage>;

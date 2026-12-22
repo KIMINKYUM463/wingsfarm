@@ -1,3 +1,4 @@
+import { env } from "@/server/member/context";
 import OpenAI, { toFile } from "openai";
 import { z } from "zod";
 
@@ -8,7 +9,7 @@ export const OPENAI_IMAGE_MODEL = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2
 export const errorResponse = (message: string, status: number) => Response.json({ error: message }, { status });
 
 export function openaiClient() {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = env("OPENAI_API_KEY");
   return apiKey ? new OpenAI({ apiKey }) : null;
 }
 

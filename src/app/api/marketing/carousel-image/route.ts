@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { z } from "zod";
 import {
@@ -20,7 +21,7 @@ const RequestSchema = z.object({
   artDirection: z.string().max(400).default(""),
 });
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "image");
   if (limited) return limited;
   const client = openaiClient();
@@ -53,4 +54,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "carousel-image", "카드뉴스 이미지 생성 중 오류가 발생했습니다.");
   }
-}
+});

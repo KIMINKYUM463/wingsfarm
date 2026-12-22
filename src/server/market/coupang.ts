@@ -3,18 +3,19 @@
  * 카테고리 추천 → 카테고리 메타(고시정보·필수 구매옵션) → 출고지·반품지 → 상품 생성(자동 승인 요청).
  * 이미지는 쿠팡이 내려받을 수 있는 공개 주소(vendorPath)여야 한다.
  */
+import { env } from '@/server/member/context';
 import type { RegisterInput } from '../../lib/market.ts';
 import { authorization, parseIds, wingConfigured } from '../../lib/server/coupangWing.ts';
 
 const HOST = 'https://api-gateway.coupang.com';
 
-export const coupangProductConfigured = () => wingConfigured() && Boolean(process.env.COUPANG_WING_USER_ID?.trim());
+export const coupangProductConfigured = () => wingConfigured() && Boolean(env('COUPANG_WING_USER_ID')?.trim());
 
 async function wing<T>(method: 'GET' | 'POST', path: string, query = '', body?: unknown): Promise<T> {
   const res = await fetch(`${HOST}${path}${query ? `?${query}` : ''}`, {
     method,
     headers: {
-      Authorization: authorization(method, path, query, process.env.COUPANG_ACCESS_KEY!.trim(), process.env.COUPANG_SECRET_KEY!.trim()),
+      Authorization: authorization(method, path, query, env('COUPANG_ACCESS_KEY')!.trim(), env('COUPANG_SECRET_KEY')!.trim()),
       'Content-Type': 'application/json;charset=UTF-8',
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -29,7 +30,7 @@ async function wing<T>(method: 'GET' | 'POST', path: string, query = '', body?: 
   return json;
 }
 
-const vendorId = () => process.env.COUPANG_VENDOR_ID!.trim();
+const vendorId = () => env('COUPANG_VENDOR_ID')!.trim();
 
 export async function coupangPredictCategory(productName: string) {
   const r = await wing<{ data?: { autoCategorizationPredictionResultType?: string; predictedCategoryId?: string; predictedCategoryName?: string } }>(
@@ -134,7 +135,7 @@ export async function coupangCreateProduct(input: RegisterInput, images: { main:
     returnAddressDetail: addr.returnAddressDetail ?? '',
     returnCharge: input.returnFee,
     outboundShippingPlaceCode: outbound,
-    vendorUserId: process.env.COUPANG_WING_USER_ID!.trim(),
+    vendorUserId: env('COUPANG_WING_USER_ID')!.trim(),
     requested: true,
     items: [
       {

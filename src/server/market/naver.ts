@@ -6,19 +6,23 @@
  * ponytail: 공식 문서 사이트가 자동 접속을 막아 필드는 알려진 v2 상품 등록 형식으로 만들었다.
  * 네이버가 거절하면 그 메시지를 그대로 화면에 보여 준다 — 처음 등록 때 메시지를 보고 맞춘다.
  */
+import { env, memberKey } from '@/server/member/context';
 import bcrypt from 'bcryptjs';
 import type { RegisterInput } from '../../lib/market.ts';
 
 const BASE = 'https://api.commerce.naver.com/external';
 
-export const naverConfigured = () => Boolean(process.env.NAVER_COMMERCE_CLIENT_ID?.trim() && process.env.NAVER_COMMERCE_CLIENT_SECRET?.trim());
+export const naverConfigured = () => Boolean(env('NAVER_COMMERCE_CLIENT_ID')?.trim() && env('NAVER_COMMERCE_CLIENT_SECRET')?.trim());
 
-let token: { value: string; until: number } | null = null;
+/** 회원·애플리케이션마다 따로 */
+const tokens = new Map<string, { value: string; until: number }>();
 
 async function accessToken() {
+  const id = env('NAVER_COMMERCE_CLIENT_ID')!.trim();
+  const key = memberKey(id);
+  const token = tokens.get(key);
   if (token && token.until > Date.now()) return token.value;
-  const id = process.env.NAVER_COMMERCE_CLIENT_ID!.trim();
-  const secret = process.env.NAVER_COMMERCE_CLIENT_SECRET!.trim();
+  const secret = env('NAVER_COMMERCE_CLIENT_SECRET')!.trim();
   const timestamp = String(Date.now());
   const sign = Buffer.from(bcrypt.hashSync(`${id}_${timestamp}`, secret)).toString('base64');
   const res = await fetch(`${BASE}/v1/oauth2/token`, {
@@ -29,8 +33,8 @@ async function accessToken() {
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; message?: string };
   if (!res.ok || !json.access_token) throw new Error(`스마트스토어 로그인 실패: ${json.message ?? res.status} (애플리케이션 ID·시크릿, API 호출 IP 확인)`);
-  token = { value: json.access_token, until: Date.now() + Math.max(60, (json.expires_in ?? 3600) - 300) * 1000 };
-  return token.value;
+  tokens.set(key, { value: json.access_token, until: Date.now() + Math.max(60, (json.expires_in ?? 3600) - 300) * 1000 });
+  return json.access_token;
 }
 
 type NaverError = { message?: string; invalidInputs?: { name?: string; message?: string }[] };

@@ -3,6 +3,7 @@
  */
 
 import 'server-only';
+import { asMember } from '@/server/member/request';
 import { listTemplateGroups } from '@/server/lever/templates/repo';
 import type { TemplateListData, GetTemplatesParams } from '@/features/editor/types';
 
@@ -17,5 +18,5 @@ export async function getTemplates(params?: GetTemplatesParams): Promise<Templat
   if (params?.categoryId) query.set('categoryId', params.categoryId);
   if (params?.part2) query.set('part2', params.part2);
   if (params?.limitPerPart2 !== undefined) query.set('limitPerPart2', String(params.limitPerPart2));
-  return listTemplateGroups(query);
+  return asMember(() => listTemplateGroups(query));
 }

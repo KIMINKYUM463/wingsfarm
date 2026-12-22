@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { z } from "zod";
 import { OPENAI_MODEL, errorResponse, missingKeyResponse, openaiClient, openaiErrorResponse, parseDataUrl } from "@/lib/server/openai";
@@ -8,7 +9,7 @@ const RequestSchema = z.object({
   image: z.string().regex(/^data:image\/(png|jpeg|webp|jpg);base64,/i).max(MAX_IMAGE),
 });
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "text");
   if (limited) return limited;
   const client = openaiClient();
@@ -47,4 +48,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "thumbnails-name", "상품명 분석 중 오류가 발생했습니다.");
   }
-}
+});

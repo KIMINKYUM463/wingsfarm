@@ -7,6 +7,7 @@ const src = pathToFileURL(fileURLToPath(new URL('../src/', import.meta.url))).hr
 
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier === 'server-only') return { url: 'data:text/javascript,', shortCircuit: true }; // Next가 빌드 때만 쓰는 표시
     if (specifier.startsWith('@/')) specifier = src + specifier.slice(2);
     const relative = specifier.startsWith('.') || specifier.startsWith('file:');
     if (relative && !/\.[cm]?[jt]sx?$|\.json$/.test(specifier)) {

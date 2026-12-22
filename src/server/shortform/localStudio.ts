@@ -2,20 +2,22 @@
  * 이 PC에서만: 클로드 코드가 쓰던 Python·Remotion·효과음·배경음악을 호출한다.
  * Vercel에는 Python과 크롬이 없으므로 여기 함수는 바로 건너뛴다.
  */
+import { membersOn } from '@/server/member/context';
 import 'server-only';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { DATA_ROOT } from '@/server/lever/store';
+import { resolveDataPath } from '@/server/lever/store';
 import { ffmpeg } from '@/server/lever/media/ffmpeg';
 import { declickSamples } from '@/server/shortform/declick';
 
 const ROOT = path.join(process.cwd(), 'shortform');
 
 export function isLocalDemo() {
-  return !process.env.VERCEL;
+  // 파이썬·Remotion은 한 PC에서 혼자 쓰는 도구라 회원 웹사이트에서는 웹 엔진만 쓴다
+  return !process.env.VERCEL && !membersOn();
 }
 
 function pythonBin() {
@@ -27,7 +29,7 @@ function pythonBin() {
 }
 
 export function productDir(folder: string) {
-  return path.join(DATA_ROOT, 'files', 'shortform', 'products', folder);
+  return resolveDataPath(path.join('files', 'shortform', 'products', folder));
 }
 
 function remotionCli() {

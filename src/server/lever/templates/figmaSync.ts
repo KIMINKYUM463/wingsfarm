@@ -5,7 +5,7 @@ import { templateImagePath } from '../assets';
 import { hasBakedTemplatePhotos } from '../frames/photoSlots';
 import { walk, type FrameNode } from '../frames/tree';
 import { ApiError, badRequest } from '../http';
-import { getFigmaConfig, updateSettings } from '../settings';
+import { getFigmaConfig, saveFigmaConfig } from '../settings';
 import { loadFile, saveFile } from '../storage';
 import { replaceFigmaTemplates, setBuiltinStatus, type SyncedTemplate } from './repo';
 
@@ -380,13 +380,7 @@ function resolvePlans(options: SyncOptions, fallbackFileKey?: string): FilePlan[
 
 export async function syncFigmaTemplates(options: SyncOptions = {}) {
   if (options.token || options.fileKey) {
-    await updateSettings((s) => ({
-      ...s,
-      figma: {
-        token: options.token || s.figma?.token,
-        fileKey: options.fileKey ? parseFileKey(options.fileKey) : s.figma?.fileKey,
-      },
-    }));
+    await saveFigmaConfig({ token: options.token, fileKey: options.fileKey ? parseFileKey(options.fileKey) : undefined });
   }
   const config = await getFigmaConfig();
   if (!config.token) throw badRequest('Figma 개인 액세스 토큰을 입력해주세요.');

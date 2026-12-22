@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { addDays, type WingOrdersResponse } from "@/lib/coupangWing";
 import { WingError, getWingOrderRows, wingConfigured } from "@/lib/server/coupangWing";
 
@@ -10,7 +11,7 @@ const kstToday = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().s
  * GET /api/coupang/orders?days=7 → 최근 N일(오늘 포함) 들어온 결제완료·상품준비중 주문 표.
  * 받는 분·주소가 들어 있어 서버에 저장하거나 캐시하지 않는다.
  */
-export async function GET(req: Request) {
+export const GET = withMember(async (req: Request) => {
   if (!wingConfigured()) return Response.json({ configured: false } satisfies WingOrdersResponse);
 
   const days = Math.trunc(Number(new URL(req.url).searchParams.get("days") ?? 7));
@@ -26,4 +27,4 @@ export async function GET(req: Request) {
     const error = err instanceof WingError ? err.message : "쿠팡 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
     return Response.json({ configured: true, error } satisfies WingOrdersResponse, { status: 502 });
   }
-}
+});

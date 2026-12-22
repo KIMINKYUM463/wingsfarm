@@ -9,6 +9,8 @@
 import path from 'node:path';
 import { courierCode, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { createSupabaseStorage, supabaseConfig } from '../lever/supabaseStorage.ts';
+import { forEachMember } from '@/server/member/accounts';
+import { dataDir, memberKey, memberPrefix, membersOn } from '@/server/member/context';
 import { localStore, remoteStore, unavailableStore, type StoreBackend } from './store.ts';
 import { acknowledgeWing, getWingSheets, uploadWingInvoices, wingConfigured } from '../../lib/server/coupangWing.ts';
 
@@ -21,11 +23,29 @@ type Store = {
 
 /** Vercel에서만 Supabase를 쓴다 — PC에 Supabase 키를 넣어도 기존 .data 기록이 사라져 보이지 않게 */
 const remoteConfig = process.env.VERCEL ? supabaseConfig() : null;
-const backend: StoreBackend = remoteConfig
-  ? remoteStore(createSupabaseStorage(remoteConfig))
-  : process.env.VERCEL
-    ? unavailableStore
-    : localStore(path.join(process.cwd(), '.data', 'auto-order.json'));
+const remoteStorage = remoteConfig && createSupabaseStorage(remoteConfig);
+function openBackend(): StoreBackend {
+  const prefix = memberPrefix();
+  if (remoteStorage) return remoteStore(remoteStorage, Date.now, prefix && `${prefix}/`);
+  return process.env.VERCEL ? unavailableStore : localStore(path.join(dataDir(), 'auto-order.json'));
+}
+
+/**
+ * 회원마다 따로 두는 실행 상태 (혼자 쓰기면 하나).
+ * held: Vercel에서 작업이 도는 동안의 기록. 잠금을 쥐고 있으므로 다시 읽지 않고 이것을 고쳐 저장한다
+ */
+interface RunState {
+  backend: StoreBackend;
+  held: Store | null;
+  running: string | null;
+}
+const states = new Map<string, RunState>();
+function state(): RunState {
+  const key = memberKey();
+  let st = states.get(key);
+  if (!st) states.set(key, (st = { backend: openBackend(), held: null, running: null }));
+  return st;
+}
 const KEEP_DAYS = 30;
 
 function parse(text: string | null): Store {
@@ -43,10 +63,8 @@ function parse(text: string | null): Store {
   }
 }
 
-/** Vercel에서 작업이 도는 동안의 기록. 잠금을 쥐고 있으므로 다시 읽지 않고 이것을 고쳐 저장한다 */
-let held: Store | null = null;
-
 async function load(): Promise<Store> {
+  const { held, backend } = state();
   if (held) return held;
   const text = backend.read();
   return parse(text instanceof Promise ? await text : text);
@@ -58,6 +76,7 @@ function serialize(s: Store) {
   return JSON.stringify(s, null, 2);
 }
 async function update<T>(fn: (s: Store) => T): Promise<T> {
+  const { held, backend } = state();
   let s = held;
   if (!s) {
     // 로컬은 await 없이 읽고 써야 다른 요청이 끼어들지 않는다
@@ -81,7 +100,7 @@ export async function autoStatus() {
     counts: { new: count('new'), check: count('check') },
     jobs: jobs.slice(0, 300),
     log: s.log.slice(-80).reverse(),
-    running,
+    running: state().running,
     /** Vercel에서 예약이 돌 준비가 안 됐으면 안내 (일반 서버는 없음) */
     setup: process.env.VERCEL
       ? [
@@ -93,7 +112,7 @@ export async function autoStatus() {
 }
 
 /** 작업 밖에서 고칠 때: 여러 서버가 같이 쓰는 저장소면 잠금을 얻고 고친다 */
-const edit = <T>(fn: (s: Store) => T): Promise<T> => (backend.lock ? exclusive('저장', () => update(fn)) : update(fn));
+const edit = <T>(fn: (s: Store) => T): Promise<T> => (state().backend.lock ? exclusive('저장', () => update(fn)) : update(fn));
 
 export function saveSettings(patch: Partial<AutoSettings>) {
   return edit((s) => {
@@ -106,10 +125,11 @@ export function saveSettings(patch: Partial<AutoSettings>) {
   });
 }
 
-let running: string | null = null;
 async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
-  if (running) throw new Error(`이미 '${running}' 작업이 돌고 있어요. 끝난 뒤 다시 눌러 주세요.`);
-  running = name;
+  const st = state();
+  const { backend } = st;
+  if (st.running) throw new Error(`이미 '${st.running}' 작업이 돌고 있어요. 끝난 뒤 다시 눌러 주세요.`);
+  st.running = name;
   let unlock: (() => Promise<void>) | null = null;
   try {
     if (backend.lock) {
@@ -117,11 +137,11 @@ async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
       if (!unlock) throw new Error('다른 작업이 돌고 있어요. 잠시 뒤 다시 눌러 주세요.');
     }
     // 로컬은 기록을 쥐지 않고 매번 파일을 읽는다 (작업 중에 바꾼 설정이 덮이지 않게)
-    if (backend.lock) held = await load();
+    if (backend.lock) st.held = await load();
     return await fn();
   } finally {
-    held = null;
-    running = null;
+    st.held = null;
+    st.running = null;
     // 못 풀어도 작업 결과는 그대로 돌려준다 (잠금은 6분 뒤 저절로 풀림)
     await unlock?.().catch(() => {});
   }
@@ -258,11 +278,14 @@ export async function runDue() {
   });
 }
 
+/** 회원 모드면 회원마다 자기 키·기록으로, 아니면 한 번 */
+export const runAllDue = async () => (membersOn() ? forEachMember(async () => (state().running ? 0 : runDue())) : state().running ? 0 : runDue());
+
 let started = false;
 export function startAutoOrderRunner() {
   if (started) return;
   started = true;
-  const tick = () => void (running ? null : runDue().catch((err) => console.error('[자동 발주 예약]', err)));
+  const tick = () => void runAllDue().catch((err) => console.error('[자동 발주 예약]', err));
   setTimeout(tick, 20_000);
   setInterval(tick, 60_000).unref?.();
 }

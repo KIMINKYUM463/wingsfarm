@@ -1,3 +1,5 @@
+import { saveMemberKeys } from '@/server/member/accounts';
+import { env, membersOn } from '@/server/member/context';
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_COPY_MODEL, isCopyModelId, type CopyModelId, type CopyModelInfo } from '@/shared/constants/copyModels';
@@ -33,8 +35,23 @@ export async function getSecret() {
 
 /** 화면에서 등록한 키 우선, 없으면 .env.local의 GEMINI_API_KEY */
 export async function getGeminiApiKey(): Promise<string | null> {
+  if (membersOn()) return env('GEMINI_API_KEY') || null;
   const { geminiApiKey } = await readSettings();
-  return geminiApiKey || process.env.GEMINI_API_KEY || null;
+  return geminiApiKey || env('GEMINI_API_KEY') || null;
+}
+
+/** 화면에서 넣은 Gemini 키 저장(null이면 삭제). 회원 모드에서는 다른 키와 함께 암호화해 둔다 */
+export async function saveGeminiApiKey(key: string | null) {
+  if (membersOn()) await saveMemberKeys({ GEMINI_API_KEY: key ?? '' });
+  else await updateSettings(({ geminiApiKey: _old, ...rest }) => (key ? { ...rest, geminiApiKey: key } : rest));
+}
+
+export async function saveFigmaConfig(next: Partial<FigmaConfig>) {
+  if (membersOn()) {
+    await saveMemberKeys({ ...(next.token && { FIGMA_ACCESS_TOKEN: next.token }), ...(next.fileKey && { FIGMA_FILE_ID: next.fileKey }) });
+  } else {
+    await updateSettings((s) => ({ ...s, figma: { token: next.token || s.figma?.token, fileKey: next.fileKey || s.figma?.fileKey } }));
+  }
 }
 
 export const maskKey = (key: string) =>
@@ -52,14 +69,14 @@ export async function getCopyModel(): Promise<CopyModelId> {
 }
 
 export async function getCopyModelInfo(): Promise<CopyModelInfo> {
-  return { model: await getCopyModel(), openaiReady: Boolean(process.env.OPENAI_API_KEY) };
+  return { model: await getCopyModel(), openaiReady: Boolean(env('OPENAI_API_KEY')) };
 }
 
 /** 화면 등록값 우선, 없으면 FIGMA_ACCESS_TOKEN / FIGMA_FILE_ID 환경 변수 */
 export async function getFigmaConfig(): Promise<Partial<FigmaConfig>> {
   const { figma } = await readSettings();
   return {
-    token: figma?.token || process.env.FIGMA_ACCESS_TOKEN || '',
-    fileKey: figma?.fileKey || process.env.FIGMA_FILE_ID || '',
+    token: figma?.token || env('FIGMA_ACCESS_TOKEN') || '',
+    fileKey: figma?.fileKey || env('FIGMA_FILE_ID') || '',
   };
 }

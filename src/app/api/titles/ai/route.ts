@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { rateLimit } from "@/lib/server/rateLimit";
 import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
@@ -11,7 +12,7 @@ const RequestSchema = z.object({
   note: z.string().max(500).default(""),
 });
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "text");
   if (limited) return limited;
   const client = openaiClient();
@@ -36,4 +37,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "titles-ai", "상품명 생성 중 오류가 발생했습니다.");
   }
-}
+});

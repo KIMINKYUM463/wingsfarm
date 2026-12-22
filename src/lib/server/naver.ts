@@ -1,3 +1,4 @@
+import { env } from "@/server/member/context";
 import { createHmac } from "node:crypto";
 import { toDateKey } from "@/lib/format";
 
@@ -57,12 +58,12 @@ export interface SearchAdCredentials {
 }
 
 export function openApiCredentials(): OpenApiCredentials | null {
-  const { NAVER_CLIENT_ID: id, NAVER_CLIENT_SECRET: secret } = process.env;
+  const [id, secret] = [env("NAVER_CLIENT_ID"), env("NAVER_CLIENT_SECRET")];
   return id && secret ? { id, secret } : null;
 }
 
 export function searchAdCredentials(): SearchAdCredentials | null {
-  const { NAVER_AD_API_KEY: apiKey, NAVER_AD_SECRET_KEY: secretKey, NAVER_AD_CUSTOMER_ID: customerId } = process.env;
+  const [apiKey, secretKey, customerId] = [env("NAVER_AD_API_KEY"), env("NAVER_AD_SECRET_KEY"), env("NAVER_AD_CUSTOMER_ID")];
   return apiKey && secretKey && customerId ? { apiKey, secretKey, customerId } : null;
 }
 

@@ -1,0 +1,138 @@
+/**
+ * 회원 명부 — 저장소의 `accounts/<id>.json` 한 사람당 한 파일. id는 이메일에서 만든 고정값.
+ * 비밀번호는 scrypt 해시로, API 키는 APP_SECRET으로 암호화해(AES-256-GCM) 저장한다.
+ */
+import 'server-only';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { createData, listFiles, readJson, removeTree, updateJson } from '@/server/lever/store';
+import { dataDir, memberId, refreshKeys, runAsMember, runAsSystem } from './context';
+import { deriveKey, readSession } from './session';
+
+export interface Account {
+  id: string;
+  email: string;
+  salt: string;
+  hash: string;
+  version: string;
+  createdAt: string;
+  keys?: string;
+}
+
+export class AccountError extends Error {}
+
+const fileOf = (id: string) => `accounts/${id}.json`;
+export const accountId = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 32);
+
+const hashPassword = (password: string, salt: string) =>
+  new Promise<Buffer>((resolve, reject) =>
+    scrypt(password.normalize('NFKC'), salt, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
+  );
+
+async function newPassword(password: string) {
+  if (password.length < 10 || password.length > 200) throw new AccountError('비밀번호는 10자 이상으로 정해 주세요.');
+  const salt = randomBytes(16).toString('hex');
+  return { salt, hash: (await hashPassword(password, salt)).toString('hex'), version: randomBytes(8).toString('hex') };
+}
+
+/* ---------- 키 암호화 (회원 id를 함께 묶어, 다른 회원 파일로 옮겨 붙이면 풀리지 않는다) ---------- */
+export function encryptKeys(id: string, keys: Record<string, string>) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', deriveKey('member-keys'), iv).setAAD(Buffer.from(id));
+  const data = Buffer.concat([cipher.update(JSON.stringify(keys), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString('base64');
+}
+export function decryptKeys(id: string, text: string | undefined): Record<string, string> {
+  if (!text) return {};
+  const raw = Buffer.from(text, 'base64');
+  const decipher = createDecipheriv('aes-256-gcm', deriveKey('member-keys'), raw.subarray(0, 12), { authTagLength: 16 }).setAAD(Buffer.from(id));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8')) as Record<string, string>;
+}
+
+/* ---------- 명부 ---------- */
+const readAccount = (id: string) => runAsSystem(() => readJson<Account | null>(fileOf(id), null));
+
+const patchAccount = (id: string, patch: (a: Account) => Account) =>
+  runAsSystem(() =>
+    updateJson<Account | null>(fileOf(id), null, (a) => {
+      if (!a) throw new AccountError('없는 회원이에요.');
+      return patch(a);
+    }),
+  );
+
+export async function signUp(email: string, password: string): Promise<Account> {
+  const clean = email.trim().toLowerCase();
+  if (clean.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new AccountError('이메일 주소를 확인해 주세요.');
+  const id = accountId(clean);
+  const account: Account = { id, email: clean, ...(await newPassword(password)), createdAt: new Date().toISOString() };
+  // 같은 이메일로 동시에 가입해도 한 명만 만들어진다
+  if (!(await runAsSystem(() => createData(fileOf(id), JSON.stringify(account))))) throw new AccountError('이미 가입한 이메일이에요.');
+  return account;
+}
+
+export async function checkLogin(email: string, password: string): Promise<Account | null> {
+  const account = await readAccount(accountId(email));
+  // 없는 이메일도 같은 시간이 걸리게 해서 가입 여부가 드러나지 않게 한다
+  const actual = await hashPassword(password.slice(0, 200), account?.salt ?? 'x');
+  return account && timingSafeEqual(actual, Buffer.from(account.hash, 'hex')) ? account : null;
+}
+
+/** 쿠키 → 회원. 비밀번호를 바꿨거나 탈퇴했으면 null */
+export async function openSession(token: string | undefined): Promise<Account | null> {
+  const s = readSession(token);
+  const account = s && (await readAccount(s.id));
+  return account && account.version === s.version ? account : null;
+}
+
+export async function setPassword(id: string, password: string): Promise<Account> {
+  const next = await newPassword(password);
+  return (await patchAccount(id, (a) => ({ ...a, ...next })))!;
+}
+
+/** 지금 회원의 키를 바꾼다. 빈 값('')이면 지운다 */
+export async function saveMemberKeys(patch: Record<string, string>) {
+  const id = memberId();
+  if (!id) throw new AccountError('로그인이 필요합니다.');
+  let keys: Record<string, string> = {};
+  await patchAccount(id, (a) => {
+    keys = Object.fromEntries(Object.entries({ ...decryptKeys(id, a.keys), ...patch }).filter(([, v]) => v));
+    return { ...a, keys: encryptKeys(id, keys) };
+  });
+  refreshKeys(keys);
+}
+
+export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn);
+
+export async function listAccounts(): Promise<Account[]> {
+  const names = await runAsSystem(() => listFiles('accounts'));
+  const list = await Promise.all(names.filter((n) => /^[0-9a-f]{32}\.json$/.test(n)).map((n) => readAccount(n.slice(0, -5))));
+  return list.filter((a): a is Account => a !== null);
+}
+
+/** 탈퇴: 명부를 먼저 지워 로그인을 끊고, 그 회원의 자료를 모두 지운다 */
+export async function deleteAccount(id: string) {
+  if (!/^[0-9a-f]{32}$/.test(id)) throw new AccountError('없는 회원이에요.');
+  await runAsSystem(async () => {
+    await removeTree(fileOf(id));
+    await removeTree(`members/${id}`);
+  });
+  if (!process.env.VERCEL) await rm(runAsMember(id, {}, dataDir), { recursive: true, force: true });
+}
+
+/** 예약 실행용: 회원마다 자기 키·자기 저장소로 한 번씩. 한 명이 실패해도 나머지는 계속 */
+export async function forEachMember(fn: () => Promise<unknown>) {
+  // ponytail: 5명씩 순서대로. 회원이 수백 명이 되면 작업 대기열로 나눈다
+  const accounts = await listAccounts();
+  for (let i = 0; i < accounts.length; i += 5) {
+    await Promise.all(
+      accounts.slice(i, i + 5).map(async (a) => {
+        try {
+          await asAccount(a, fn);
+        } catch (err) {
+          console.error(`[회원 ${a.id.slice(0, 8)} 예약]`, err instanceof Error ? err.message : err);
+        }
+      }),
+    );
+  }
+}

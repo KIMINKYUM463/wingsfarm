@@ -133,7 +133,13 @@ export const withServerAction = <TInput extends readonly unknown[], TOutput>(
         }
       }
 
-      return await action(...args);
+      const { asMember, NotSignedIn } = await import('@/server/member/request');
+      try {
+        return await asMember(() => action(...args));
+      } catch (error) {
+        if (error instanceof NotSignedIn) throw new CustomError(401, error.message);
+        throw error;
+      }
     } catch (error) {
       // Next.js 내부 에러(redirect, notFound)는 그대로 rethrow
       if (isNextjsInternalError(error)) {

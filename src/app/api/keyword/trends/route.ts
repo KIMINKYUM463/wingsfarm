@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import type { NextRequest } from "next/server";
 import { normalizeKeyword, type KeywordTrends } from "@/lib/keyword";
 import { completedMonthsRange, datalabKeywords, errorMessage, openApiCredentials } from "@/lib/server/naver";
@@ -19,7 +20,7 @@ function toShape(data: { period: string; ratio: number }[], monthStarts: string[
   return peak > 0 ? values.map((v) => (v / peak) * 100) : null;
 }
 
-export async function GET(req: NextRequest) {
+export const GET = withMember(async (req: NextRequest) => {
   const keywords = [...new Set(req.nextUrl.searchParams.getAll("k").map(normalizeKeyword).filter(Boolean))].slice(0, MAX_KEYWORDS);
   if (keywords.length === 0) return Response.json({ error: "키워드가 없습니다." }, { status: 400 });
 
@@ -51,4 +52,4 @@ export async function GET(req: NextRequest) {
     error,
   };
   return Response.json(result);
-}
+});

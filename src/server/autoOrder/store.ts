@@ -14,8 +14,6 @@ export interface StoreBackend {
   lock?(): Promise<(() => Promise<void>) | null>;
 }
 
-const NAME = 'auto-order.json';
-const LOCK = 'auto-order.lock';
 /** 함수 최대 실행 시간(300초)보다 길어야 한다 — 이보다 오래된 잠금은 중간에 죽은 작업이 남긴 것 */
 export const LOCK_STALE_MS = 6 * 60_000;
 
@@ -32,7 +30,9 @@ export function localStore(file: string): StoreBackend {
   };
 }
 
-export function remoteStore(storage: Pick<SupabaseStorage, 'read' | 'write' | 'create' | 'remove'>, now = Date.now): StoreBackend {
+export function remoteStore(storage: Pick<SupabaseStorage, 'read' | 'write' | 'create' | 'remove'>, now = Date.now, dir = ''): StoreBackend {
+  const NAME = `${dir}auto-order.json`;
+  const LOCK = `${dir}auto-order.lock`;
   return {
     read: async () => (await storage.read(NAME))?.toString('utf8') ?? null,
     write: (text) => storage.write(NAME, text),

@@ -1,9 +1,10 @@
 import { errorResponse } from "@/lib/server/openai";
+import { memberId } from "@/server/member/context";
 
 export type AiUsage = "text" | "image";
 
 /**
- * IP별 AI 호출 횟수 제한 (서버 메모리 기준 · 서버 1대 운영 가정).
+ * 회원별(혼자 쓰기면 IP별) AI 호출 횟수 제한 (서버 메모리 기준 · 서버 1대 운영 가정).
  * 여러 대로 늘리면 Redis 같은 공용 저장소로 바꿔야 한다.
  */
 const RULES: Record<AiUsage, { limit: number; windowMs: number; label: string }> = {
@@ -14,14 +15,14 @@ const RULES: Record<AiUsage, { limit: number; windowMs: number; label: string }>
 const hits = new Map<string, number[]>();
 const MAX_KEYS = 5_000;
 
-function clientIp(request: Request) {
+export function clientIp(request: Request) {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
 }
 
 /** 한도를 넘으면 429 응답을, 아니면 null을 돌려준다 */
 export function rateLimit(request: Request, usage: AiUsage): Response | null {
   const rule = RULES[usage];
-  const key = `${usage}:${clientIp(request)}`;
+  const key = `${usage}:${memberId() ?? clientIp(request)}`;
   const now = Date.now();
   const recent = (hits.get(key) ?? []).filter((t) => now - t < rule.windowMs);
 
@@ -38,4 +39,13 @@ export function rateLimit(request: Request, usage: AiUsage): Response | null {
   if (!hits.has(key) && hits.size >= MAX_KEYS) hits.delete(hits.keys().next().value!);
   hits.set(key, [...recent, now]);
   return null;
+}
+
+/** 로그인·가입 시도 횟수 제한. 한도를 넘으면 true (이번 시도도 센다) */
+export function tooMany(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (!hits.has(key) && hits.size >= MAX_KEYS) hits.delete(hits.keys().next().value!);
+  hits.set(key, [...recent, now].slice(-limit - 1));
+  return recent.length >= limit;
 }

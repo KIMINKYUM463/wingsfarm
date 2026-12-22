@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { addDays, type WingSalesResponse } from "@/lib/coupangWing";
 import { WingError, getWingSales, wingConfigured } from "@/lib/server/coupangWing";
 
@@ -8,7 +9,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const kstToday = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 /** GET /api/coupang/sales?from=2026-10-01&to=2026-10-14 → 주문일 기준 쿠팡 매출 합계 (개인정보 없이 합계만) */
-export async function GET(req: Request) {
+export const GET = withMember(async (req: Request) => {
   if (!wingConfigured()) return Response.json({ configured: false } satisfies WingSalesResponse);
 
   const params = new URL(req.url).searchParams;
@@ -27,4 +28,4 @@ export async function GET(req: Request) {
     console.error("[coupang/sales]", err);
     return fail(err instanceof WingError ? err.message : "쿠팡 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.", 502);
   }
-}
+});

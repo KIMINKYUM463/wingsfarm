@@ -1,3 +1,4 @@
+import { withMember } from "@/server/member/request";
 import { z } from "zod";
 import { zodTextFormat } from "openai/helpers/zod";
 import { rateLimit } from "@/lib/server/rateLimit";
@@ -37,7 +38,7 @@ const SYSTEM = `당신은 쿠팡 광고 키워드 심사자입니다. 상품명�
 - 품목과 검색 의도가 분명히 다른 단어만 unrelated true입니다. 예: 마늘 상품의 '김치'.
 - reason은 한 문장으로, 왜 관련인지 또는 왜 광고비를 빼야 하는지 적습니다.`;
 
-export async function POST(request: Request) {
+export const POST = withMember(async (request: Request) => {
   const limited = rateLimit(request, "text");
   if (limited) return limited;
   const client = openaiClient();
@@ -64,4 +65,4 @@ export async function POST(request: Request) {
   } catch (err) {
     return openaiErrorResponse(err, "ads-irrelevant", "키워드 연관 분석 중 오류가 발생했습니다.");
   }
-}
+});

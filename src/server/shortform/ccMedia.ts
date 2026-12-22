@@ -5,6 +5,8 @@
  * - 표준 유튜브 라이선스·미확인 영상은 절대 받지 않음
  * - 영상에 출처(attribution) 필수
  */
+import { fetchPublic } from '@/server/member/fetchPublic';
+import { childEnv, env, shortformProductsDir } from '@/server/member/context';
 import 'server-only';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -37,14 +39,14 @@ export type CcHit = {
 
 function youtubeKey() {
   return (
-    process.env.YOUTUBE_API_KEY?.trim() ||
-    process.env.GOOGLE_API_KEY?.trim() ||
+    env('YOUTUBE_API_KEY')?.trim() ||
+    env('GOOGLE_API_KEY')?.trim() ||
     ''
   );
 }
 
 function serpKey() {
-  return process.env.SERPAPI_API_KEY?.trim() || '';
+  return env('SERPAPI_API_KEY')?.trim() || '';
 }
 
 export function hasCcSearch() {
@@ -272,7 +274,7 @@ export async function fetchCcClipForShot(opts: {
       `CC 선정: ${pick.reason} · ${pick.videoId} @${pick.startSec}s (${clipSec}초)`,
     );
 
-    const dir = path.join(process.cwd(), 'shortform', 'products', opts.productFolder, '_clips');
+    const dir = path.join(shortformProductsDir(), opts.productFolder, '_clips');
     await mkdir(dir, { recursive: true });
     const out = path.join(
       dir,
@@ -310,7 +312,7 @@ async function downloadAndCutCc(opts: {
   outPath: string;
 }): Promise<{ path: string; attribution: string } | null> {
   const meta = await assertYoutubeCc(opts.videoId);
-  const tmpDir = path.join(process.cwd(), 'shortform', 'products', opts.folder, '_cc_tmp');
+  const tmpDir = path.join(shortformProductsDir(), opts.folder, '_cc_tmp');
   await mkdir(tmpDir, { recursive: true });
   const outTpl = path.join(tmpDir, `${opts.videoId}_full.%(ext)s`);
 
@@ -628,7 +630,7 @@ function ffmpegBin() {
 
 function run(cmd: string, args: string[], cwd?: string) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, windowsHide: true, env: process.env });
+    const child = spawn(cmd, args, { cwd, windowsHide: true, env: childEnv() });
     let err = '';
     child.stderr.on('data', (b: Buffer) => {
       err += b.toString('utf8');
@@ -648,7 +650,7 @@ export async function importYoutubeCcToProduct(opts: {
   shot?: string;
 }): Promise<ProductAsset> {
   const meta = await assertYoutubeCc(opts.videoId);
-  const tmpDir = path.join(process.cwd(), 'shortform', 'products', opts.folder, '_cc_tmp');
+  const tmpDir = path.join(shortformProductsDir(), opts.folder, '_cc_tmp');
   await mkdir(tmpDir, { recursive: true });
   const outMp4 = path.join(tmpDir, `${opts.videoId}_clip.mp4`);
   const outTpl = path.join(tmpDir, `${opts.videoId}_raw.%(ext)s`);
@@ -708,18 +710,11 @@ export async function importGoogleCcImageToProduct(opts: {
   attribution: string;
   shot?: string;
 }): Promise<ProductAsset> {
-  const res = await fetch(opts.imageUrl, {
-    signal: AbortSignal.timeout(30_000),
-    headers: { 'User-Agent': 'WingsFarmShortform/1.0' },
-    redirect: 'follow',
-  });
-  if (!res.ok) throw new Error('이미지를 받지 못했어요');
-  const ctype = (res.headers.get('content-type') || '').toLowerCase();
+  // 주소는 화면이 보낸 값이라 서버 내부망으로 향하지 못하게 막고 받는다
+  const { type: ctype, data: buf } = await fetchPublic(opts.imageUrl, 15 * 1024 * 1024);
   if (!ctype.includes('image') && !/\.(jpe?g|png|webp)(\?|$)/i.test(opts.imageUrl)) {
     throw new Error('이미지 파일이 아니에요');
   }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > 15 * 1024 * 1024) throw new Error('이미지가 너무 커요');
   const ext = ctype.includes('png') ? '.png' : ctype.includes('webp') ? '.webp' : '.jpg';
   return addProductAssetFromBuffer({
     folder: opts.folder,

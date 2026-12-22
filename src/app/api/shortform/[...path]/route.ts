@@ -1,3 +1,4 @@
+import { withMember } from '@/server/member/request';
 import { NextResponse } from 'next/server';
 import { shortformCall } from '@/server/shortform/engine';
 
@@ -19,7 +20,7 @@ async function run(method: string, params: Record<string, unknown> = {}) {
   return NextResponse.json(res.result);
 }
 
-export async function GET(_req: Request, ctx: RouteContext<'/api/shortform/[...path]'>) {
+export const GET = withMember(async (_req: Request, ctx: RouteContext<'/api/shortform/[...path]'>) => {
   const parts = (await ctx.params).path;
   const head = parts[0] ?? '';
   try {
@@ -40,7 +41,7 @@ export async function GET(_req: Request, ctx: RouteContext<'/api/shortform/[...p
       { status: 500 },
     );
   }
-}
+});
 
 const POST_MAP: Record<string, string> = {
   product: 'product',
@@ -61,7 +62,7 @@ const POST_MAP: Record<string, string> = {
   cc_import: 'cc_import',
 };
 
-export async function POST(req: Request, ctx: RouteContext<'/api/shortform/[...path]'>) {
+export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/shortform/[...path]'>) => {
   const parts = (await ctx.params).path;
   const head = parts[0] ?? '';
   const sub = parts[1];
@@ -87,4 +88,4 @@ export async function POST(req: Request, ctx: RouteContext<'/api/shortform/[...p
       { status: 500 },
     );
   }
-}
+});

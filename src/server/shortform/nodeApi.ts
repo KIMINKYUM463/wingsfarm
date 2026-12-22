@@ -2,6 +2,7 @@
  * 숏폼 웹형(Node) API — Vercel 등에서 Python 없이 bootstrap·상품·초안·렌더까지 처리한다.
  * 렌더는 사진만 모드(OpenAI TTS + ffmpeg-static). AI 장면·Remotion은 이후 확장.
  */
+import { dataDir, env, membersOn } from '@/server/member/context';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chatEdit, cloneDraft, draftFields, hookVariants, lintTexts, postPack } from '@/server/shortform/copywriter';
@@ -72,7 +73,7 @@ const MOODS = ['밝은', '경쾌한', '잔잔한', '시장활기', '없음'];
 /** 웹(Node) 엔진이 기본. 예전 Python 스튜디오 엔진은 SHORTFORM_ENGINE=python 일 때만 쓴다
  * (Python 엔진에는 농부 소개·UCC·CC 영상이 없고 상품·작업 목록도 따로 저장된다). */
 export function isShortformServerless(): boolean {
-  return Boolean(process.env.VERCEL) || process.env.SHORTFORM_ENGINE !== 'python';
+  return Boolean(process.env.VERCEL) || membersOn() || process.env.SHORTFORM_ENGINE !== 'python';
 }
 
 function shortformRoot() {
@@ -134,6 +135,9 @@ function attachTemplateSamples(
   return templates;
 }
 
+/** 내가 추가한 참고 영상 목록 (회원별) */
+const userRefsFile = () => (membersOn() ? path.join(dataDir(), 'user_refs.json') : path.join(studioRoot(), 'data', 'user_refs.json'));
+
 function loadReferences() {
   const raw = readJsonFile<{
     collected?: string;
@@ -159,7 +163,7 @@ function loadReferences() {
   });
 
   for (const rel of ['user_refs.json', 'refs_auto.json'] as const) {
-    const filePath = path.join(studioRoot(), 'data', rel);
+    const filePath = rel === 'user_refs.json' ? userRefsFile() : path.join(studioRoot(), 'data', rel);
     const extra = readJsonFile<Array<Record<string, unknown>>>(filePath, []);
     const seen = new Set(items.map((r) => String(r.id ?? '')));
     for (const r of extra) {
@@ -185,6 +189,7 @@ function loadAnalysis(id: string) {
 
 /** 로컬 shortform/products 도 있으면 합친다(개발 편의). 배포는 웹 저장소만. */
 function loadDiskProducts() {
+  if (membersOn()) return []; // 회원 구분이 없는 폴더
   const productsDir = path.join(shortformRoot(), 'products');
   if (!existsSync(productsDir)) return [];
   const PHOTO_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
@@ -255,14 +260,14 @@ export async function handleShortformNode(
             moods: MOODS,
             voices: VOICES,
             keys: {
-              fal: Boolean(process.env.FAL_KEY),
+              fal: Boolean(env('FAL_KEY')),
               replicate: Boolean(replicateToken()),
-              openai: Boolean(process.env.OPENAI_API_KEY),
-              pexels: Boolean(process.env.PEXELS_API_KEY),
+              openai: Boolean(env('OPENAI_API_KEY')),
+              pexels: Boolean(env('PEXELS_API_KEY')),
               gemini: Boolean(geminiApiKey()),
               aiScene: hasAiSceneProvider(),
               serpapi: hasSerpApi(),
-              youtubeCc: Boolean(process.env.YOUTUBE_API_KEY || process.env.GOOGLE_API_KEY),
+              youtubeCc: Boolean(env('YOUTUBE_API_KEY') || env('GOOGLE_API_KEY')),
               ccSearch: hasCcSearch(),
             },
             deployHost: Boolean(process.env.VERCEL),
@@ -588,7 +593,7 @@ export async function handleShortformNode(
         try {
           const refs = loadReferences();
           if (!refs.items.some((r) => String(r.id) === vid)) {
-            const userPath = path.join(studioRoot(), 'data', 'user_refs.json');
+            const userPath = userRefsFile();
             const list = readJsonFile<Array<Record<string, unknown>>>(userPath, []);
             if (!list.some((r) => String(r.id) === vid)) {
               list.push({
