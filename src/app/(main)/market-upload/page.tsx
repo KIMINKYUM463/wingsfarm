@@ -82,6 +82,8 @@ const NEED: Record<"coupang" | "naver", Need[]> = {
     "deliveryFee",
     "returnFee",
     "shipDays",
+    "main",
+    "detail",
   ],
   naver: [
     "name",
@@ -184,7 +186,7 @@ function CoupangNextSteps({ id }: { id: string }) {
       <p>
         <b>⏸️ 아직 판매 중이 아니에요.</b>
         <br />
-        사진 없이 임시저장만 된 상태예요.
+        대표 이미지와 상세페이지까지 넣어 임시저장된 상태예요.
       </p>
       <div>
         <b>📌 쿠팡 윙에서 마무리하는 방법</b>
@@ -207,7 +209,7 @@ function CoupangNextSteps({ id }: { id: string }) {
               {copied ? "복사됨 ✓" : "번호 복사"}
             </button>
           </li>
-          <li>상품을 열어 대표 이미지와 상세페이지 사진 넣기</li>
+          <li>상품을 열어 추가 이미지 넣기 (최대 9장)</li>
           <li>전체 내용을 확인하고 승인 요청하기</li>
         </ol>
       </div>
@@ -391,8 +393,8 @@ export default function MarketUploadPage() {
     f.count < 1 && "개수",
     markets.coupang && f.shipDays < 1 && "출고일",
     f.stock < 1 && "재고",
-    need("main") && !main.length && "대표 이미지",
-    need("detail") && !detail.length && "상세페이지 이미지",
+    !main.length && "대표 이미지",
+    !detail.length && "상세페이지 이미지",
     markets.coupang && !coupangCat && "쿠팡 카테고리",
     markets.naver && !naverCat && "스마트스토어 카테고리",
   ].filter((x): x is string => Boolean(x));
@@ -422,11 +424,9 @@ export default function MarketUploadPage() {
           .filter(Boolean)
           .join(","),
       );
-      if (markets.naver) {
-        main.slice(0, 1).forEach((x) => form.append("main", x));
-        extra.forEach((x) => form.append("extra", x));
-        detail.forEach((x) => form.append("detail", x));
-      }
+      main.slice(0, 1).forEach((x) => form.append("main", x));
+      if (markets.naver) extra.forEach((x) => form.append("extra", x));
+      detail.forEach((x) => form.append("detail", x));
       const r = await fetch("/api/market", { method: "POST", body: form });
       const j = (await r.json()) as {
         results?: MarketResult[];
@@ -442,7 +442,7 @@ export default function MarketUploadPage() {
     <>
       <PageHeader
         title="마켓 상품 등록"
-        description="상품 정보와 가격을 한 번 넣으면 쿠팡에는 임시저장, 스마트스토어에는 바로 등록돼요. 빨간 필수 표시는 고른 마켓의 상품등록 화면에서 꼭 넣어야 하는 항목과 같아요."
+        description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡에는 임시저장, 스마트스토어에는 바로 등록돼요. 빨간 필수 표시는 고른 마켓의 상품등록 화면에서 꼭 넣어야 하는 항목과 같아요."
       />
 
       <Card title="어디에 올릴까요?" className="mb-5">
@@ -480,14 +480,14 @@ export default function MarketUploadPage() {
             "쿠팡: 설정 → 연결 상태에 쿠팡 윙 Open API 키와 윙 로그인 아이디가 필요해요. "}
           {!st.naver && "스마트스토어: 커머스API 키가 필요해요. "}
           {!st.images &&
-            "쿠팡 임시저장: Supabase 저장소 또는 스마트스토어 키가 필요해요."}
+            "쿠팡에 사진을 넣으려면 Supabase 저장소 또는 스마트스토어 키가 필요해요."}
         </Notice>
       )}
 
       {Object.keys(prep).length > 0 && (
         <Card title="🪄 상세페이지에서 자동으로 채웠어요" className="mb-5">
           <ul className="flex flex-wrap gap-2 text-sm">
-            {PREP_STEPS.filter((k) => prep[k] && (markets.naver || !k.endsWith("이미지"))).map((k) => (
+            {PREP_STEPS.filter((k) => prep[k]).map((k) => (
               <li key={k}>
                 <Badge
                   tone={
@@ -649,18 +649,7 @@ export default function MarketUploadPage() {
                 공통: JPG·PNG, 한 장 10MB 이하. 대표 이미지는 흰 배경에 상품이 화면의 80% 이상 차게, 글자·워터마크·테두리는 넣지 않는 게 좋아요 (검색 노출 제한 사유).
               </p>
             </div>
-            {markets.coupang && (
-              <Notice tone="info" className="mb-4">
-                <b>쿠팡 사진은 쿠팡 윙에서 직접 올려요.</b>
-                <br />
-                여기서 올리면 사진 없이 임시저장돼요.
-                <br />
-                윙 상품목록에서 그 상품을 열어 사진을 넣고 승인 요청하세요.
-              </Notice>
-            )}
-            {markets.naver && (
             <div className="space-y-4">
-              {markets.coupang && <p className="text-sm text-stone-600">아래 사진은 스마트스토어에만 올라가요.</p>}
               <ImagePick
                 required={need("main")}
                 label="대표 이미지 (썸네일, 정사각형 500px 이상)"
@@ -679,17 +668,28 @@ export default function MarketUploadPage() {
                     : "🎨 이 사진으로 AI 썸네일 만들기 (이미지 생성 비용 발생)"}
                 </Button>
               )}
-              <ImagePick
-                label="추가 이미지 (선택, 최대 9장)"
-                hint="다른 각도 사진"
-                multiple
-                files={extra}
-                onChange={setExtra}
-              />
-              <DetailPhotoPicker
-                room={9 - extra.length}
-                onPick={(files) => setExtra((x) => [...x, ...files].slice(0, 9))}
-              />
+              {markets.coupang && (
+                <Notice tone="info">
+                  <b>쿠팡 추가 이미지(최대 9장)는 쿠팡 윙에서 직접 넣어요.</b>
+                  <br />
+                  대표 이미지와 상세페이지는 여기서 바로 들어가요.
+                </Notice>
+              )}
+              {markets.naver && (
+                <>
+                  <ImagePick
+                    label={`${markets.coupang ? "스마트스토어 " : ""}추가 이미지 (선택, 최대 9장)`}
+                    hint="다른 각도 사진"
+                    multiple
+                    files={extra}
+                    onChange={setExtra}
+                  />
+                  <DetailPhotoPicker
+                    room={9 - extra.length}
+                    onPick={(files) => setExtra((x) => [...x, ...files].slice(0, 9))}
+                  />
+                </>
+              )}
               <ImagePick
                 required={need("detail")}
                 label="상세페이지 이미지 (위에서부터 순서대로)"
@@ -699,7 +699,6 @@ export default function MarketUploadPage() {
                 onChange={setDetail}
               />
             </div>
-            )}
           </Card>
 
           <Card title="3. 카테고리">

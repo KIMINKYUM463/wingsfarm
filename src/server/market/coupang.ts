@@ -1,7 +1,8 @@
 /**
  * 쿠팡 상품 등록 (developers.coupang.com → 상품 API → 상품 생성).
  * 카테고리 추천 → 카테고리 메타(고시정보·필수 구매옵션) → 출고지·반품지 → 상품 임시저장.
- * 사진은 판매자가 쿠팡 윙에서 직접 올리고 승인 요청한다. 대표 이미지 자리에는 준비 중 그림만 넣는다(API 필수 항목).
+ * 대표 이미지와 상세페이지는 여기서 넣고, 추가 이미지(최대 9장)는 판매자가 쿠팡 윙에서 직접 올린 뒤 승인 요청한다.
+ * 이미지는 쿠팡이 내려받을 수 있는 공개 주소(vendorPath)여야 한다.
  */
 import { env } from '@/server/member/context';
 import type { RegisterInput } from '../../lib/market.ts';
@@ -106,7 +107,7 @@ export function attributesFor(meta: Meta, input: RegisterInput) {
 
 const kstDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-export async function coupangCreateProduct(input: RegisterInput, placeholderUrl: string) {
+export async function coupangCreateProduct(input: RegisterInput, images: { main: string; detail: string[] }) {
   const [meta, outbound, ret] = await Promise.all([categoryMeta(input.coupangCategory), shippingPlace(), returnCenter()]);
   const addr = ret.placeAddresses?.[0] ?? {};
   const free = input.deliveryFee <= 0;
@@ -136,7 +137,7 @@ export async function coupangCreateProduct(input: RegisterInput, placeholderUrl:
     returnCharge: input.returnFee,
     outboundShippingPlaceCode: outbound,
     vendorUserId: env('COUPANG_WING_USER_ID')!.trim(),
-    requested: false, // 임시저장 — 준비 중 그림으로 판매되지 않게 승인 요청은 윙에서 한다
+    requested: false, // 임시저장 — 추가 이미지를 넣고 내용을 확인한 뒤 윙에서 승인 요청한다
     items: [
       {
         itemName: input.optionName || input.name,
@@ -157,13 +158,13 @@ export async function coupangCreateProduct(input: RegisterInput, placeholderUrl:
         emptyBarcodeReason: '농산물로 바코드 없음',
         certifications: [{ certificationType: 'NOT_REQUIRED', certificationCode: '' }],
         searchTags: input.tags,
-        images: [{ imageOrder: 0, imageType: 'REPRESENTATION', vendorPath: placeholderUrl }],
+        images: [{ imageOrder: 0, imageType: 'REPRESENTATION', vendorPath: images.main }],
         notices: noticesFor(meta, input),
         attributes: attributesFor(meta, input),
         contents: [
           {
             contentsType: 'TEXT',
-            contentDetails: [{ content: '<html><div>상세페이지 준비 중</div></html>', detailType: 'TEXT' }],
+            contentDetails: [{ content: `<html><div>${images.detail.map((u) => `<img src="${u}" style="width:100%" />`).join('')}</div></html>`, detailType: 'TEXT' }],
           },
         ],
         offerCondition: 'NEW',
@@ -179,4 +180,22 @@ export async function coupangCreateProduct(input: RegisterInput, placeholderUrl:
   const id = typeof inner.data === 'object' ? '' : String(inner.data ?? '');
   if (!id) throw new Error(`쿠팡이 상품번호를 돌려주지 않았어요: ${inner.message ?? ''}`);
   return { id, warning: inner.details ?? '' };
+}
+
+type SavedItem = { images?: { cdnPath?: string }[]; contents?: unknown };
+/** 저장된 상품이 우리가 올린 주소를 더는 쓰지 않는지 (쿠팡이 사진을 모두 자기 서버로 복사했는지) */
+export const copiedByCoupang = (items: SavedItem[] | undefined, urls: string[]) => {
+  if (!items?.length) return false;
+  const contents = JSON.stringify(items.map((i) => i.contents ?? null));
+  return items.every((i) => i.images?.length && i.images.every((x) => x.cdnPath)) && !urls.some((u) => contents.includes(u));
+};
+
+/** 쿠팡이 사진을 복사할 때까지 잠깐 기다린다. 확인되지 않으면 false — 그때는 원본을 지우면 안 된다 */
+export async function waitUntilCopied(id: string, urls: string[], tries = 8, gapMs = 2500) {
+  for (let n = 0; n < tries; n++) {
+    const r = await wing<{ data?: { items?: SavedItem[] } }>('GET', `/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/${encodeURIComponent(id)}`).catch(() => null);
+    if (copiedByCoupang(r?.data?.items, urls)) return true;
+    if (n < tries - 1) await new Promise((ok) => setTimeout(ok, gapMs));
+  }
+  return false;
 }
