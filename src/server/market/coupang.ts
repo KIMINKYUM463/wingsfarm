@@ -199,3 +199,10 @@ export async function waitUntilCopied(id: string, urls: string[], tries = 8, gap
   }
   return false;
 }
+
+/** 저장하자마자 쿠팡이 반려했으면 그 이유 (사진 크기 등은 저장 뒤에 검사해서, 저장 응답만으로는 알 수 없다) */
+export async function coupangRejection(id: string) {
+  const r = await wing<{ data?: { statusName?: string; status?: string; comment?: string }[] }>('GET', `/v2/providers/seller_api/apis/api/v1/marketplace/seller-products/${encodeURIComponent(id)}/histories`).catch(() => null);
+  const last = r?.data?.[0];
+  return (last?.statusName ?? last?.status) === '승인반려' ? last?.comment || '이유를 알 수 없어요' : null;
+}

@@ -48,6 +48,29 @@ const dataUrlOf = (file: File) =>
     fr.readAsDataURL(file);
   });
 
+/** 대표·추가 이미지를 마켓이 받는 크기로 맞춘다 — 쿠팡은 가로세로 500~5000px만 받아서 휴대폰 원본은 반려된다 */
+const MAX_SIDE = 2000;
+async function fitForMarket(file: File, label: string) {
+  const img = await createImageBitmap(file).catch(() => {
+    throw new Error(`${label}: 열 수 없는 사진이에요. JPG나 PNG로 바꿔 주세요.`);
+  });
+  const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+  const [w, h] = [Math.round(img.width * scale), Math.round(img.height * scale)];
+  if (Math.min(w, h) < 500) throw new Error(`${label}: 가로와 세로가 모두 500px 이상이어야 해요 (지금 ${img.width}×${img.height}).`);
+  if (scale === 1) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; // 투명 PNG가 검게 나오지 않게
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, 0, 0, w, h);
+  img.close();
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.9));
+  if (!blob) throw new Error(`${label}: 사진 크기를 줄이지 못했어요.`);
+  return jpg(blob, file.name.replace(/\.\w+$/, "") + ".jpg");
+}
+
 // ponytail: 마켓 가이드 기준 권장값을 직접 적어 둠 — 마켓 정책이 바뀌면 여기만 고치면 된다
 const IMAGE_SPECS = [
   { market: "coupang", label: "🟥 쿠팡", main: "1000×1000px 정사각 (최소 500×500)", extra: "최대 9장", detail: "가로 780px 권장" },
@@ -423,8 +446,9 @@ export default function MarketUploadPage() {
           .filter(Boolean)
           .join(","),
       );
-      main.slice(0, 1).forEach((x) => form.append("main", x));
-      extra.forEach((x) => form.append("extra", x));
+      form.append("main", await fitForMarket(main[0], "대표 이미지"));
+      // 큰 원본을 한꺼번에 열면 메모리를 많이 써서 한 장씩
+      for (const [i, x] of extra.entries()) form.append("extra", await fitForMarket(x, `추가 이미지 ${i + 1}번`));
       detail.forEach((x) => form.append("detail", x));
       const r = await fetch("/api/market", { method: "POST", body: form });
       const j = (await r.json()) as {

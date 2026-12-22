@@ -1,6 +1,6 @@
 import { withMember } from "@/server/member/request";
 import { cleanTags, type MarketResult, type RegisterInput } from "@/lib/market";
-import { coupangCreateProduct, coupangPredictCategory, coupangProductConfigured, waitUntilCopied } from "@/server/market/coupang";
+import { coupangCreateProduct, coupangPredictCategory, coupangProductConfigured, coupangRejection, waitUntilCopied } from "@/server/market/coupang";
 import { publicImages, type ImageFile } from "@/server/market/images";
 import { naverConfigured, naverCreateProduct, naverSearchCategory } from "@/server/market/naver";
 import { supabaseConfig } from "@/server/lever/supabaseStorage";
@@ -92,9 +92,12 @@ export const POST = withMember(async (req: Request) => {
     if (wantCoupang) {
       try {
         const r = await coupangCreateProduct(input, { main: mainUrl, extra: extraUrls, detail: detailUrls });
-        results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
+        const copied = await waitUntilCopied(r.id, pics.urls);
+        const rejected = await coupangRejection(r.id);
+        if (rejected) results.push({ market: "coupang", ok: false, id: r.id, message: `쿠팡이 반려했어요 (등록상품ID ${r.id}): ${rejected}` });
+        else results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
         // 쿠팡이 복사해 간 게 확인될 때만 지운다. 확인이 안 되면 상세페이지가 비지 않게 남겨 둔다
-        if (pics.remove && (await waitUntilCopied(r.id, pics.urls))) await pics.remove().catch(() => {});
+        if (copied && pics.remove) await pics.remove().catch(() => {});
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         results.push({ market: "coupang", ok: false, message });
