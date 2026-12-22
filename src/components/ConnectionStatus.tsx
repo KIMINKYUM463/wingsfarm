@@ -68,7 +68,7 @@ const SECTIONS: { title: string; fold?: boolean; items: Item[] }[] = [
       {
         key: "supabase",
         label: "이미지 저장소 (Supabase)",
-        uses: "쿠팡 상품 이미지 올릴 곳\n스마트스토어 키가 있으면 필요 없어요",
+        uses: "쿠팡 임시저장용 그림 한 장을 두는 곳\n스마트스토어 키가 있으면 필요 없어요",
       },
     ],
   },

@@ -82,8 +82,6 @@ const NEED: Record<"coupang" | "naver", Need[]> = {
     "deliveryFee",
     "returnFee",
     "shipDays",
-    "main",
-    "detail",
   ],
   naver: [
     "name",
@@ -349,8 +347,8 @@ export default function MarketUploadPage() {
     f.count < 1 && "개수",
     markets.coupang && f.shipDays < 1 && "출고일",
     f.stock < 1 && "재고",
-    !main.length && "대표 이미지",
-    !detail.length && "상세페이지 이미지",
+    need("main") && !main.length && "대표 이미지",
+    need("detail") && !detail.length && "상세페이지 이미지",
     markets.coupang && !coupangCat && "쿠팡 카테고리",
     markets.naver && !naverCat && "스마트스토어 카테고리",
   ].filter((x): x is string => Boolean(x));
@@ -380,9 +378,11 @@ export default function MarketUploadPage() {
           .filter(Boolean)
           .join(","),
       );
-      main.slice(0, 1).forEach((x) => form.append("main", x));
-      extra.forEach((x) => form.append("extra", x));
-      detail.forEach((x) => form.append("detail", x));
+      if (markets.naver) {
+        main.slice(0, 1).forEach((x) => form.append("main", x));
+        extra.forEach((x) => form.append("extra", x));
+        detail.forEach((x) => form.append("detail", x));
+      }
       const r = await fetch("/api/market", { method: "POST", body: form });
       const j = (await r.json()) as {
         results?: MarketResult[];
@@ -398,7 +398,7 @@ export default function MarketUploadPage() {
     <>
       <PageHeader
         title="마켓 상품 등록"
-        description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡과 스마트스토어에 바로 올려요. 빨간 필수 표시는 고른 마켓의 상품등록 화면에서 꼭 넣어야 하는 항목과 같아요."
+        description="상품 정보와 가격을 한 번 넣으면 쿠팡에는 임시저장, 스마트스토어에는 바로 등록돼요. 빨간 필수 표시는 고른 마켓의 상품등록 화면에서 꼭 넣어야 하는 항목과 같아요."
       />
 
       <Card title="어디에 올릴까요?" className="mb-5">
@@ -436,14 +436,14 @@ export default function MarketUploadPage() {
             "쿠팡: 설정 → 연결 상태에 쿠팡 윙 Open API 키와 윙 로그인 아이디가 필요해요. "}
           {!st.naver && "스마트스토어: 커머스API 키가 필요해요. "}
           {!st.images &&
-            "쿠팡 이미지 주소를 만들려면 스마트스토어 키 또는 Supabase 저장소가 필요해요."}
+            "쿠팡 임시저장: Supabase 저장소 또는 스마트스토어 키가 필요해요."}
         </Notice>
       )}
 
       {Object.keys(prep).length > 0 && (
         <Card title="🪄 상세페이지에서 자동으로 채웠어요" className="mb-5">
           <ul className="flex flex-wrap gap-2 text-sm">
-            {PREP_STEPS.filter((k) => prep[k]).map((k) => (
+            {PREP_STEPS.filter((k) => prep[k] && (markets.naver || !k.endsWith("이미지"))).map((k) => (
               <li key={k}>
                 <Badge
                   tone={
@@ -603,10 +603,20 @@ export default function MarketUploadPage() {
               </table>
               <p className="mt-2 text-xs text-stone-500">
                 공통: JPG·PNG, 한 장 10MB 이하. 대표 이미지는 흰 배경에 상품이 화면의 80% 이상 차게, 글자·워터마크·테두리는 넣지 않는 게 좋아요 (검색 노출 제한 사유).
-                {markets.coupang && markets.naver && " 두 곳에 같이 올리면 상세페이지는 가로 860px로 만들어도 쿠팡에서 줄여서 보여줘요."}
               </p>
             </div>
+            {markets.coupang && (
+              <Notice tone="info" className="mb-4">
+                <b>쿠팡 사진은 쿠팡 윙에서 직접 올려요.</b>
+                <br />
+                여기서 올리면 사진 없이 임시저장돼요.
+                <br />
+                윙 상품목록에서 그 상품을 열어 사진을 넣고 승인 요청하세요.
+              </Notice>
+            )}
+            {markets.naver && (
             <div className="space-y-4">
+              {markets.coupang && <p className="text-sm text-stone-600">아래 사진은 스마트스토어에만 올라가요.</p>}
               <ImagePick
                 required={need("main")}
                 label="대표 이미지 (썸네일, 정사각형 500px 이상)"
@@ -645,6 +655,7 @@ export default function MarketUploadPage() {
                 onChange={setDetail}
               />
             </div>
+            )}
           </Card>
 
           <Card title="3. 카테고리">
@@ -834,8 +845,8 @@ export default function MarketUploadPage() {
               onClick={submit}
             >
               {busy === "등록"
-                ? "올리는 중… (이미지 업로드 포함 1분 안팎)"
-                : "🛒 선택한 마켓에 올리기"}
+                ? "올리는 중… (1분 안팎)"
+                : markets.naver ? "🛒 선택한 마켓에 올리기" : "🛒 쿠팡에 임시저장하기"}
             </Button>
             {busy && busy !== "등록" && (
               <p className="mt-2 text-xs text-stone-500">{busy} 중…</p>
@@ -852,7 +863,12 @@ export default function MarketUploadPage() {
                 className="mt-3"
               >
                 <b>{r.market === "coupang" ? "쿠팡" : "스마트스토어"}</b>{" "}
-                {r.message}
+                {r.message}{" "}
+                {r.market === "coupang" && r.ok && (
+                  <a href="https://wing.coupang.com" target="_blank" rel="noreferrer" className="font-semibold underline">
+                    쿠팡 윙 열기
+                  </a>
+                )}
               </Notice>
             ))}
           </Card>

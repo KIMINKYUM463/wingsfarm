@@ -1,7 +1,7 @@
 /**
  * 쿠팡 상품 등록 (developers.coupang.com → 상품 API → 상품 생성).
- * 카테고리 추천 → 카테고리 메타(고시정보·필수 구매옵션) → 출고지·반품지 → 상품 생성(자동 승인 요청).
- * 이미지는 쿠팡이 내려받을 수 있는 공개 주소(vendorPath)여야 한다.
+ * 카테고리 추천 → 카테고리 메타(고시정보·필수 구매옵션) → 출고지·반품지 → 상품 임시저장.
+ * 사진은 판매자가 쿠팡 윙에서 직접 올리고 승인 요청한다. 대표 이미지 자리에는 준비 중 그림만 넣는다(API 필수 항목).
  */
 import { env } from '@/server/member/context';
 import type { RegisterInput } from '../../lib/market.ts';
@@ -106,7 +106,7 @@ export function attributesFor(meta: Meta, input: RegisterInput) {
 
 const kstDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-export async function coupangCreateProduct(input: RegisterInput, images: { main: string; extra: string[]; detail: string[] }) {
+export async function coupangCreateProduct(input: RegisterInput, placeholderUrl: string) {
   const [meta, outbound, ret] = await Promise.all([categoryMeta(input.coupangCategory), shippingPlace(), returnCenter()]);
   const addr = ret.placeAddresses?.[0] ?? {};
   const free = input.deliveryFee <= 0;
@@ -136,7 +136,7 @@ export async function coupangCreateProduct(input: RegisterInput, images: { main:
     returnCharge: input.returnFee,
     outboundShippingPlaceCode: outbound,
     vendorUserId: env('COUPANG_WING_USER_ID')!.trim(),
-    requested: true,
+    requested: false, // 임시저장 — 준비 중 그림으로 판매되지 않게 승인 요청은 윙에서 한다
     items: [
       {
         itemName: input.optionName || input.name,
@@ -157,13 +157,13 @@ export async function coupangCreateProduct(input: RegisterInput, images: { main:
         emptyBarcodeReason: '농산물로 바코드 없음',
         certifications: [{ certificationType: 'NOT_REQUIRED', certificationCode: '' }],
         searchTags: input.tags,
-        images: [images.main, ...images.extra.slice(0, 9)].map((vendorPath, i) => ({ imageOrder: i, imageType: i === 0 ? 'REPRESENTATION' : 'DETAIL', vendorPath })),
+        images: [{ imageOrder: 0, imageType: 'REPRESENTATION', vendorPath: placeholderUrl }],
         notices: noticesFor(meta, input),
         attributes: attributesFor(meta, input),
         contents: [
           {
             contentsType: 'TEXT',
-            contentDetails: [{ content: `<html><div>${images.detail.map((u) => `<img src="${u}" style="width:100%" />`).join('')}</div></html>`, detailType: 'TEXT' }],
+            contentDetails: [{ content: '<html><div>상세페이지 준비 중</div></html>', detailType: 'TEXT' }],
           },
         ],
         offerCondition: 'NEW',

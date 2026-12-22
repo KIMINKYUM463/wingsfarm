@@ -1,8 +1,8 @@
 import { withMember } from "@/server/member/request";
 import { cleanTags, type MarketResult, type RegisterInput } from "@/lib/market";
 import { coupangCreateProduct, coupangPredictCategory, coupangProductConfigured } from "@/server/market/coupang";
-import { publicImageUrls, type ImageFile } from "@/server/market/images";
-import { naverConfigured, naverCreateProduct, naverSearchCategory } from "@/server/market/naver";
+import { placeholderImageUrl, type ImageFile } from "@/server/market/images";
+import { naverConfigured, naverCreateProduct, naverSearchCategory, naverUploadImages } from "@/server/market/naver";
 import { supabaseConfig } from "@/server/lever/supabaseStorage";
 
 export const dynamic = "force-dynamic";
@@ -77,19 +77,17 @@ export const POST = withMember(async (req: Request) => {
     if (wantCoupang && !input.coupangCategory) return Response.json({ error: "쿠팡 카테고리를 정해 주세요 (자동 추천 버튼)." }, { status: 400 });
     if (wantNaver && !input.naverCategory) return Response.json({ error: "스마트스토어 카테고리를 골라 주세요." }, { status: 400 });
 
-    const [main, extra, detail] = await Promise.all([filesOf(form, "main"), filesOf(form, "extra"), filesOf(form, "detail")]);
-    if (!main.length) return Response.json({ error: "대표 이미지(썸네일)를 넣어 주세요." }, { status: 400 });
-    if (!detail.length) return Response.json({ error: "상세페이지 이미지를 넣어 주세요." }, { status: 400 });
-
-    const urls = await publicImageUrls([main[0], ...extra, ...detail]);
-    const images = { main: urls[0], extra: urls.slice(1, 1 + extra.length), detail: urls.slice(1 + extra.length) };
+    // 사진은 스마트스토어에만 올린다 — 쿠팡 사진은 판매자가 윙에서 직접 올린다
+    const [main, extra, detail] = wantNaver ? await Promise.all([filesOf(form, "main"), filesOf(form, "extra"), filesOf(form, "detail")]) : [[], [], []];
+    if (wantNaver && !main.length) return Response.json({ error: "대표 이미지(썸네일)를 넣어 주세요." }, { status: 400 });
+    if (wantNaver && !detail.length) return Response.json({ error: "상세페이지 이미지를 넣어 주세요." }, { status: 400 });
 
     const results: MarketResult[] = [];
     if (wantCoupang) {
       try {
         if (!coupangProductConfigured()) throw new Error("설정 → 연결 상태에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요.");
-        const r = await coupangCreateProduct(input, images);
-        results.push({ market: "coupang", ok: true, id: r.id, message: `등록 완료 · 승인 요청됨 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
+        const r = await coupangCreateProduct(input, await placeholderImageUrl());
+        results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id}) — 이제 쿠팡 윙 상품목록에서 이 상품을 열어 사진을 올리고 승인 요청을 눌러 주세요.${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
       } catch (err) {
         results.push({ market: "coupang", ok: false, message: err instanceof Error ? err.message : String(err) });
       }
@@ -97,7 +95,8 @@ export const POST = withMember(async (req: Request) => {
     if (wantNaver) {
       try {
         if (!naverConfigured()) throw new Error("설정 → 연결 상태에서 스마트스토어(네이버 커머스API) 키를 넣어 주세요.");
-        const id = await naverCreateProduct(input, images);
+        const urls = await naverUploadImages([main[0], ...extra, ...detail]);
+        const id = await naverCreateProduct(input, { main: urls[0], extra: urls.slice(1, 1 + extra.length), detail: urls.slice(1 + extra.length) });
         results.push({ market: "naver", ok: true, id, message: `등록 완료 (상품번호 ${id})` });
       } catch (err) {
         results.push({ market: "naver", ok: false, message: err instanceof Error ? err.message : String(err) });
