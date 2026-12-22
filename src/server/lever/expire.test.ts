@@ -54,10 +54,10 @@ test('deletable: 오래된 순, 명부·설정·템플릿과 방금 손댄 것�
   const files = [
     f(`accounts/${'a'.repeat(32)}.json`, '01'), f('settings.json', '01'), f('templates/index.json', '01'), f('projects/solo.json', '01'),
     f(`${m}/settings.json`, '01'), f(`${m}/assets.json`, '01'), f(`${m}/files/uploads/product/x.jpg`, '01'), f(`${m}/files/shortform/products/사과/product.json`, '01'),
-    f(`${m}/projects/p.json`, '05'), f(`${m}/files/shortform/output/사과.mp4`, '03'), f(`${m}/files/shortform/products/사과/uploads/c1.mp4`, '04'), f(`${m}/drafts/busy.json`, '10'),
+    f(`${m}/projects/p.json`, '05'), f(`${m}/files/shortform/output/사과.mp4`, '03'), f(`${m}/files/shortform/products/사과/uploads/c1.mp4`, '04'), f(`${m}/drafts/busy.json`, '10'), f(`${m}/market-drafts/md.json`, '06'),
   ];
   assert.deepEqual(deletable(files, [f('2026-12-02/a.jpg', '02')], true, now).map((i) => `${i.kind} ${i.path}`), [
-    'market 2026-12-02/a.jpg', 'clip files/shortform/output/사과.mp4', 'upload files/shortform/products/사과/uploads/c1.mp4', 'project projects/p.json',
+    'market 2026-12-02/a.jpg', 'clip files/shortform/output/사과.mp4', 'upload files/shortform/products/사과/uploads/c1.mp4', 'project projects/p.json', 'marketDraft market-drafts/md.json',
   ]);
   assert.deepEqual(deletable(files, [], false, now).map((i) => i.path), ['projects/solo.json']);
 });

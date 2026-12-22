@@ -3,6 +3,7 @@ import { asAccount, forEachMember, listAccounts } from '@/server/member/accounts
 import { membersOn } from '@/server/member/context';
 import { BUCKET as MARKET_BUCKET } from '@/server/market/images';
 import type { AssetRecord } from './assets';
+import { removeMarketDraft, sweepMarketDrafts } from './marketDrafts';
 import { updateProject, type ProjectRecord } from './projects';
 import { expiresAt, listFiles, readBinary, readJson, removeData, removeTree, updateJson, usesBucket } from './store';
 import { createSupabaseStorage, supabaseConfig, type StoredFile } from './supabaseStorage';
@@ -59,6 +60,7 @@ export async function sweepExpired(now = Date.now()) {
     const d = await readJson<DraftRef | null>(`drafts/${f}`, null);
     if (d && !alive.has(`${d.projectId}.json`) && expired(d)) await purge(null, f).catch(logged);
   }
+  await sweepMarketDrafts(now).catch(logged);
 }
 
 export const sweepAll = () => (membersOn() ? forEachMember(() => sweepExpired()) : sweepExpired());
@@ -66,16 +68,16 @@ export const sweepAll = () => (membersOn() ? forEachMember(() => sweepExpired())
 const MB = 1024 * 1024;
 const BUSY_MS = 3600_000;
 
-type Item = { kind: 'project' | 'draft' | 'clip' | 'upload' | 'market'; path: string; member: string | null; id: string; size: number; updatedAt: string };
+type Item = { kind: 'project' | 'draft' | 'marketDraft' | 'clip' | 'upload' | 'market'; path: string; member: string | null; id: string; size: number; updatedAt: string };
 
 /** 지워도 되는 것만 오래된 순으로. 회원 명부·설정·템플릿·상품 정보는 여기 들어오지 않는다. 한 시간 안에 손댄 것도 뺀다 */
 export function deletable(files: StoredFile[], market: StoredFile[], members: boolean, now = Date.now()): Item[] {
   const items: Item[] = market.map((f) => ({ ...f, kind: 'market', member: null, id: f.path }));
   for (const f of files) {
-    const m = /^(?:members\/([0-9a-f]{32})\/)?(projects|drafts|files\/shortform\/output|files\/shortform\/products\/[^/]+\/uploads)\/([^/]+)$/.exec(f.path);
+    const m = /^(?:members\/([0-9a-f]{32})\/)?(projects|drafts|market-drafts|files\/shortform\/output|files\/shortform\/products\/[^/]+\/uploads)\/([^/]+)$/.exec(f.path);
     if (!m || Boolean(m[1]) !== members) continue;
-    const kind = m[2] === 'projects' ? 'project' : m[2] === 'drafts' ? 'draft' : m[2] === 'files/shortform/output' ? 'clip' : 'upload';
-    if ((kind === 'project' || kind === 'draft') && !m[3].endsWith('.json')) continue;
+    const kind = m[2] === 'projects' ? 'project' : m[2] === 'drafts' ? 'draft' : m[2] === 'market-drafts' ? 'marketDraft' : m[2] === 'files/shortform/output' ? 'clip' : 'upload';
+    if ((kind === 'project' || kind === 'draft' || kind === 'marketDraft') && !m[3].endsWith('.json')) continue;
     items.push({ ...f, path: m[1] ? f.path.slice(`members/${m[1]}/`.length) : f.path, kind, member: m[1] ?? null, id: m[3] });
   }
   return items.filter((i) => Date.parse(i.updatedAt) < now - BUSY_MS).sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
@@ -83,6 +85,7 @@ export function deletable(files: StoredFile[], market: StoredFile[], members: bo
 
 async function removeItem({ kind, path, id }: Item) {
   if (kind === 'project') return purge(id.slice(0, -5));
+  if (kind === 'marketDraft') return void (await removeMarketDraft(id.slice(0, -5)));
   if (kind === 'draft') {
     // 상세페이지가 있는 초안은 그 상세페이지 차례에 함께 지운다
     const { projectId } = await readJson<Partial<DraftRef>>(path, {});
@@ -128,7 +131,7 @@ export async function freeSpace(now = Date.now()) {
       } else await removeItem(item);
       count++;
       // 상세페이지는 딸린 사진까지 지워지므로 다시 잰다
-      used = item.kind === 'project' || item.kind === 'draft' ? (await scan()).used : used - item.size;
+      used = item.kind === 'project' || item.kind === 'draft' || item.kind === 'marketDraft' ? (await scan()).used : used - item.size;
     } catch (err) {
       console.error('[용량 확보]', err instanceof Error ? err.message : err);
     }

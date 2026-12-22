@@ -25,7 +25,7 @@ import { copyRich } from "@/lib/copyRich";
 import { downloadBlob } from "@/lib/file";
 import { usePostingGuard } from "@/components/marketing/studioUi";
 import { uid } from "@/lib/format";
-import { listMarketDrafts, removeMarketDraft, saveMarketDraft, type MarketDraft } from "@/lib/marketDraft";
+import { listMarketDrafts, loadMarketDraft, removeMarketDraft, saveMarketDraft, type MarketDraft } from "@/lib/marketDraft";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
 
@@ -310,7 +310,8 @@ function DraftList({ drafts, current, disabled, onOpen, onRemove }: { drafts: Ma
               </p>
               <p className="text-xs text-stone-500">
                 {new Date(d.createdAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })} · 사진{" "}
-                {d.data.main.length + d.data.extra.length + d.data.detail.length}장
+                {d.photos.main.length + d.photos.extra.length + d.photos.detail.length}장
+                {d.expiresAt && ` · ${new Date(d.expiresAt).toLocaleDateString("ko-KR", { month: "long", day: "numeric" })}까지 보관`}
               </p>
             </div>
             <div className="flex shrink-0 gap-1">
@@ -345,6 +346,7 @@ export default function MarketUploadPage() {
   const [markets, setMarkets] = useState({ coupang: true, naver: false });
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
   const [results, setResults] = useState<MarketResult[]>([]);
   const [sentPhotos, setSentPhotos] = useState<SentPhotos | null>(null);
   const [projectId, setProjectId] = useState("");
@@ -366,21 +368,7 @@ export default function MarketUploadPage() {
 
   const refreshDrafts = () => listMarketDrafts<Work>().then(setDrafts);
   const wasUploaded = drafts.some((d) => d.id === draftId && d.uploaded);
-  const saveDraft = async (uploaded = wasUploaded) => {
-    const id = draftId || uid();
-    try {
-      const saved = await saveMarketDraft(id, work, uploaded);
-      setDraftId(id);
-      setBase(work);
-      setDraftSavedAt(saved.createdAt);
-      await refreshDrafts();
-    } catch {
-      setErr("임시저장하지 못했어요. 이 브라우저의 저장 공간이 부족할 수 있으니, 필요 없는 임시저장을 지운 뒤 다시 눌러 주세요.");
-    }
-  };
-  const openDraft = (d: MarketDraft<Work>) => {
-    if (dirty && !confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 임시저장한 상품을 열까요?")) return;
-    const w = d.data;
+  const showWork = (w: Work, id: string, savedAt: number) => {
     setF(w.f);
     setCoupangCat(w.coupangCat);
     setNaverQ(w.naverQ);
@@ -396,31 +384,66 @@ export default function MarketUploadPage() {
     setResults([]);
     setSaved(null);
     setErr("");
+    setNote("");
     setBase(w);
-    setDraftId(d.id);
-    setDraftSavedAt(d.createdAt);
+    setDraftId(id);
+    setDraftSavedAt(savedAt);
   };
-  const removeDraft = async (d: MarketDraft<Work>) => {
-    if (!confirm(`임시저장한 ‘${d.data.f.name || "이름 없는 상품"}’을(를) 삭제할까요? 되돌릴 수 없어요.`)) return;
-    await removeMarketDraft(d.id);
-    if (d.id === draftId) {
-      setDraftId("");
-      setDraftSavedAt(0);
+  const saving = useRef(false); // 연달아 눌러도 한 번만
+  const saveDraft = async (uploaded = wasUploaded) => {
+    if (saving.current) return;
+    saving.current = true;
+    const id = draftId || uid();
+    setNote("");
+    try {
+      const { draft, copied } = await saveMarketDraft(id, work, uploaded, draftSavedAt);
+      setDraftId(draft?.id ?? id);
+      if (!draft) return setNote("서버에 연결되지 않아 이 브라우저에만 보관했어요. 서버가 켜진 뒤 이 화면을 다시 열면 서버로 옮겨서 다른 PC에서도 보여요.");
+      if (copied) setNote("다른 PC에서 먼저 저장한 내용이 있어요. 덮어쓰지 않고 지금 내용을 새 임시저장으로 따로 남겼어요.");
+      setBase(work);
+      setDraftSavedAt(draft.createdAt);
+      await refreshDrafts().catch(() => {});
+    } catch {
+      setErr("임시저장하지 못했어요. 서버가 켜져 있는지 확인하고 다시 눌러 주세요.");
+    } finally {
+      saving.current = false;
     }
-    await refreshDrafts();
+  };
+  const openDraft = (d: MarketDraft<Work>) => {
+    if (dirty && !confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 임시저장한 상품을 열까요?")) return;
+    void guard("불러오기", async () => showWork(await loadMarketDraft(d), d.id, d.createdAt));
+  };
+  const newWork = () => {
+    if (dirty && !confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 새로 쓸까요?")) return;
+    showWork({ f: EMPTY_FORM, coupangCat: null, naverQ: "", naverCat: null, main: [], extra: [], detail: [], markets, projectId: "", titleIdeas: [] }, "", 0);
+  };
+  const removeDraft = (d: MarketDraft<Work>) => {
+    if (!confirm(`임시저장한 ‘${d.data.f.name || "이름 없는 상품"}’을(를) 삭제할까요? 다른 PC에서도 사라지고 되돌릴 수 없어요.`)) return;
+    void guard("삭제", async () => {
+      await removeMarketDraft(d.id);
+      if (d.id === draftId) {
+        setDraftId("");
+        setDraftSavedAt(0);
+        setBase({ ...work, f: EMPTY_FORM }); // 화면에 남은 내용은 다시 저장할 수 있게
+      }
+      await refreshDrafts();
+    });
   };
 
   // 저장하지 않고 다른 메뉴로 가면 자동으로 임시저장한다 (올리는 중이면 두 번 올리지 않게 남기지 않는다)
   const leave = useRef<() => void>(() => {});
   useEffect(() => {
     leave.current = () => {
-      if (dirty && busy !== "등록" && (f.name.trim() || main.length || detail.length)) void saveMarketDraft(draftId || uid(), work, wasUploaded).catch(() => {});
+      if (dirty && busy !== "등록" && busy !== "임시저장" && (f.name.trim() || main.length || detail.length)) void saveMarketDraft(draftId || uid(), work, wasUploaded, draftSavedAt).catch(() => {});
     };
   });
   useEffect(() => () => leave.current(), []);
 
   useEffect(() => {
-    void refreshDrafts().catch(() => {});
+    const refresh = () => void listMarketDrafts<Work>().then(setDrafts, () => {});
+    refresh();
+    // 다른 PC에서 저장하고 돌아왔을 때 목록을 새로 본다
+    window.addEventListener("focus", refresh);
     const mark = (k: (typeof PREP_STEPS)[number], v: PrepState) =>
       setPrep((p) => ({ ...p, [k]: v }));
     const step = async (
@@ -499,6 +522,7 @@ export default function MarketUploadPage() {
           setCoupangCat(j.category);
         });
     })();
+    return () => window.removeEventListener("focus", refresh);
   }, []);
 
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) =>
@@ -634,8 +658,8 @@ export default function MarketUploadPage() {
   if (!st) return <PageHeader title="마켓 상품 등록" />;
 
   const saveButton = (
-    <Button variant="secondary" disabled={!!busy || preparing || !dirty} onClick={() => void saveDraft()}>
-      {!dirty && draftSavedAt ? `✓ 임시저장됨 ${new Date(draftSavedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}` : "💾 임시저장"}
+    <Button variant="secondary" disabled={!!busy || preparing || !dirty} onClick={() => void guard("임시저장", () => saveDraft())}>
+      {busy === "임시저장" ? "저장 중…" : !dirty && draftSavedAt ? `✓ 임시저장됨 ${new Date(draftSavedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}` : "💾 임시저장"}
     </Button>
   );
 
@@ -650,7 +674,7 @@ export default function MarketUploadPage() {
               <Button
                 variant="ghost"
                 disabled={!!busy}
-                onClick={() => (!dirty || confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 새로 쓸까요?")) && openDraft({ id: "", kind: "marketDraft", createdAt: 0, uploaded: false, data: { f: EMPTY_FORM, coupangCat: null, naverQ: "", naverCat: null, main: [], extra: [], detail: [], markets, projectId: "", titleIdeas: [] } })}
+                onClick={newWork}
               >
                 ＋ 새 상품 쓰기
               </Button>
@@ -660,7 +684,8 @@ export default function MarketUploadPage() {
         }
       />
 
-      <DraftList drafts={drafts} current={draftId} disabled={!!busy || preparing} onOpen={openDraft} onRemove={(d) => void removeDraft(d)} />
+      <DraftList drafts={drafts} current={draftId} disabled={!!busy || preparing} onOpen={openDraft} onRemove={removeDraft} />
+      {note && <p role="status" className="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{note}</p>}
 
       <Card title="어디에 올릴까요?" className="mb-5">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -1087,7 +1112,7 @@ export default function MarketUploadPage() {
             )}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {saveButton}
-              <span className="text-xs text-stone-500">다 못 채워도 저장돼요. 이 브라우저에 보관하고, 마켓에는 보내지 않아요.</span>
+              <span className="text-xs text-stone-500">다 못 채워도 저장돼요. 다른 PC에서도 이어 쓸 수 있고, 마켓에는 보내지 않아요.</span>
             </div>
             <Button
               className="mt-3 w-full"

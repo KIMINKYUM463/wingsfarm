@@ -68,6 +68,7 @@ import { getApiKeyInfo, getCopyModelInfo, saveGeminiApiKey, updateSettings } fro
 import { loadFile, mimeFromPath, saveFile, toStoragePath, verifyUploadToken } from './storage';
 import { getFigmaStatus, syncFigmaTemplates } from './templates/figmaSync';
 import { adminCategories, adminListTemplates, listTemplateGroups, updateExcludedCategories } from './templates/repo';
+import { listMarketDrafts, removeMarketDraft, saveMarketDraft } from './marketDrafts';
 import { createPresignedUrls } from './uploads';
 
 /**
@@ -114,6 +115,9 @@ const ROUTES: [Method, string, RouteHandler][] = [
   ['POST', 'projects/:id/hero-motion/gif', async ({ params, body }) => buildHeroGif(params.id, await body())],
 
   // ===== 초안 (입력 → 무료 기획 초안 → 생성) =====
+  ['GET', 'market-drafts', () => listMarketDrafts()],
+  ['PUT', 'market-drafts/:id', async ({ params, body }) => saveMarketDraft(params.id, await body())],
+  ['DELETE', 'market-drafts/:id', ({ params }) => removeMarketDraft(params.id)],
   ['GET', 'drafts', () => listDrafts()],
   ['POST', 'drafts', async ({ body }) => created(createDraft(await body()))],
   ['GET', 'drafts/reuse-sources', ({ query }) => listReuseSources(query)],

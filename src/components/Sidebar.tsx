@@ -184,7 +184,7 @@ export function Sidebar() {
         })}
       </nav>
       <AccountLine />
-      <p className="px-3 pt-4 text-xs leading-relaxed text-stone-500">데이터는 이 브라우저에만 저장됩니다. 설정에서 백업하세요.</p>
+      <p className="px-3 pt-4 text-xs leading-relaxed text-stone-500">보관함 자료는 이 브라우저에만 저장됩니다. 설정에서 백업하세요.</p>
     </aside>
   );
 }
