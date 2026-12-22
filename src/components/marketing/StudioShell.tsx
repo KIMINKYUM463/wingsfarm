@@ -3,8 +3,9 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/ui";
 import { MARKETING_FORMAT_META, marketingToText, type MarketingFormat, type MarketingResult } from "@/lib/marketingAi";
-import { MarketingResultView, type ContentImages } from "./results";
+import { MarketingResultView, cardPhoto, type ContentImages } from "./results";
 import { StudioLoading } from "./StudioLoading";
+import { cardBlob } from "@/lib/cardNews";
 import { downloadBlob } from "@/lib/file";
 import { dataUrlExt } from "@/lib/image";
 import { STUDIO_TONE } from "./studioUi";
@@ -76,7 +77,7 @@ export function StudioShell({
                 onClick={() => void downloadZip(meta.title, result, media)}
                 className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50"
               >
-                ⬇ 내려받기{Object.keys(media.images).length || media.productImage ? " (글+사진)" : " (글)"}
+                ⬇ 내려받기{result.format === "carousel" ? " (카드+글)" : Object.keys(media.images).length || media.productImage ? " (글+사진)" : " (글)"}
               </button>
               <CopyButton text={marketingToText(result)} label="전체 복사" />
             </div>
@@ -133,11 +134,17 @@ function ImagePlanBar({ plan }: { plan: ImagePlan }) {
   );
 }
 
-/** 글(.txt)과 지금까지 만든 사진을 zip 하나로 내려받는다. 사진 키 = 카드뉴스 장 번호 / 블로그 0=대표 */
+/** 글(.txt)과 사진을 zip 하나로 내려받는다. 카드뉴스는 완성된 카드 PNG를 담는다. 사진 키 = 블로그 0=대표 */
 async function downloadZip(title: string, result: MarketingResult, media: ContentImages) {
   const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   zip.file(`${title}.txt`, marketingToText(result));
+  if (result.format === "carousel") {
+    for (const [i, s] of result.slides.entries()) {
+      zip.file(`${String(s.number).padStart(2, "0")}_카드.png`, await cardBlob(result, i, cardPhoto(media, s.number)));
+    }
+    return downloadBlob(await zip.generateAsync({ type: "blob" }), `윙스팜-${title}.zip`);
+  }
   const photo = (src: string) => src.slice(src.indexOf(",") + 1);
   if (media.productImage) zip.file(`00_상품사진.${dataUrlExt(media.productImage)}`, photo(media.productImage), { base64: true });
   for (const [key, src] of Object.entries(media.images)) {

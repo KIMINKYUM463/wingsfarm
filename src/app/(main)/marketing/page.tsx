@@ -9,6 +9,7 @@ import { ChipGroup, MemoField, ProductField, ProductImageUpload, STUDIO_TONE, Se
 import { SEASON_ITEMS } from "@/lib/data/season";
 import { toResizedDataUrl } from "@/lib/image";
 import { tryPatchArchiveImage, trySaveArchive } from "@/lib/archive";
+import { cardDataUrl } from "@/lib/cardNews";
 import {
   ADS_GOALS,
   BLOG_LENGTHS,
@@ -38,7 +39,7 @@ import { getSession, resetSessionResult, setSession, useMarketingSession } from 
 
 const BLOG_ART_DIRECTION = "Naver blog editorial food photography, natural light, clean plate";
 
-type ImageJob = { key: number; headline: string; imagePrompt: string; artDirection: string };
+type ImageJob = { key: number; headline: string; imagePrompt: string; artDirection: string; use: "card" | "blog" };
 
 /**
  * AI가 사진을 넣자고 한 자리 목록.
@@ -47,13 +48,13 @@ type ImageJob = { key: number; headline: string; imagePrompt: string; artDirecti
 function imageJobsFor(result: MarketingResult, hasProductImage: boolean): ImageJob[] {
   if (result.format === "carousel") {
     return result.slides
-      .filter((s) => s.showImage && !(s.number === 1 && hasProductImage))
-      .map((s) => ({ key: s.number, headline: s.headline, imagePrompt: s.imagePrompt, artDirection: result.artDirection }));
+      .filter((s) => !(s.number === 1 && hasProductImage))
+      .map((s) => ({ key: s.number, headline: s.headline, imagePrompt: s.imagePrompt, artDirection: result.photoStyle, use: "card" }));
   }
   if (result.format === "blog") {
-    const hero = hasProductImage ? [] : [{ key: 0, headline: result.title, imagePrompt: result.heroImagePrompt, artDirection: BLOG_ART_DIRECTION }];
+    const hero = hasProductImage ? [] : [{ key: 0, headline: result.title, imagePrompt: result.heroImagePrompt, artDirection: BLOG_ART_DIRECTION, use: "blog" as const }];
     const sections = result.sections.flatMap((s, i) =>
-      s.showImage ? [{ key: i + 1, headline: s.heading, imagePrompt: s.imagePrompt, artDirection: BLOG_ART_DIRECTION }] : [],
+      s.showImage ? [{ key: i + 1, headline: s.heading, imagePrompt: s.imagePrompt, artDirection: BLOG_ART_DIRECTION, use: "blog" as const }] : [],
     );
     return [...hero, ...sections];
   }
@@ -99,6 +100,7 @@ export default function MarketingPage() {
   const [threadLength, setThreadLength] = useState<(typeof THREAD_LENGTHS)[number]>(7);
   const [slideCount, setSlideCount] = useState<(typeof CAROUSEL_COUNTS)[number]>(6);
   const [mood, setMood] = useState<(typeof CAROUSEL_MOODS)[number]["id"]>("editorial");
+  const [cardPhotos, setCardPhotos] = useState(true);
   const [audience, setAudience] = useState<(typeof CAROUSEL_AUDIENCES)[number]["id"]>("home");
   const [blogLength, setBlogLength] = useState<(typeof BLOG_LENGTHS)[number]>(1500);
   const [blogTone, setBlogTone] = useState<(typeof BLOG_TONES)[number]["id"]>("guide");
@@ -152,9 +154,10 @@ export default function MarketingPage() {
         body: JSON.stringify({
           product: name,
           slideNumber: Math.min(12, Math.max(1, job.key || 1)),
-          headline: job.headline,
-          imagePrompt: prompt,
-          artDirection: job.artDirection,
+          headline: job.headline.slice(0, 120),
+          imagePrompt: prompt.slice(0, 2000),
+          artDirection: job.artDirection.slice(0, 400),
+          use: job.use,
           ...(productImage ? { image: productImage } : {}),
         }),
       });
@@ -165,7 +168,10 @@ export default function MarketingPage() {
       if (getSession().run !== run) return;
       setSession((s) => ({ images: { ...s.images, [job.key]: src } }));
       setStatus("done");
-      void tryPatchArchiveImage(getSession().archiveId, job.key, src);
+      const { archiveId, result } = getSession();
+      // 카드뉴스는 사진이 아니라 완성된 카드를 보관한다
+      const saved = result?.format === "carousel" ? await cardDataUrl(result, job.key - 1, { src, ai: true }) : src;
+      void tryPatchArchiveImage(archiveId, job.key, saved);
     } catch {
       if (getSession().run === run) setStatus("error");
     }
@@ -226,7 +232,12 @@ export default function MarketingPage() {
         product: name,
         text: marketingToText(marketing),
       });
-      if (getSession().run === run) setSession({ archiveId });
+      if (getSession().run !== run) return;
+      setSession({ archiveId });
+      if (marketing.format === "carousel") {
+        if (cardPhotos) void Promise.all(imageJobsFor(marketing, Boolean(productImage)).map(generateImage));
+        if (productImage) void tryPatchArchiveImage(archiveId, 1, await cardDataUrl(marketing, 0, { src: productImage, ai: false }));
+      }
     } catch (err) {
       if (getSession().run === run) setError(err instanceof Error ? err.message : "생성에 실패했습니다.");
     } finally {
@@ -273,7 +284,16 @@ export default function MarketingPage() {
         <Segmented label="장수" values={CAROUSEL_COUNTS} value={slideCount} onChange={setSlideCount} suffix="장" />
         <ChipGroup label="디자인 무드" options={CAROUSEL_MOODS} value={mood} onChange={setMood} />
         <ChipGroup label="타깃 독자" options={CAROUSEL_AUDIENCES.map((a) => ({ id: a.id, label: a.label }))} value={audience} onChange={setAudience} />
-        {memo("브랜드 색, 꼭 넣을 문장…")}
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-stone-200 bg-white p-3">
+          <input type="checkbox" checked={cardPhotos} onChange={(e) => setCardPhotos(e.target.checked)} className="mt-0.5 size-4 accent-violet-600" />
+          <span className="text-sm font-semibold text-stone-800">
+            사진까지 한 번에 만들기
+            <span className="mt-0.5 block text-xs font-normal text-stone-500">
+              AI 사진 {slideCount - (productImage ? 1 : 0)}장의 요금이 들어요. 끄면 글만 먼저 보고 사진은 나중에 만들 수 있어요.
+            </span>
+          </span>
+        </label>
+        {memo("꼭 넣을 문장, 빼고 싶은 내용…")}
       </>
     ),
     blog: (

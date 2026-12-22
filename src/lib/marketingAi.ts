@@ -40,7 +40,7 @@ export const MARKETING_FORMAT_META: Record<
     accent: "from-violet-700 via-fuchsia-600 to-rose-500",
     studio: "편집실",
     stage: "reach",
-    gets: ["장별 카피·디자인 지시", "AI 사진(선택)"],
+    gets: ["바로 올리는 카드 이미지", "AI 사진", "올릴 글"],
   },
   blog: {
     title: "블로그 글",
@@ -108,10 +108,10 @@ export const THREAD_LENGTHS = [5, 7, 9] as const;
 
 export const CAROUSEL_COUNTS = [5, 6, 7] as const;
 export const CAROUSEL_MOODS = [
-  { id: "editorial", label: "에디토리얼", hint: "잡지 표지 느낌" },
-  { id: "warm", label: "웜 내추럴", hint: "나무·햇살·식탁" },
-  { id: "bold", label: "볼드 임팩트", hint: "큰 타이포·강한 대비" },
-  { id: "minimal", label: "미니멀", hint: "여백·한 문장" },
+  { id: "editorial", label: "에디토리얼", hint: "검은 표지·크림 바탕" },
+  { id: "warm", label: "웜 내추럴", hint: "갈색·베이지 톤" },
+  { id: "bold", label: "볼드 임팩트", hint: "노랑·검정 강한 대비" },
+  { id: "minimal", label: "미니멀", hint: "흰 바탕·깔끔하게" },
 ] as const;
 export const CAROUSEL_AUDIENCES = [
   { id: "gift", label: "선물 구매자" },
@@ -205,34 +205,28 @@ export const ThreadsSchema = z.object({
 });
 
 export const CarouselSchema = z.object({
-  coverTitle: z.string().describe("표지 큰 제목 (짧고 임팩트)"),
-  coverSubtitle: z.string().describe("표지 부제"),
-  artDirection: z.string().describe("전체 아트디렉션 한 줄 (색·폰트·사진 톤)"),
+  accentColor: z.enum(["red", "orange", "green", "purple", "pink", "brown"]).describe("상품 색에 어울리는 강조색 (사과=red, 감귤=orange, 포도=purple)"),
+  photoStyle: z.string().describe("모든 장의 사진을 한 세트로 묶는 영어 한 문장 (빛·배경·소품 톤)"),
   slides: z
     .array(
       z.object({
         number: z.number(),
-        headline: z.string().describe("장 제목"),
-        body: z.string().describe("본문 2~4문장 또는 불릿"),
-        visual: z.string().describe("레이아웃·사진·타이포 지시"),
-        colorNote: z.string().describe("이 장 포인트 컬러/배경 힌트"),
-        showImage: z
-          .boolean()
-          .describe(
-            "이 장 가운데에 상품 사진/생성 이미지를 넣을지. 표지·마지막 CTA 장은 false, 중간 정보·활용 장은 true 권장",
-          ),
-        imagePrompt: z
-          .string()
-          .describe(
-            "showImage가 true일 때 영어 이미지 프롬프트. 상품이 잘 보이게, 텍스트/워터마크/로고 없이. false면 빈 문자열",
-          ),
+        kind: z.enum(["cover", "point", "tip", "summary"]).describe("cover=첫 장, point=번호가 붙는 핵심, tip=번호 없이 덧붙이는 팁, summary=마지막 정리"),
+        badge: z.string().describe("cover: 제목 위 작은 글 (예: 장 보기 전에). tip: 이름표 (예: 집에 오면). 10자 이내. 나머지는 빈 문자열"),
+        headline: z.string().describe("cover: 줄바꿈(\\n)으로 나눈 2~3줄, 한 줄 8자 이내. 나머지: 한 줄 12자 이내"),
+        accent: z.string().describe("headline에서 색을 바꿀 핵심 단어. headline에 있는 글자 그대로"),
+        lines: z.array(z.string()).describe("cover: 빈 배열. point·tip: 짧은 문장 2개, 각 24자 이내. summary: 앞 장을 요약한 목록 3~4개, 각 16자 이내, 번호 없이"),
+        photoLabels: z
+          .object({ left: z.string(), right: z.string() })
+          .describe("좋은 것과 아닌 것을 나란히 비교하는 사진일 때만. left=좋은 쪽, right=아닌 쪽, 각 8자 이내. 비교가 아니면 둘 다 빈 문자열"),
+        imagePrompt: z.string().describe("이 장 사진의 영어 프롬프트. 글자·로고·워터마크 없이"),
       }),
     )
-    .describe("표지 포함, 요청한 장수"),
-  closingCta: z.string().describe("마지막 장 CTA"),
+    .describe("요청한 장수만큼"),
+  closingCta: z.string().describe("마지막 장 맨 아래 한 줄. 저장을 권하는 말, 22자 이내"),
   caption: z.string().describe("피드 업로드용 캡션"),
   hashtags: z.array(z.string()).describe("해시태그 8~12개 (# 없이)"),
-  tips: z.array(z.string()).describe("디자인·업로드 팁 2~3개"),
+  tips: z.array(z.string()).describe("업로드 팁 2~3개"),
 });
 
 export const BlogSchema = z.object({
@@ -342,7 +336,11 @@ export const AdsSchema = z.object({
 
 export type ShortsResult = z.infer<typeof ShortsSchema>;
 export type ThreadsResult = z.infer<typeof ThreadsSchema>;
-export type CarouselResult = z.infer<typeof CarouselSchema>;
+export type CarouselMood = (typeof CAROUSEL_MOODS)[number]["id"];
+/** AI가 쓴 초안. finalizeCarousel을 거쳐 CarouselResult가 된다 */
+export type CarouselDraft = z.infer<typeof CarouselSchema>;
+export type CarouselSlide = CarouselDraft["slides"][number];
+export type CarouselResult = CarouselDraft & { mood: CarouselMood };
 export type BlogResult = z.infer<typeof BlogSchema>;
 export type ReviewResult = z.infer<typeof ReviewSchema>;
 export type ChatResult = z.infer<typeof ChatSchema>;
@@ -417,11 +415,22 @@ ${COMMON_RULES}`,
 1번 포스트가 피드에서 멈추게 하고, 이후는 한 포스트에 한 포인트만. 말투는 대화체·호흡이 짧게.
 요청한 포스트 개수와 스토리 스타일(산지 이야기/리스트/오해 깨기/하우투)을 지키세요.
 ${COMMON_RULES}`,
-  carousel: `당신은 인스타그램 카드뉴스(캐러셀) 아트디렉터 겸 카피라이터입니다.
-잡지 화보처럼 장마다 하나의 메시지, 타이포·여백·사진 구도를 구체적으로 지시합니다.
-요청한 장수·디자인 무드·타깃 독자를 반영하세요. 표지는 스크롤 스톱, 마지막은 CTA.
-중간 장(2장~끝에서 하나 전) 중 절반 이상은 showImage=true 로 두고, 상품이 잘 보이는 영어 imagePrompt를 작성하세요.
-표지와 마지막 CTA 장은 보통 showImage=false. imagePrompt에는 화면 위 글자·로고·워터마크를 넣지 마세요.
+  carousel: `당신은 저장을 부르는 인스타그램 카드뉴스 편집자입니다.
+당신이 쓴 글은 사람 손을 거치지 않고 그대로 완성 카드에 인쇄됩니다. 디자인 설명·지시문·이모지는 어디에도 쓰지 마세요.
+
+[글]
+- 휴대폰에서 1초 안에 읽혀야 합니다. 글자 수 제한을 꼭 지키고, 한 장에 한 가지만 말합니다.
+- 표지는 독자가 흔히 하는 실수나 궁금증을 콕 집는 질문. 예: "사과,\\n빨간 것만\\n고르셨죠?" (accent: "빨간 것만")
+- 본문 제목은 바로 따라 할 수 있는 행동. 예: "꼭지부터 봐요" (accent: "꼭지"), "멍은 돌려야 보여요" (accent: "멍")
+- 본문 문장은 눈으로 확인할 수 있는 기준. 예: "푸른 기가 남고 촉촉한 것.", "바싹 마른 꼭지는 한 번 더 살펴보세요."
+- "신선함이 가득", "특별한 맛" 같은 뻔한 말은 쓰지 않습니다. 쉬운 존댓말로 씁니다.
+- summary는 앞 장의 핵심을 순서대로 다시 적어, 이 한 장만 저장해도 쓸모 있게 만듭니다. 예: "사과 살 때 이 순서" (accent: "이 순서")
+
+[사진]
+- imagePrompt는 그 장의 제목이 가리키는 것을 그대로 보여 주는 장면 하나입니다. 꼭지 이야기면 꼭지를 화면 가득 접사로.
+- 장마다 거리와 구도를 다르게: 매대·상자 전경, 접사, 손으로 드는 장면, 보관 장면, 그릇에 담긴 장면.
+- 주인공은 화면 가운데에. 표지는 위쪽에 제목이 겹치므로 주인공을 아래쪽 절반에 둡니다.
+- 비교하는 장은 "two ... side by side, the good one on the left, the poor one on the right, plain light background"로 쓰고 photoLabels를 채웁니다. 비교는 많아야 1장.
 ${COMMON_RULES}`,
   blog: `당신은 네이버 블로그·자사몰 매거진용 농수산물 칼럼 에디터입니다.
 검색되는 제목, 읽히는 소제목, 구체적인 고르는 법·보관·레시피를 본문에 녹입니다.
@@ -491,8 +500,8 @@ export function buildMarketingPrompt(body: MarketingRequestBody & { today: strin
       `장수: ${o.slides}장 (표지 포함)`,
       `디자인 무드: ${mood?.label ?? o.mood} (${mood?.hint ?? ""})`,
       `타깃 독자: ${aud?.label ?? o.audience}`,
-      "각 장 headline/body/visual/colorNote/showImage/imagePrompt를 채우고 artDirection으로 전체 톤을 통일.",
-      "중간 장에 상품 컷이 들어가도록 showImage를 충분히 true로 두세요.",
+      `구성: 1장 cover → 2~${o.slides - 1}장 point와 tip → ${o.slides}장 summary. tip은 많아야 1장.`,
+      "모든 장에 imagePrompt를 채우세요.",
     ]
       .filter(Boolean)
       .join("\n");
@@ -601,10 +610,9 @@ export function marketingToText(r: MarketingResult) {
   }
   if (r.format === "carousel") {
     return [
-      `[카드뉴스] ${r.coverTitle} — ${r.coverSubtitle}`,
-      `아트디렉션: ${r.artDirection}`,
+      `[카드뉴스] ${r.slides[0]?.headline.replace(/\n/g, " ") ?? ""}`,
       "",
-      ...r.slides.map((s) => `${s.number}장. ${s.headline}\n${s.body}\n(비주얼: ${s.visual} / 컬러: ${s.colorNote})`),
+      ...r.slides.map((s) => [`${s.number}장. ${s.headline.replace(/\n/g, " ")}`, ...s.lines].join("\n")),
       "",
       `CTA: ${r.closingCta}`,
       "",

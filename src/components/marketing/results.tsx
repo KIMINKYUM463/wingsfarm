@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, CopyButton } from "@/components/ui";
+import { cardBlob, drawCard, type CardPhoto } from "@/lib/cardNews";
+import { downloadBlob } from "@/lib/file";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { Hashtags, TipList } from "./studioUi";
 
@@ -142,116 +144,93 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
   );
 }
 
+/** 카드에 넣을 사진. 표지는 따로 만든 사진이 없으면 올린 상품 사진을 쓴다 */
+export function cardPhoto({ images, productImage }: ContentImages, number: number): CardPhoto | null {
+  if (images[number]) return { src: images[number], ai: true };
+  return number === 1 && productImage ? { src: productImage, ai: false } : null;
+}
+
+function CardCanvas({ data, index, media }: { data: Of<"carousel">; index: number; media: ContentImages }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const slide = data.slides[index];
+  const photo = cardPhoto(media, slide.number);
+  const src = photo?.src ?? "";
+  const ai = photo?.ai ?? false;
+  useEffect(() => {
+    let stale = false;
+    if (ref.current) void drawCard(ref.current, data, index, src ? { src, ai } : null, () => stale);
+    return () => {
+      stale = true;
+    };
+  }, [data, index, src, ai]);
+  return <canvas ref={ref} role="img" aria-label={[slide.headline, ...slide.lines].join(" ")} className="block aspect-[4/5] w-full bg-stone-200" />;
+}
+
 function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentImages }) {
-  const { productImage, images, status, onRetry } = media;
-  const [index, setIndex] = useState(0);
-  const slide = data.slides[Math.min(index, data.slides.length - 1)];
-  /** 1장(표지)은 따로 만든 이미지가 없으면 업로드한 상품 사진을 쓴다 */
-  const imageFor = (n: number) => images[n] || (n === 1 ? productImage : "");
-  const wantsImageFor = (s: { number: number; showImage?: boolean }) => Boolean(s.showImage) || (s.number === 1 && Boolean(productImage));
-  const midImage = imageFor(slide.number);
-  const wantsImage = wantsImageFor(slide);
+  const { status, onRetry } = media;
+  const [picked, setPicked] = useState(0);
+  const index = Math.min(picked, data.slides.length - 1);
+  const slide = data.slides[index];
+  const photo = cardPhoto(media, slide.number);
+  const pending = status[slide.number] === "pending";
 
   return (
     <div className="space-y-5">
-      <p className="text-center text-xs tracking-wide text-violet-700/80">{data.artDirection}</p>
-
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.5rem] shadow-2xl ring-1 ring-black/10">
-        <div className="absolute inset-0 bg-linear-to-br from-[#1a1025] via-violet-950 to-rose-900" />
-        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, white 0, transparent 40%)" }} />
-        <div className="relative flex h-full flex-col p-6 text-white">
-          <div className="shrink-0">
-            <p className="text-[length:calc(10px*var(--font-scale,1))] tracking-[0.4em] text-fuchsia-200/70 uppercase">
-              {slide.number} / {data.slides.length}
+      <div className="mx-auto w-full max-w-sm">
+        <div className="relative overflow-hidden rounded-lg shadow-xl ring-1 ring-black/10">
+          <CardCanvas data={data} index={index} media={media} />
+          {(pending || (!photo && status[slide.number] === "error")) && (
+            <p className="absolute top-3 right-3 rounded-md bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+              {pending ? "사진 만드는 중…" : "사진을 만들지 못했어요"}
             </p>
-            <h3 className="mt-3 font-serif text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{slide.headline}</h3>
-          </div>
-
-          {wantsImage && (
-            <div className="relative my-4 min-h-0 flex-1 overflow-hidden rounded-2xl ring-1 ring-white/20">
-              {midImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={midImage} alt="" className="h-full w-full object-cover" />
-              ) : status[slide.number] === "pending" ? (
-                <div className="flex h-full min-h-[140px] items-center justify-center bg-black/30 text-xs text-white/70">이미지 생성 중…</div>
-              ) : (
-                <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 bg-black/30 px-4 text-center text-xs text-white/70">
-                  <p>{status[slide.number] === "error" ? "이미지 생성 실패" : "이미지 대기"}</p>
-                  <button type="button" className="rounded-full bg-white/15 px-3 py-1 text-[length:calc(11px*var(--font-scale,1))] hover:bg-white/25" onClick={() => onRetry(slide.number)}>
-                    {status[slide.number] === "error" ? "다시 생성" : "이 장만 만들기"}
-                  </button>
-                </div>
-              )}
-            </div>
           )}
-
-          <p className={`whitespace-pre-wrap text-sm leading-relaxed text-white/75 ${wantsImage ? "shrink-0" : "mt-4 flex-1"}`}>{slide.body}</p>
-
-          <div className="mt-auto space-y-2 rounded-xl bg-black/25 p-3 text-[length:calc(11px*var(--font-scale,1))] text-white/60 backdrop-blur-sm">
-            <p>🎨 {slide.visual}</p>
-            <p>🎛 {slide.colorNote}</p>
-          </div>
         </div>
-      </div>
-
-      <div className="flex items-center justify-center gap-3">
-        <Button variant="ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
-          ←
-        </Button>
-        <div className="flex gap-1.5">
-          {data.slides.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`${i + 1}장`}
-              onClick={() => setIndex(i)}
-              className={`h-2 rounded-full transition ${i === index ? "w-8 bg-violet-600" : "w-2 bg-stone-300"}`}
-            />
-          ))}
-        </div>
-        <Button variant="ghost" disabled={index >= data.slides.length - 1} onClick={() => setIndex((i) => i + 1)}>
-          →
-        </Button>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        {data.slides.map((s, i) => {
-          const src = imageFor(s.number);
-          return (
-            <button
-              key={s.number}
-              type="button"
-              onClick={() => setIndex(i)}
-              className={`rounded-xl border p-3 text-left transition ${i === index ? "border-violet-400 bg-violet-50" : "border-stone-200 hover:border-violet-200"}`}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <Button variant="ghost" aria-label="이전 장" disabled={index === 0} onClick={() => setPicked(index - 1)}>
+            ←
+          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {(!photo || photo.ai) && (
+              <Button variant="ghost" disabled={pending} onClick={() => onRetry(slide.number)}>
+                {photo ? "사진 다시 만들기" : "사진 만들기"}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              disabled={pending}
+              onClick={async () => downloadBlob(await cardBlob(data, index, photo), `카드뉴스-${String(slide.number).padStart(2, "0")}.png`)}
             >
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-bold text-violet-700">{s.number}장</p>
-                {wantsImageFor(s) && (
-                  <span className="rounded bg-fuchsia-100 px-1.5 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-medium text-fuchsia-700">
-                    {src ? "사진" : status[s.number] === "pending" ? "생성중" : "이미지"}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-sm font-semibold text-stone-900">{s.headline}</p>
-              {src && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={src} alt="" className="mt-2 h-16 w-full rounded-lg object-cover" />
-              )}
-            </button>
-          );
-        })}
+              이 장 저장
+            </Button>
+          </div>
+          <Button variant="ghost" aria-label="다음 장" disabled={index >= data.slides.length - 1} onClick={() => setPicked(index + 1)}>
+            →
+          </Button>
+        </div>
       </div>
 
-      <div className="rounded-2xl bg-stone-900 p-4 text-white">
-        <p className="text-xs text-fuchsia-300/80">Closing CTA</p>
-        <p className="mt-1 text-sm font-medium">{data.closingCta}</p>
-        <div className="mt-3 flex justify-between gap-2">
-          <pre className="whitespace-pre-wrap font-sans text-xs text-white/60">{data.caption}</pre>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {data.slides.map((s, i) => (
+          <button
+            key={s.number}
+            type="button"
+            aria-label={`${s.number}장 보기`}
+            aria-pressed={i === index}
+            onClick={() => setPicked(i)}
+            className={`overflow-hidden rounded-md ring-2 transition ${i === index ? "ring-violet-600" : "ring-transparent hover:ring-violet-200"}`}
+          >
+            <CardCanvas data={data} index={i} media={media} />
+          </button>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-stone-200 bg-white p-4">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-bold text-stone-900">올릴 글</p>
           <CopyButton text={hashtagText(data.caption, data.hashtags)} />
         </div>
-        <div className="mt-3">
-          <Hashtags tags={data.hashtags} />
-        </div>
+        <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap text-stone-700">{data.caption}</p>
+        <p className="mt-3 text-sm text-violet-700">{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
       </div>
       <TipList tips={data.tips} />
     </div>
