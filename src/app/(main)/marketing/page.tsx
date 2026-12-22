@@ -392,8 +392,14 @@ function LiveDurationField({ value, onChange }: { value: number; onChange: (v: n
           min={LIVE_DURATION_MIN}
           max={LIVE_DURATION_MAX}
           step={1}
-          value={value}
-          onChange={(e) => onChange(clampLiveDuration(e.target.value, value))}
+          // 치는 동안은 그대로 두고, 칸을 벗어날 때 범위에 맞춘다 (지우고 다시 칠 수 있게)
+          key={value}
+          defaultValue={value}
+          onBlur={(e) => {
+            const next = clampLiveDuration(e.target.value, value);
+            e.target.value = String(next);
+            onChange(next);
+          }}
           className="w-20 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm font-semibold tabular-nums text-stone-800 shadow-sm outline-none focus:border-rose-300 focus:ring-2 focus:ring-rose-100"
           aria-label="라이브 길이(분)"
         />

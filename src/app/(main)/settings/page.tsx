@@ -100,7 +100,7 @@ export default function SettingsPage() {
               <NumberInput value={costs.customerShippingFee} onValueChange={(v) => setCosts({ customerShippingFee: v })} suffix="원" />
             </Field>
             <Field label="권장가 올림 단위">
-              <NumberInput value={costs.roundUnit} onValueChange={(v) => setCosts({ roundUnit: Math.max(1, v) })} suffix="원" />
+              <NumberInput value={costs.roundUnit} onValueChange={(v) => setCosts({ roundUnit: v })} suffix="원" />
             </Field>
           </div>
         </Card>

@@ -7,6 +7,7 @@ import {
   Card,
   Field,
   Notice,
+  NumberInput,
   PageHeader,
   RequiredMark,
   TextArea,
@@ -343,6 +344,8 @@ export default function MarketUploadPage() {
     !f.origin.trim() && "원산지",
     need("phone") && !f.phone.trim() && "고객센터 전화",
     f.salePrice < 100 && "판매가",
+    f.count < 1 && "개수",
+    markets.coupang && f.shipDays < 1 && "출고일",
     f.stock < 1 && "재고",
     !main.length && "대표 이미지",
     !detail.length && "상세페이지 이미지",
@@ -514,12 +517,7 @@ export default function MarketUploadPage() {
                 />
               </Field>
               <Field label="개수 (한 상자에 든 수)" required={need("count")}>
-                <TextInput
-                  type="number"
-                  min={1}
-                  value={f.count}
-                  onChange={(e) => set("count", Number(e.target.value) || 1)}
-                />
+                <NumberInput value={f.count} onValueChange={(v) => set("count", v)} />
               </Field>
               <Field label="원산지" required={need("origin")}>
                 <TextInput
@@ -750,26 +748,13 @@ export default function MarketUploadPage() {
           <Card title="4. 가격">
             <div className="grid grid-cols-3 gap-2">
               <Field label="원가 (거래처 공급가)">
-                <TextInput
-                  type="number"
-                  value={f.cost || ""}
-                  onChange={(e) => set("cost", Number(e.target.value) || 0)}
-                />
+                <NumberInput value={f.cost} onValueChange={(v) => set("cost", v)} />
               </Field>
               <Field label="마진 %">
-                <TextInput
-                  type="number"
-                  value={f.margin}
-                  onChange={(e) => set("margin", Number(e.target.value) || 0)}
-                />
+                <NumberInput value={f.margin} onValueChange={(v) => set("margin", v)} />
               </Field>
               <Field label="수수료 %">
-                <TextInput
-                  type="number"
-                  step={0.1}
-                  value={f.fee}
-                  onChange={(e) => set("fee", Number(e.target.value) || 0)}
-                />
+                <NumberInput step={0.1} value={f.fee} onValueChange={(v) => set("fee", v)} />
               </Field>
             </div>
             {suggested > 0 && (
@@ -783,20 +768,10 @@ export default function MarketUploadPage() {
             )}
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Field label="판매가" required={need("salePrice")}>
-                <TextInput
-                  type="number"
-                  value={f.salePrice || ""}
-                  onChange={(e) =>
-                    set("salePrice", Number(e.target.value) || 0)
-                  }
-                />
+                <NumberInput value={f.salePrice} onValueChange={(v) => set("salePrice", v)} />
               </Field>
               <Field label="할인율 표시 %">
-                <TextInput
-                  type="number"
-                  value={f.discount}
-                  onChange={(e) => set("discount", Number(e.target.value) || 0)}
-                />
+                <NumberInput value={f.discount} onValueChange={(v) => set("discount", v)} />
               </Field>
             </div>
             {f.salePrice > 0 && (
@@ -812,42 +787,19 @@ export default function MarketUploadPage() {
             )}
             <div className="mt-3 grid grid-cols-3 gap-2">
               <Field label="배송비 (0=무료)" required={need("deliveryFee")}>
-                <TextInput
-                  type="number"
-                  value={f.deliveryFee}
-                  onChange={(e) =>
-                    set("deliveryFee", Number(e.target.value) || 0)
-                  }
-                />
+                <NumberInput value={f.deliveryFee} onValueChange={(v) => set("deliveryFee", v)} />
               </Field>
               <Field label="반품배송비" required={need("returnFee")}>
-                <TextInput
-                  type="number"
-                  value={f.returnFee}
-                  onChange={(e) =>
-                    set("returnFee", Number(e.target.value) || 0)
-                  }
-                />
+                <NumberInput placeholder="5000" value={f.returnFee} onValueChange={(v) => set("returnFee", v)} />
               </Field>
               {markets.coupang && (
                 <Field label="출고일" required={need("shipDays")}>
-                  <TextInput
-                    type="number"
-                    min={1}
-                    value={f.shipDays}
-                    onChange={(e) =>
-                      set("shipDays", Number(e.target.value) || 1)
-                    }
-                  />
+                  <NumberInput value={f.shipDays} onValueChange={(v) => set("shipDays", v)} />
                 </Field>
               )}
             </div>
             <Field label="재고" required={need("stock")}>
-              <TextInput
-                type="number"
-                value={f.stock}
-                onChange={(e) => set("stock", Number(e.target.value) || 1)}
-              />
+              <NumberInput value={f.stock} onValueChange={(v) => set("stock", v)} />
             </Field>
           </Card>
 
