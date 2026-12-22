@@ -4,6 +4,7 @@
  * 필요하면: npm run dev:webpack
  */
 import { execSync, spawn } from 'node:child_process';
+import net from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const PORT = 3000;
@@ -63,6 +64,19 @@ const child = spawn('npx', args, {
   shell: true,
   env: process.env,
 });
+
+// http://wingsfarm.localhost (포트 없는 주소) → 3000으로 그대로 전달. 이 PC에서만 열리고, 80 포트를 못 쓰면 3000 주소만 쓴다.
+for (const host of ['127.0.0.1', '::1']) {
+  net
+    .createServer((from) => {
+      const to = net.connect(PORT, '127.0.0.1');
+      from.on('error', () => to.destroy());
+      to.on('error', () => from.destroy());
+      from.pipe(to).pipe(from);
+    })
+    .on('error', (e) => console.log(`짧은 주소(${host})를 못 열었어요: ${e.code} — http://localhost:${PORT} 로 접속하세요.`))
+    .listen(80, host, () => host === '127.0.0.1' && console.log('짧은 주소: http://wingsfarm.localhost'));
+}
 
 child.on('exit', (code, signal) => {
   if (signal) process.kill(process.pid, signal);
