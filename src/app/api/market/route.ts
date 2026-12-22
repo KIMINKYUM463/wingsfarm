@@ -87,7 +87,7 @@ export const POST = withMember(async (req: Request) => {
       try {
         if (!coupangProductConfigured()) throw new Error("설정 → 연결 상태에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요.");
         const r = await coupangCreateProduct(input, await placeholderImageUrl());
-        results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id}) — 이제 쿠팡 윙 상품목록에서 이 상품을 열어 사진을 올리고 승인 요청을 눌러 주세요.${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
+        results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
       } catch (err) {
         results.push({ market: "coupang", ok: false, message: err instanceof Error ? err.message : String(err) });
       }

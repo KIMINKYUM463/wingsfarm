@@ -176,6 +176,54 @@ function ImagePick({
   );
 }
 
+/** 쿠팡 임시저장 뒤 윙에서 할 일 */
+function CoupangNextSteps({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-3 space-y-3 border-t border-emerald-200 pt-3">
+      <p>
+        <b>아직 판매 중이 아니에요.</b>
+        <br />
+        사진 없이 임시저장만 된 상태예요.
+      </p>
+      <div>
+        <b>쿠팡 윙에서 마무리하는 방법</b>
+        <ol className="mt-1 list-decimal space-y-1 pl-5">
+          <li>
+            <a href="https://wing.coupang.com" target="_blank" rel="noreferrer" className="font-semibold underline">
+              쿠팡 윙 열기
+            </a>
+          </li>
+          <li>
+            <b>상품관리 → 상품 조회/수정</b>으로 들어가기
+          </li>
+          <li>
+            등록상품ID <b className="select-all">{id}</b> 넣고 검색{" "}
+            <button
+              type="button"
+              className="rounded border border-emerald-300 bg-white px-2 text-xs font-semibold"
+              onClick={() => void navigator.clipboard?.writeText(id).then(() => setCopied(true))}
+            >
+              {copied ? "복사됨 ✓" : "번호 복사"}
+            </button>
+          </li>
+          <li>상품을 열어 대표 이미지와 상세페이지 사진 넣기</li>
+          <li>아래 내용을 점검하고 승인 요청하기</li>
+        </ol>
+      </div>
+      <div>
+        <b>승인 요청 전 점검</b>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          <li>&ldquo;사진 준비 중&rdquo; 그림과 &ldquo;상세페이지 준비 중&rdquo; 글자를 바꿨는지</li>
+          <li>판매가와 재고가 맞는지</li>
+          <li>옵션, 중량, 원산지가 맞는지</li>
+          <li>배송비, 반품비, 출고일이 맞는지</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function MarketUploadPage() {
   const [st, setSt] = useState<Status | null>(null);
   const [f, setF] = useState({
@@ -863,12 +911,8 @@ export default function MarketUploadPage() {
                 className="mt-3"
               >
                 <b>{r.market === "coupang" ? "쿠팡" : "스마트스토어"}</b>{" "}
-                {r.message}{" "}
-                {r.market === "coupang" && r.ok && (
-                  <a href="https://wing.coupang.com" target="_blank" rel="noreferrer" className="font-semibold underline">
-                    쿠팡 윙 열기
-                  </a>
-                )}
+                {r.message}
+                {r.market === "coupang" && r.ok && r.id && <CoupangNextSteps id={r.id} />}
               </Notice>
             ))}
           </Card>
