@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { ThumbnailEditor } from "@/components/thumbnails/ThumbnailEditor";
 import { Button, Card, EmptyState, Field, PageHeader, TextInput } from "@/components/ui";
@@ -81,7 +82,7 @@ export default function ThumbnailsPage() {
       if (!res.ok) throw new Error(json.error);
       setProduct(String(json.product ?? "").trim());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "상품명 자동 채우기에 실패했습니다.");
+      setError(errorMessage(err, "상품명 자동 채우기에 실패했습니다."));
     } finally {
       setNaming(false);
     }
@@ -111,7 +112,7 @@ export default function ThumbnailsPage() {
       setPlan(json);
       setPhase("ready");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "구성에 실패했습니다.");
+      setError(errorMessage(err, "구성에 실패했습니다."));
       setPhase("idle");
     }
   };
@@ -160,7 +161,7 @@ export default function ThumbnailsPage() {
               id: shot.id,
               title: shot.title,
               image: "",
-              error: err instanceof Error ? err.message : "생성 실패",
+              error: errorMessage(err, "생성 실패"),
             },
           }));
         }
@@ -186,7 +187,7 @@ export default function ThumbnailsPage() {
     } catch (err) {
       setResults((prev) => ({
         ...prev,
-        [shot.id]: { id: shot.id, title: shot.title, image: "", error: err instanceof Error ? err.message : "생성 실패" },
+        [shot.id]: { id: shot.id, title: shot.title, image: "", error: errorMessage(err, "생성 실패") },
       }));
     }
   };
@@ -258,7 +259,7 @@ export default function ThumbnailsPage() {
 
             <Field label="상품명">
               <div className="flex gap-2">
-                <TextInput
+                <TextInput maxLength={60}
                   value={product}
                   onChange={(e) => setProduct(e.target.value)}
                   placeholder="예: 제주 감귤, 해남 절임배추"
@@ -344,7 +345,7 @@ export default function ThumbnailsPage() {
             </div>
 
             <Field label="참고 메모 (선택)" hint="예: 선물용, 사람이 들고 있는 메인 원함">
-              <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 연출" />
+              <TextInput maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 연출" />
             </Field>
 
             <Button className="w-full py-3" onClick={makePlan} disabled={!source || !product.trim() || total < 1 || phase === "planning" || phase === "generating"}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from "react";
 import { RobotAvatar } from "@/components/RobotAvatar";
 import { CS_BOT_NAME } from "@/lib/brand";
@@ -131,7 +132,7 @@ export function CsChat() {
       setItems((cur) => [...cur, { id: uid(), role: "assistant", result: data }]);
     } catch (err) {
       if (controller.signal.aborted) return;
-      const text = err instanceof Error ? err.message : "네트워크 오류가 발생했습니다.";
+      const text = errorMessage(err, "네트워크 오류가 발생했습니다.");
       setItems((cur) => [...cur, { id: uid(), role: "error", text }]);
     } finally {
       if (controllerRef.current === controller) setPending(false);

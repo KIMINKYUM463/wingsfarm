@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Button, TextInput } from "@/components/ui";
 
@@ -151,7 +152,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 export function ThumbnailEditor({
   image,
   title,
-  onClose,
+  onClose: close,
   onApply,
 }: {
   image: string;
@@ -167,6 +168,9 @@ export function ThumbnailEditor({
   const labelId = useId();
 
   const selected = layers.find((l) => l.id === selectedId) ?? null;
+  const onClose = useCallback(() => {
+    if (!layers.length || confirm("편집한 내용이 저장되지 않아요. 닫을까요?")) close();
+  }, [layers.length, close]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -278,7 +282,7 @@ export function ThumbnailEditor({
       const dataUrl = await exportComposite(image, layers);
       onApply(dataUrl);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "저장에 실패했습니다.");
+      alert(errorMessage(err, "저장에 실패했습니다."));
     } finally {
       setSaving(false);
     }
@@ -293,20 +297,19 @@ export function ThumbnailEditor({
       a.download = `${title || "thumbnail"}-edited.png`;
       a.click();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "다운로드에 실패했습니다.");
+      alert(errorMessage(err, "다운로드에 실패했습니다."));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-[#07140f]/60 p-3 backdrop-blur-sm sm:p-5" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-[#07140f]/60 p-3 backdrop-blur-sm sm:p-5">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelId}
         className="flex max-h-[94vh] w-full max-w-6xl animate-pop-in flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-stone-100 bg-stone-50 px-5 py-3.5">
           <div>
@@ -333,7 +336,7 @@ export function ThumbnailEditor({
           </div>
         </header>
 
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[1fr_300px]">
+        <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[1fr_300px] lg:overflow-visible">
           {/* 캔버스 */}
           <div className="flex items-center justify-center bg-stone-200/60 p-4 sm:p-6">
             <div

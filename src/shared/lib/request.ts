@@ -17,7 +17,7 @@ async function request<T>({ method, endpoint, data, options = {} }: RequestConfi
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
-    controller.abort(new Error(`요청 시간 초과 (${timeout}ms)`));
+    controller.abort(new Error('시간이 너무 오래 걸려 멈췄어요. 다시 시도해 주세요.'));
   }, timeout);
   const signal = externalSignal ?? controller.signal;
 
@@ -53,7 +53,7 @@ async function request<T>({ method, endpoint, data, options = {} }: RequestConfi
 
     // AbortError 체크 (timeout)
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new CustomError(408, `요청 시간 초과 (${timeout}ms)`);
+      throw new CustomError(408, '시간이 너무 오래 걸려 멈췄어요. 다시 시도해 주세요.');
     }
 
     const rawMessage = getUnknownErrorMessage(err);

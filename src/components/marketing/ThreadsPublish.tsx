@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { Button } from "@/components/ui";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
@@ -35,7 +36,7 @@ async function publish(data: Threads) {
   } catch (e) {
     const err = e as Error & { container?: string };
     // 응답이 끊긴 경우엔 앞서 받은 container를 그대로 둔다
-    set({ error: err.message, container: err.container ?? container });
+    set({ error: errorMessage(err, "쓰레드에 올리지 못했어요."), container: err.container ?? container });
   } finally {
     set({ busy: false });
   }

@@ -287,12 +287,12 @@ async function ttsToFile(text: string, outPath: string, voiceLabel: string) {
       console.warn('[shortform] Gemini TTS 실패 → OpenAI 폴백', err);
     }
   } else if (isGeminiVoiceLabel(voiceLabel)) {
-    throw new Error('GEMINI_API_KEY가 없어요. .env.local에 넣고 서버를 다시 켜 주세요.');
+    throw new Error('Gemini 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.');
   }
 
   const client = openaiClient();
   if (!client) {
-    throw new Error('GEMINI_API_KEY(권장) 또는 OPENAI_API_KEY를 .env.local에 넣어 주세요.');
+    throw new Error('Gemini(권장) 또는 OpenAI 키가 필요해요. 설정 → 연결 상태에서 넣어 주세요.');
   }
   const voice = voiceLabel.includes('남성') ? 'onyx' : 'nova';
   const res = await client.audio.speech.create({

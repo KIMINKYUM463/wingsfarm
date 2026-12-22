@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TitleBuilder, type TitleWord } from "@/components/keyword/TitleBuilder";
@@ -81,7 +82,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
         text: [...ideas.titles.map((t) => `${t.title}\n  └ ${t.why}`), ...ideas.tips.map((t) => `- ${t}`)].join("\n"),
       });
     } catch (err) {
-      setAi({ error: err instanceof Error ? err.message : "생성에 실패했습니다." });
+      setAi({ error: errorMessage(err, "생성에 실패했습니다.") });
     }
   };
 
@@ -107,7 +108,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
 
       <Card className="mb-6">
         <form onSubmit={submit} className="flex flex-wrap gap-2">
-          <TextInput
+          <TextInput maxLength={40}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="메인 키워드 (예: 절임배추, 제주감귤)"
@@ -185,7 +186,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
               )}
 
               <div className="mt-4 flex flex-wrap gap-2 border-t border-stone-100 pt-4">
-                <TextInput value={customWord} onChange={(e) => setCustomWord(e.target.value)} placeholder="수식어 직접 추가 (예: 20kg)" className="w-48" />
+                <TextInput maxLength={30} value={customWord} onChange={(e) => setCustomWord(e.target.value)} placeholder="수식어 직접 추가 (예: 20kg)" className="w-48" />
                 <Button variant="secondary" type="button" onClick={addCustom} disabled={!customWord.trim()}>
                   추가
                 </Button>
@@ -220,7 +221,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
           <div className="space-y-6">
             <Card title="AI 상품명 추천">
               <Field label="참고 메모 (선택)" hint="예: 선물용 3kg, 해남산, 백화점 납품용">
-                <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 점" />
+                <TextInput maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 점" />
               </Field>
               <p className="mt-2 text-[length:calc(11px*var(--font-scale,1))] text-stone-400">AI도 [산지직송] 국내산 … 형식으로 추천합니다.</p>
               <Button className="mt-3 w-full" onClick={generateAi} disabled={ai.pending}>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { HealthResponse } from "@/app/api/health/route";
 import { Button, Notice, Stat, Table } from "@/components/ui";
@@ -184,8 +185,7 @@ function SetupGuide() {
           업체 입력 방식 <b>자체개발(직접입력)</b>, IP 칸에 이 프로그램이 돌아가는 PC·서버의 <b>공인 IP</b>
         </li>
         <li>
-          프로젝트 폴더 <code className="rounded bg-stone-100 px-1">.env.local</code>에 <code className="rounded bg-stone-100 px-1">COUPANG_VENDOR_ID</code>(업체코드),{" "}
-          <code className="rounded bg-stone-100 px-1">COUPANG_ACCESS_KEY</code>, <code className="rounded bg-stone-100 px-1">COUPANG_SECRET_KEY</code> 입력 → 서버 재시작
+          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>에 업체코드, Access Key, Secret Key를 넣고 저장
         </li>
       </ol>
       <p className="mt-3 text-xs text-stone-400">키는 발급 후 사용까지 최대 하루가 걸릴 수 있고, 180일마다 다시 발급해야 해요.</p>

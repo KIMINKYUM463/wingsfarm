@@ -105,7 +105,7 @@ function DraftList() {
                   )}
                 </span>
               </a>
-              <button type="button" aria-label="초안 삭제" onClick={() => void remove(d.id)} className="absolute top-1 right-1 hidden text-xs text-gray-400 group-hover:block">
+              <button type="button" aria-label="초안 삭제" onClick={() => void remove(d.id)} className="absolute top-0 right-0 grid size-7 place-items-center text-xs text-gray-400 hover:text-gray-900">
                 ✕
               </button>
             </div>

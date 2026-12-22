@@ -89,7 +89,7 @@ const ApiKeyForm = ({ initialData }: ApiKeyFormProps) => {
             <Button className={BTN_SECONDARY} onClick={onEdit}>
               <span className="p text-gray-600">수정</span>
             </Button>
-            <Button className={BTN_SECONDARY} onClick={() => onDelete()} isLoading={isDeleting} disabled={isDeleting}>
+            <Button className={BTN_SECONDARY} onClick={() => window.confirm('Gemini 키를 삭제할까요? 다시 쓰려면 키를 새로 넣어야 해요.') && onDelete()} isLoading={isDeleting} disabled={isDeleting}>
               <span className="p text-[#E65050]">삭제</span>
             </Button>
           </div>

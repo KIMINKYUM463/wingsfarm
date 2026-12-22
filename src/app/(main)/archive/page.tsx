@@ -126,7 +126,7 @@ export default function ArchivePage() {
                       이미지 {images.length}장 받기
                     </Button>
                   )}
-                  <Button variant="danger" onClick={() => void removeArchive(item.id)}>
+                  <Button variant="danger" onClick={() => confirm(`‘${item.product} ${item.title}’을(를) 삭제할까요? 되돌릴 수 없어요.`) && void removeArchive(item.id)}>
                     삭제
                   </Button>
                 </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Notice } from "@/components/ui";
 import { parseTrackingSheet, STATE_TEXT, type AutoSettings, type Job } from "@/lib/autoOrder";
@@ -67,7 +68,7 @@ export function AutoOrderPanel() {
       if (json.error) setMsg({ tone: "loss", text: json.error });
       return json;
     } catch (err) {
-      setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
+      setMsg({ tone: "loss", text: errorMessage(err, "처리하지 못했어요. 다시 시도해 주세요.") });
       return null;
     } finally {
       setBusy("");
@@ -94,7 +95,7 @@ export function AutoOrderPanel() {
       if (r && r.unknown === parsed.rows.length) return setMsg({ tone: "loss", text: `엑셀의 ${r.unknown}건이 쿠팡 진행 중 주문과 하나도 맞지 않아요(주문번호·받는 분 이름+연락처 모두). 모두 이미 출고된 주문이면 괜찮아요.` });
       if (r) setMsg({ tone: r.failed ? "loss" : "good", text: `쿠팡 송장 입력 ${r.uploaded}건${r.failed ? ` · 실패 ${r.failed}건(아래 '확인 필요')` : ""}${r.skipped + r.unknown ? ` · 이미 끝난 주문 ${r.skipped + r.unknown}건은 건너뜀` : ""}` });
     } catch (err) {
-      setMsg({ tone: "loss", text: err instanceof Error ? err.message : String(err) });
+      setMsg({ tone: "loss", text: errorMessage(err, "처리하지 못했어요. 다시 시도해 주세요.") });
     }
   };
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '@/lib/http';
 import { ERROR_MESSAGES, DEFAULT_ERROR_MESSAGE } from '@/shared/constants/messages';
 import { CustomError } from '@/shared/lib/CustomError';
 import type { ResponseType } from '@/shared/types/api';
@@ -147,4 +148,4 @@ export const parseResponse = async (res: Response, responseType: ResponseType = 
   }
 };
 
-export const getUnknownErrorMessage = (err: unknown) => (err as Error)?.message ?? '알 수 없음';
+export const getUnknownErrorMessage = (err: unknown) => errorMessage(err, '처리하지 못했어요. 다시 시도해 주세요.');

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RobotAvatar } from "@/components/RobotAvatar";
@@ -50,7 +51,7 @@ function useAiInsight(keyword: string, context: string) {
           setResult({ data: json });
         })
         .catch((err: Error) => {
-          if (err.name !== "AbortError") setResult({ error: err.message || "AI 분석에 실패했습니다." });
+          if (err.name !== "AbortError") setResult({ error: errorMessage(err, "AI 분석에 실패했습니다.") });
         })
         .finally(() => {
           if (!controller.signal.aborted) setPending(false);

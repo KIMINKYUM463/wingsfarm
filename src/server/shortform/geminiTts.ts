@@ -70,7 +70,7 @@ function cacheDir() {
 
 async function requestPcm(text: string, voice: string): Promise<{ pcm: Buffer; model: string }> {
   const key = geminiApiKey();
-  if (!key) throw new Error('GEMINI_API_KEY 가 없어요. .env.local에 넣어 주세요.');
+  if (!key) throw new Error('Gemini 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.');
 
   const body = {
     contents: [{ parts: [{ text }] }],

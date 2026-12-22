@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CopyButton } from "@/components/ui";
 import { MARKETING_FORMAT_META, marketingToText, type MarketingFormat, type MarketingResult } from "@/lib/marketingAi";
 import { cardInputs, MarketingResultView, type ContentImages } from "./results";
@@ -43,9 +43,14 @@ export function StudioShell({
 }) {
   const meta = MARKETING_FORMAT_META[format];
   const tone = STUDIO_TONE[format];
+  // 좁은 화면은 입력 아래에 결과가 있으므로, 제작을 시작하면 결과 칸으로 내려 준다
+  const output = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (pending && window.matchMedia("(max-width: 1023px)").matches) output.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [pending]);
   return (
-    <div className="grid min-h-0 flex-1 gap-0 lg:grid-cols-[340px_1fr]">
-      <aside className={`flex max-h-[min(72vh,760px)] flex-col border-b border-stone-100 lg:border-b-0 lg:border-r ${tone.surface}`}>
+    <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto lg:grid-cols-[340px_1fr] lg:overflow-visible">
+      <aside className={`flex flex-col lg:max-h-[min(72vh,760px)] border-b border-stone-100 lg:border-b-0 lg:border-r ${tone.surface}`}>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">{input}</div>
         <div className="shrink-0 border-t border-white/60 p-4">
           {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -67,7 +72,7 @@ export function StudioShell({
           {!canGenerate && !result && <p className="mt-2 text-center text-[length:calc(11px*var(--font-scale,1))] text-stone-400">상품명을 입력하면 제작할 수 있어요</p>}
         </div>
       </aside>
-      <section className="max-h-[min(72vh,760px)] overflow-y-auto bg-[#faf8f6] p-5">
+      <section ref={output} className="min-w-0 bg-[#faf8f6] p-5 lg:max-h-[min(72vh,760px)] lg:overflow-y-auto">
         {result && !pending && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[length:calc(11px*var(--font-scale,1))] text-stone-400">보관함에 자동 저장됨</span>

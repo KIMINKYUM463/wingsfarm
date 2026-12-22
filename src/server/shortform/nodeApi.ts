@@ -323,7 +323,7 @@ export async function handleShortformNode(
         if (!hasSerpApi()) {
           return {
             ok: false,
-            error: 'SERPAPI_API_KEY를 .env.local에 넣고 서버를 다시 켜 주세요',
+            error: 'SerpAPI 키가 없어요. 설정 → 연결 상태에서 넣어 주세요',
             status: 400,
           };
         }
@@ -342,7 +342,7 @@ export async function handleShortformNode(
           return {
             ok: false,
             error:
-              'CC 검색에는 YOUTUBE_API_KEY(또는 GOOGLE_API_KEY)와/또는 SERPAPI_API_KEY가 필요해요. .env.local에 넣고 서버를 다시 켜 주세요.',
+              '무료 영상 검색에는 유튜브 검색 키나 SerpAPI 키가 필요해요. 설정 → 연결 상태에서 넣어 주세요.',
             status: 400,
           };
         }

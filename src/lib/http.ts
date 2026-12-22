@@ -11,4 +11,8 @@ export async function postJson<T>(url: string, body: unknown, signal?: AbortSign
   return json as T;
 }
 
-export const errorMessage = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+/** 화면에 보여 줄 오류 글. 연결 끊김(TypeError)·깨진 응답(SyntaxError)은 영어라 한국어로 바꾼다 */
+export const errorMessage = (err: unknown, fallback: string) => {
+  if (err instanceof TypeError || err instanceof SyntaxError) return "서버와 연결이 끊겼어요. 인터넷과 서버가 켜져 있는지 확인하고 다시 시도해 주세요.";
+  return err instanceof Error && err.message ? err.message : fallback;
+};

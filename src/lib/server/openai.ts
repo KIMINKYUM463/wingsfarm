@@ -14,14 +14,16 @@ export function openaiClient() {
 }
 
 export const missingKeyResponse = () =>
-  errorResponse("OPENAI_API_KEY가 설정되지 않았습니다. 프로젝트 폴더의 .env.local 파일에 키를 넣고 서버를 다시 시작하세요.", 503);
+  errorResponse("OpenAI 키가 없어요. 설정 → 연결 상태에서 OpenAI 키를 넣어 주세요.", 503);
 
 export function openaiErrorResponse(err: unknown, tag: string, fallback: string) {
   if (err instanceof OpenAI.APIError) {
     const message =
       err.status === 401
-        ? "OpenAI API 키가 올바르지 않습니다."
-        : err.status === 429
+        ? "OpenAI 키가 맞지 않아요. 설정 → 연결 상태에서 키를 확인해 주세요."
+        : err.code === "insufficient_quota"
+          ? "OpenAI 잔액이 부족해요. OpenAI 홈페이지의 Billing에서 충전한 뒤 다시 시도해 주세요."
+          : err.status === 429
           ? "OpenAI 사용 한도를 초과했거나 요청이 너무 많습니다. 잠시 후 다시 시도하세요."
           : `OpenAI 오류: ${err.message}`;
     return errorResponse(message, err.status ?? 502);

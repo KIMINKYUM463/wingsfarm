@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { SeasonCategory } from "@/types";
 import { AreaChart, Sparkline } from "@/components/charts";
@@ -49,7 +51,7 @@ function useTrends() {
         if (!res.ok) throw new Error(json.error);
         setData(json);
       })
-      .catch((err: Error) => setError(err.message || "트렌드를 불러오지 못했습니다."));
+      .catch((err: Error) => setError(errorMessage(err, "트렌드를 불러오지 못했습니다.")));
   }, []);
   return { data, error };
 }
@@ -472,10 +474,8 @@ function ConnectNaverNotice() {
           에서 애플리케이션 등록 → 사용 API에 <b>데이터랩(쇼핑인사이트)</b> 선택
         </li>
         <li>
-          프로젝트 폴더 <code className="rounded bg-stone-100 px-1">.env.local</code>에 <code className="rounded bg-stone-100 px-1">NAVER_CLIENT_ID</code>,{" "}
-          <code className="rounded bg-stone-100 px-1">NAVER_CLIENT_SECRET</code> 입력
+          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>에 Client ID와 Client Secret을 넣고 저장
         </li>
-        <li>개발 서버 재시작</li>
       </ol>
     </section>
   );

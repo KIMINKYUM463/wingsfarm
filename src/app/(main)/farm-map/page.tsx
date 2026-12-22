@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useDeferredValue, useEffect, useState } from "react";
 import { Button, Card, Notice, PageHeader, Tabs, TextInput } from "@/components/ui";
@@ -45,9 +46,9 @@ function SetupGuide({ sources }: { sources: FarmMapResponse["sources"] }) {
         </li>
         <li>마이페이지 → 개발계정 → 아무 API나 눌러 <b>일반 인증키(Decoding)</b> 복사 (세 API 모두 같은 키)</li>
         <li>
-          프로젝트 폴더 <code className="rounded bg-stone-100 px-1">.env.local</code>에 한 줄 추가: <code className="rounded bg-stone-100 px-1">DATA_GO_KR_KEY=복사한키</code>
+          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>의 공공데이터포털 칸에 붙여넣고 저장
         </li>
-        <li>서버를 다시 켜고 이 화면을 열면 전국 데이터를 3~5분 동안 받아요 (그 뒤 7일마다 자동 갱신)</li>
+        <li>이 화면을 다시 열면 전국 데이터를 3~5분 동안 받아요 (그 뒤 7일마다 자동 갱신)</li>
       </ol>
       <p className="mt-3 text-xs text-stone-500">키를 막 발급받았으면 포털에 반영되기까지 1시간쯤 걸릴 수 있어요.</p>
     </Card>

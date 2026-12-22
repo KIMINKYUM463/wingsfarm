@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
@@ -8,6 +9,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { copyRich } from "@/lib/copyRich";
 import type { MarginStatus } from "@/lib/margin";
 
 const cx = (...classes: (string | false | undefined)[]) => classes.filter(Boolean).join(" ");
@@ -145,13 +147,20 @@ function CommitNumberInner({ value, onCommit, placeholder, className }: CommitNu
 }
 
 export function Modal({ open, title, onClose, children, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.isComposing && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div className={cx("max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-xl", wide ? "max-w-2xl" : "max-w-lg")} onClick={(e) => e.stopPropagation()}>
+    // 바깥 클릭으로는 닫지 않는다 — 입력하던 내용이 실수로 사라지지 않게 (✕·Esc로 닫기)
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx("max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-xl", wide ? "max-w-2xl" : "max-w-lg")}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{title}</h3>
-          <button type="button" onClick={onClose} className="text-stone-400 hover:text-stone-700" aria-label="닫기">
+          <button type="button" onClick={onClose} className="-m-2 grid size-10 shrink-0 place-items-center rounded-full text-stone-500 hover:bg-stone-100 hover:text-stone-800" aria-label="닫기">
             ✕
           </button>
         </div>
@@ -183,13 +192,13 @@ export function Button({ variant = "primary", className, ...props }: ButtonHTMLA
 
 export function CopyButton({ text, label = "복사" }: { text: string; label?: string }) {
   const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(text);
+  const copy = () => {
+    if (!copyRich(text)) return alert("복사하지 못했어요. 글을 끌어서 직접 복사해 주세요.");
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
   return (
-    <Button variant="ghost" onClick={copy} disabled={!text}>
+    <Button variant="secondary" className="shrink-0" onClick={copy} disabled={!text}>
       {copied ? "복사됨 ✓" : label}
     </Button>
   );

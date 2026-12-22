@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { MarketingHub } from "@/components/marketing/MarketingHub";
@@ -124,6 +125,8 @@ export default function MarketingPage() {
   };
 
   const closeStudio = () => {
+    const s = getSession();
+    if ((s.threads.busy || s.posting.busy) && !confirm("지금 올리는 중이에요. 닫으면 결과를 여기서 볼 수 없고, 이미 보낸 글은 취소되지 않아요. 닫을까요?")) return;
     resetResult();
     setOpen(null);
   };
@@ -142,7 +145,7 @@ export default function MarketingPage() {
   const generateImage = async (job: ImageJob) => {
     const name = product.trim();
     const prompt = job.imagePrompt.trim() || `Photorealistic Korean farm produce photo of ${name}, appetizing, natural light, no text`;
-    const run = getSession().run;
+    const { run, archiveId } = getSession();
     const setStatus = (status: ImageStatus) => setSession((s) => ({ imageStatus: { ...s.imageStatus, [job.key]: status } }));
     setStatus("pending");
     try {
@@ -161,11 +164,11 @@ export default function MarketingPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "이미지 생성 실패");
       const src = json.image as string;
-      // 그사이 새로 만들었거나 닫았으면 버린다
+      // 요금이 든 사진이라, 창을 닫았어도 보관함에는 남긴다
+      void tryPatchArchiveImage(archiveId ?? (getSession().run === run ? getSession().archiveId : null), job.key, src);
       if (getSession().run !== run) return;
       setSession((s) => ({ images: { ...s.images, [job.key]: src } }));
       setStatus("done");
-      void tryPatchArchiveImage(getSession().archiveId, job.key, src);
     } catch {
       if (getSession().run === run) setStatus("error");
     }
@@ -218,8 +221,8 @@ export default function MarketingPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error);
       const marketing = json as MarketingResult;
-      if (getSession().run !== run) return;
-      setSession({ result: marketing });
+      // 만드는 중에 창을 닫았어도 보관함에는 남긴다
+      if (getSession().run === run) setSession({ result: marketing });
       const archiveId = await trySaveArchive({
         kind: "marketing",
         title: MARKETING_FORMAT_META[format].title,
@@ -228,7 +231,7 @@ export default function MarketingPage() {
       });
       if (getSession().run === run) setSession({ archiveId });
     } catch (err) {
-      if (getSession().run === run) setError(err instanceof Error ? err.message : "생성에 실패했습니다.");
+      if (getSession().run === run) setError(errorMessage(err, "생성에 실패했습니다."));
     } finally {
       if (getSession().run === run) setSession({ pending: false });
     }

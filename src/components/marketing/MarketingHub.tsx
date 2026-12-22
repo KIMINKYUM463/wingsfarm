@@ -43,6 +43,7 @@ export function MarketingHub({ product, setProduct, inSeason, onPick }: Props) {
             <input
               id="marketing-product"
               value={product}
+              maxLength={60}
               onChange={(e) => setProduct(e.target.value)}
               placeholder="예: 산지직송 청송 부사 사과 5kg"
               className="mt-2 w-full rounded-xl border border-white/10 bg-white/10 px-4 py-3 text-base font-semibold text-white outline-none transition placeholder:font-normal placeholder:text-white/30 focus:border-amber-300/60 focus:bg-white/15"

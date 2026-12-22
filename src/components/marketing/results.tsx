@@ -428,8 +428,8 @@ function ReviewStudio({ data }: { data: Of<"review"> }) {
   return (
     <div className="space-y-4">
       <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900">{data.toneNote}</p>
-      {data.replies.map((r) => (
-        <CopyCard key={r.label} title={r.label} text={r.text} />
+      {data.replies.map((r, i) => (
+        <CopyCard key={i} title={r.label} text={r.text} />
       ))}
       <TipList tips={data.tips} />
     </div>
@@ -440,8 +440,8 @@ function ChatStudio({ data }: { data: Of<"chat"> }) {
   return (
     <div className="space-y-4">
       <p className="rounded-xl bg-teal-50 px-4 py-3 text-sm text-teal-900">{data.purposeNote}</p>
-      {data.messages.map((m) => (
-        <CopyCard key={`${m.channel}-${m.title}`} badge={m.channel} title={m.title} text={m.body} />
+      {data.messages.map((m, i) => (
+        <CopyCard key={i} badge={m.channel} title={m.title} text={m.body} />
       ))}
       <TipList tips={data.tips} />
     </div>
@@ -460,11 +460,14 @@ function LiveStudio({ data }: { data: Of<"live"> }) {
         <p className="mt-2 whitespace-pre-wrap text-sm text-stone-800">{data.opening}</p>
       </div>
       <div className="space-y-3">
-        {data.segments.map((s) => (
-          <div key={s.time} className="rounded-2xl border border-stone-200 bg-white p-4">
-            <p className="text-xs font-bold text-rose-600">
-              {s.time} · {s.goal}
-            </p>
+        {data.segments.map((s, i) => (
+          <div key={i} className="rounded-2xl border border-stone-200 bg-white p-4">
+            <div className="flex items-start justify-between gap-2">
+              <p className="py-2 text-xs font-bold text-rose-600">
+                {s.time} · {s.goal}
+              </p>
+              <CopyButton text={s.script} />
+            </div>
             <p className="mt-2 whitespace-pre-wrap text-sm text-stone-800">{s.script}</p>
             <p className="mt-2 text-xs text-stone-500">화면: {s.onScreen}</p>
           </div>
@@ -486,8 +489,8 @@ function AdsCopyList({ label, items, limit }: { label: string; items: { text: st
         {label} · {limit}자 이내
       </p>
       <div className="space-y-2">
-        {items.map((item) => (
-          <div key={item.text} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3">
+        {items.map((item, i) => (
+          <div key={i} className="flex items-start justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3">
             <div>
               <p className="text-sm leading-relaxed text-stone-900">{item.text}</p>
               <p className={`mt-0.5 text-[length:calc(11px*var(--font-scale,1))] ${item.chars > limit ? "font-bold text-rose-600" : "text-stone-400"}`}>

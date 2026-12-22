@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useEffect, useState, type ReactNode } from "react";
 import { stagger } from "@/components/motion";
 import { num } from "@/lib/format";
@@ -24,7 +25,7 @@ export function useKeywordReport(keyword: string) {
         setResult({ keyword, data: json });
       })
       .catch((err: Error) => {
-        if (err.name !== "AbortError") setResult({ keyword, error: err.message || "분석을 불러오지 못했습니다." });
+        if (err.name !== "AbortError") setResult({ keyword, error: errorMessage(err, "분석을 불러오지 못했습니다.") });
       });
     return () => controller.abort();
   }, [keyword]);
@@ -99,7 +100,7 @@ const SETUP_GUIDE: Record<KeywordReport["notices"][number]["service"], { title: 
     steps: [
       "네이버 검색광고(searchad.naver.com) 가입 → 광고 집행 없이도 발급 가능",
       "도구 > API 사용 관리 > 네이버 검색광고 API 서비스 신청",
-      "액세스 라이선스·비밀키·CUSTOMER_ID를 .env.local의 NAVER_AD_API_KEY, NAVER_AD_SECRET_KEY, NAVER_AD_CUSTOMER_ID에 입력 후 서버 재시작",
+      "액세스 라이선스·비밀키·CUSTOMER_ID를 설정 → 연결 상태에 넣고 저장",
     ],
     link: "https://searchad.naver.com",
   },

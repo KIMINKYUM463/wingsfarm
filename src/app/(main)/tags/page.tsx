@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useState } from "react";
 import { Button, Card, CopyButton, EmptyState, Field, PageHeader, TextInput } from "@/components/ui";
 import { SEASON_ITEMS } from "@/lib/data/season";
@@ -46,7 +47,7 @@ export default function TagsPage() {
         text: [nextTags.join(", "), ...nextTips.map((t) => `- ${t}`)].join("\n"),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "생성에 실패했습니다.");
+      setError(errorMessage(err, "생성에 실패했습니다."));
     } finally {
       setPending(false);
     }
@@ -63,7 +64,7 @@ export default function TagsPage() {
         <Card title="입력">
           <div className="space-y-4">
             <Field label="상품명">
-              <TextInput value={product} onChange={(e) => setProduct(e.target.value)} placeholder="예: 말랑이 백도복숭아 산지직송" />
+              <TextInput maxLength={60} value={product} onChange={(e) => setProduct(e.target.value)} placeholder="예: 말랑이 백도복숭아 산지직송" />
             </Field>
             <div className="flex flex-wrap gap-1.5">
               {inSeason.map((s) => (
@@ -101,7 +102,7 @@ export default function TagsPage() {
               </div>
             </div>
             <Field label="메모 (선택)" hint="강조할 상태·산지">
-              <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 물렁, 고당도" />
+              <TextInput maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="예: 물렁, 고당도" />
             </Field>
             <Button className="w-full py-3" onClick={generate} disabled={pending || !product.trim()}>
               {pending ? "태그 짜는 중…" : `검색 태그 ${limit}개 만들기`}

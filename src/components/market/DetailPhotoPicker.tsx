@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useState } from "react";
 import { Button, Modal } from "@/components/ui";
 
@@ -13,7 +14,7 @@ async function load<T>(url: string): Promise<T> {
   return json.data;
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : "불러오지 못했어요.");
+const errorText = (e: unknown) => (errorMessage(e, "불러오지 못했어요."));
 
 /** 상세페이지를 만들 때 쓴 사진을 골라 넣는 버튼. 고르고 '넣기'를 눌러야 들어간다 */
 export function DetailPhotoPicker({ room, onPick }: { room: number; onPick: (files: File[]) => void }) {

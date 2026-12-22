@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Card, Field, TextInput } from "@/components/ui";
 
@@ -22,7 +23,7 @@ function useAccount() {
   return email;
 }
 
-const logout = () => post({ action: "logout" }).then(() => window.location.replace("/login"), (e: Error) => alert(e.message));
+const logout = () => post({ action: "logout" }).then(() => window.location.replace("/login"), (e: Error) => alert(errorMessage(e, "처리하지 못했어요.")));
 
 export function AccountLine() {
   const email = useAccount();
@@ -64,7 +65,7 @@ export function AccountCard() {
       open(null);
       setNotice("비밀번호를 바꿨어요. 다른 기기는 모두 로그아웃됐어요.");
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "처리하지 못했어요.");
+      setNotice(errorMessage(err, "처리하지 못했어요."));
     } finally {
       setBusy(false);
     }

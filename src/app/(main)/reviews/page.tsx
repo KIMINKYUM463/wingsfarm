@@ -64,7 +64,7 @@ export default function ReviewsPage() {
         <Card title="리뷰 붙여넣기">
           <div className="space-y-3">
             <Field label="상품">
-              <TextInput value={product} onChange={(e) => setProduct(e.target.value)} placeholder="예: 성주 참외 2kg" />
+              <TextInput maxLength={100} value={product} onChange={(e) => setProduct(e.target.value)} placeholder="예: 성주 참외 2kg" />
             </Field>
             <Field label={`리뷰 (${reviews.length}개 인식${reviews.length >= MAX_REVIEWS ? ` · 최대 ${MAX_REVIEWS}개` : ""})`} hint="한 줄에 리뷰 하나, 또는 리뷰 사이를 빈 줄로 나눠 주세요">
               <TextArea rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder={"달고 맛있어요. 포장도 꼼꼼해요\n두 개가 터져서 왔어요ㅠ\n생각보다 작아요"} />

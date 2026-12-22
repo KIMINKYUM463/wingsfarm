@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -20,6 +21,7 @@ import {
   type MarketResult,
 } from "@/lib/market";
 import { DetailPhotoPicker } from "@/components/market/DetailPhotoPicker";
+import { copyRich } from "@/lib/copyRich";
 import { downloadBlob } from "@/lib/file";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
@@ -239,7 +241,7 @@ function CoupangNextSteps({ id }: { id: string }) {
             <button
               type="button"
               className="rounded border border-emerald-300 bg-white px-2 text-xs font-semibold"
-              onClick={() => void navigator.clipboard?.writeText(id).then(() => setCopied(true))}
+              onClick={() => setCopied(copyRich(id))}
             >
               {copied ? "복사됨 ✓" : "번호 복사"}
             </button>
@@ -388,7 +390,7 @@ export default function MarketUploadPage() {
     try {
       await fn();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errorMessage(e, "처리하지 못했어요. 다시 시도해 주세요."));
     } finally {
       setBusy("");
     }

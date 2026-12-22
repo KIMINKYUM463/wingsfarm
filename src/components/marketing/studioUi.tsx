@@ -156,7 +156,7 @@ export function MemoField({ value, onChange, placeholder }: { value: string; onC
   return (
     <div>
       <FieldLabel>메모</FieldLabel>
-      <TextInput value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="rounded-2xl" />
+      <TextInput value={value} maxLength={800} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="rounded-2xl" />
     </div>
   );
 }
@@ -229,7 +229,7 @@ export function StudioModal({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="absolute right-4 top-4 grid size-10 place-items-center rounded-full bg-white/15 text-white/85 backdrop-blur-sm transition hover:rotate-90 hover:bg-white/25 hover:text-white"
+              className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full bg-white/15 text-white/85 backdrop-blur-sm transition hover:rotate-90 hover:bg-white/25 hover:text-white"
             >
               ✕
             </button>
@@ -315,7 +315,7 @@ export function ProductField({
   return (
     <div>
       <FieldLabel>상품</FieldLabel>
-      <TextInput value={product} onChange={(e) => setProduct(e.target.value)} placeholder={placeholder} className="rounded-2xl border-stone-200 bg-white shadow-sm" />
+      <TextInput value={product} maxLength={60} onChange={(e) => setProduct(e.target.value)} placeholder={placeholder} className="rounded-2xl border-stone-200 bg-white shadow-sm" />
       <div className="mt-2 flex flex-wrap gap-1.5">
         {inSeason.map((s) => (
           <button

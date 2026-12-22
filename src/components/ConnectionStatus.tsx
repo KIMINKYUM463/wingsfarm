@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useEffect, useState, type FormEvent } from "react";
 import type { HealthResponse } from "@/app/api/health/route";
 import { Badge, Button, Card, TextInput } from "@/components/ui";
@@ -375,7 +376,7 @@ function KeyForm({
       if (!res.ok) throw new Error(data.error ?? "저장하지 못했습니다.");
       onSaved(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "저장하지 못했습니다.");
+      setError(errorMessage(err, "저장하지 못했습니다."));
     } finally {
       setSaving(false);
     }

@@ -42,6 +42,9 @@ export default function DraftForm({ initialDraft, initialInput }: DraftFormProps
       setDraftId(created.id);
       window.history.replaceState(null, '', ROUTES.DRAFT_CREATE_FROM({ draft: created.id }));
       return created.id;
+    }).catch((err) => {
+      creating.current = null; // 실패를 붙잡고 있으면 새로고침 전까지 다시 저장할 수 없다
+      throw err;
     });
     return creating.current;
   };

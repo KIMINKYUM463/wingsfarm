@@ -69,7 +69,7 @@ export function useAutosave<T>(value: T | null, save: (value: T) => Promise<unkn
       await saveRef.current(current);
       setSavedAt(new Date());
     } catch (err) {
-      lastSaved.current = null;
+      lastSaved.current = ''; // null이면 다음 입력을 이미 저장된 것으로 여겨 빠뜨린다
       toast.error(errorMessage(err));
     } finally {
       setSaving(false);

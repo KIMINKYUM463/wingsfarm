@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/http";
 import { useState } from "react";
 import { Button, CopyButton, Notice } from "@/components/ui";
 import { splitRelatedSpend, type SpendKeyword } from "@/lib/adOptions";
@@ -32,7 +33,7 @@ export function IrrelevantKeywords({ rows, costMultiplier }: { rows: AdRow[]; co
       if (!res.ok) throw new Error(data.error || "분석을 끝내지 못했어요");
       setItems(data.items ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "분석을 끝내지 못했어요");
+      setError(errorMessage(err, "분석을 끝내지 못했어요"));
     } finally {
       setBusy(false);
     }

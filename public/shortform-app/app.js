@@ -791,7 +791,7 @@ function assetsPanelHtml(info) {
     <div class="assets-row">
       <select id="cc-shot">${ASSET_SHOTS.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join("")}</select>
       <button type="button" class="btn small" id="cc-search-btn" ${ccOk ? "" : "disabled"}>${ccOk ? "CC 검색" : "키 필요"}</button>
-      <span class="muted" id="cc-search-msg">${ccOk ? "" : "YOUTUBE_API_KEY 또는 SERPAPI_API_KEY를 .env.local에 넣고 서버 재시작"}</span>
+      <span class="muted" id="cc-search-msg">${ccOk ? "" : "설정 → 연결 상태에서 유튜브 검색 키나 SerpAPI 키를 넣어 주세요"}</span>
     </div>
     <div id="cc-search-hits"></div>
   </div>`;
@@ -1308,9 +1308,18 @@ function postHtml(post, lint) {
       return `<div class="post-card"><div class="post-head"><b>${esc(PLATFORM_KO[k] || k)}</b><button class="btn small" data-copy="${esc(text)}">복사</button></div><div class="script">${esc(text)}</div></div>`;
     }).join("")}</div>`;
 }
+// http 주소(같은 와이파이의 다른 기기)에는 navigator.clipboard가 없다
+async function copyText(text) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(text);
+  const box = document.body.appendChild(Object.assign(document.createElement("textarea"), { value: text }));
+  box.select();
+  const ok = document.execCommand("copy");
+  box.remove();
+  if (!ok) throw new Error("copy");
+}
 function bindCopy() {
   document.querySelectorAll("[data-copy]").forEach((b) => b.onclick = async () => {
-    try { await navigator.clipboard.writeText(b.dataset.copy); toast("복사했어요"); }
+    try { await copyText(b.dataset.copy); toast("복사했어요"); }
     catch (e) { toast("복사하지 못했어요. 글을 길게 눌러 직접 복사해 주세요", true); }
   });
 }

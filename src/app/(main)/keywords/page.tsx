@@ -29,7 +29,7 @@ function KeywordsView() {
 
   const inSeason = useMemo(() => {
     const today = new Date();
-    return SEASON_ITEMS.filter((i) => seasonStatus(i, today).inSeason).map((i) => i.searchKeyword ?? i.name);
+    return [...new Set(SEASON_ITEMS.filter((i) => seasonStatus(i, today).inSeason).map((i) => i.searchKeyword ?? i.name))];
   }, []);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ function KeywordsView() {
           <p className="mt-2 text-sm text-white/50">월간 검색수 · 클릭률 · 광고 경쟁 · 연관/황금 키워드 · 고객층 · 검색 시즌을 한 번에</p>
 
           <form key={keyword} onSubmit={submit} className="mt-8 flex gap-2 rounded-2xl border border-white/15 bg-white/5 p-2 backdrop-blur transition focus-within:border-amber-300/60 focus-within:bg-white/10">
-            <input
+            <input maxLength={40}
               name="q"
               defaultValue={keyword}
               placeholder="분석할 키워드를 입력하세요 (예: 과메기, 제주 감귤)"
