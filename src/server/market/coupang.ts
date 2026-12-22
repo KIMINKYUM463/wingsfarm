@@ -1,7 +1,7 @@
 /**
  * 쿠팡 상품 등록 (developers.coupang.com → 상품 API → 상품 생성).
  * 카테고리 추천 → 카테고리 메타(고시정보·필수 구매옵션) → 출고지·반품지 → 상품 임시저장.
- * 대표 이미지와 상세페이지는 여기서 넣고, 추가 이미지(최대 9장)는 판매자가 쿠팡 윙에서 직접 올린 뒤 승인 요청한다.
+ * 사진은 모두 여기서 넣고, 판매자가 쿠팡 윙에서 내용을 확인한 뒤 승인 요청한다.
  * 이미지는 쿠팡이 내려받을 수 있는 공개 주소(vendorPath)여야 한다.
  */
 import { env } from '@/server/member/context';
@@ -107,7 +107,7 @@ export function attributesFor(meta: Meta, input: RegisterInput) {
 
 const kstDate = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-export async function coupangCreateProduct(input: RegisterInput, images: { main: string; detail: string[] }) {
+export async function coupangCreateProduct(input: RegisterInput, images: { main: string; extra: string[]; detail: string[] }) {
   const [meta, outbound, ret] = await Promise.all([categoryMeta(input.coupangCategory), shippingPlace(), returnCenter()]);
   const addr = ret.placeAddresses?.[0] ?? {};
   const free = input.deliveryFee <= 0;
@@ -137,7 +137,7 @@ export async function coupangCreateProduct(input: RegisterInput, images: { main:
     returnCharge: input.returnFee,
     outboundShippingPlaceCode: outbound,
     vendorUserId: env('COUPANG_WING_USER_ID')!.trim(),
-    requested: false, // 임시저장 — 추가 이미지를 넣고 내용을 확인한 뒤 윙에서 승인 요청한다
+    requested: false, // 임시저장 — 판매자가 내용을 확인한 뒤 윙에서 승인 요청한다
     items: [
       {
         itemName: input.optionName || input.name,
@@ -158,7 +158,7 @@ export async function coupangCreateProduct(input: RegisterInput, images: { main:
         emptyBarcodeReason: '농산물로 바코드 없음',
         certifications: [{ certificationType: 'NOT_REQUIRED', certificationCode: '' }],
         searchTags: input.tags,
-        images: [{ imageOrder: 0, imageType: 'REPRESENTATION', vendorPath: images.main }],
+        images: [images.main, ...images.extra.slice(0, 9)].map((vendorPath, i) => ({ imageOrder: i, imageType: i === 0 ? 'REPRESENTATION' : 'DETAIL', vendorPath })),
         notices: noticesFor(meta, input),
         attributes: attributesFor(meta, input),
         contents: [

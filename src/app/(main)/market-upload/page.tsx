@@ -186,7 +186,7 @@ function CoupangNextSteps({ id }: { id: string }) {
       <p>
         <b>⏸️ 아직 판매 중이 아니에요.</b>
         <br />
-        대표 이미지와 상세페이지까지 넣어 임시저장된 상태예요.
+        사진까지 모두 넣어 임시저장된 상태예요.
       </p>
       <div>
         <b>📌 쿠팡 윙에서 마무리하는 방법</b>
@@ -209,8 +209,7 @@ function CoupangNextSteps({ id }: { id: string }) {
               {copied ? "복사됨 ✓" : "번호 복사"}
             </button>
           </li>
-          <li>상품을 열어 추가 이미지 넣기 (최대 9장)</li>
-          <li>전체 내용을 확인하고 승인 요청하기</li>
+          <li>상품을 열어 사진과 전체 내용을 확인하고 승인 요청하기</li>
         </ol>
       </div>
       <p>
@@ -425,7 +424,7 @@ export default function MarketUploadPage() {
           .join(","),
       );
       main.slice(0, 1).forEach((x) => form.append("main", x));
-      if (markets.naver) extra.forEach((x) => form.append("extra", x));
+      extra.forEach((x) => form.append("extra", x));
       detail.forEach((x) => form.append("detail", x));
       const r = await fetch("/api/market", { method: "POST", body: form });
       const j = (await r.json()) as {
@@ -668,28 +667,17 @@ export default function MarketUploadPage() {
                     : "🎨 이 사진으로 AI 썸네일 만들기 (이미지 생성 비용 발생)"}
                 </Button>
               )}
-              {markets.coupang && (
-                <Notice tone="info">
-                  <b>쿠팡 추가 이미지(최대 9장)는 쿠팡 윙에서 직접 넣어요.</b>
-                  <br />
-                  대표 이미지와 상세페이지는 여기서 바로 들어가요.
-                </Notice>
-              )}
-              {markets.naver && (
-                <>
-                  <ImagePick
-                    label={`${markets.coupang ? "스마트스토어 " : ""}추가 이미지 (선택, 최대 9장)`}
-                    hint="다른 각도 사진"
-                    multiple
-                    files={extra}
-                    onChange={setExtra}
-                  />
-                  <DetailPhotoPicker
-                    room={9 - extra.length}
-                    onPick={(files) => setExtra((x) => [...x, ...files].slice(0, 9))}
-                  />
-                </>
-              )}
+              <ImagePick
+                label="추가 이미지 (선택, 최대 9장)"
+                hint="다른 각도 사진"
+                multiple
+                files={extra}
+                onChange={(files) => setExtra(files.slice(0, 9))}
+              />
+              <DetailPhotoPicker
+                room={9 - extra.length}
+                onPick={(files) => setExtra((x) => [...x, ...files].slice(0, 9))}
+              />
               <ImagePick
                 required={need("detail")}
                 label="상세페이지 이미지 (위에서부터 순서대로)"

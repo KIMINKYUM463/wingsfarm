@@ -77,8 +77,7 @@ export const POST = withMember(async (req: Request) => {
     if (wantCoupang && !input.coupangCategory) return Response.json({ error: "쿠팡 카테고리를 정해 주세요 (자동 추천 버튼)." }, { status: 400 });
     if (wantNaver && !input.naverCategory) return Response.json({ error: "스마트스토어 카테고리를 골라 주세요." }, { status: 400 });
 
-    // 추가 이미지는 스마트스토어에만 올린다 — 쿠팡 추가 이미지는 판매자가 윙에서 직접 올린다
-    const [main, extra, detail] = await Promise.all([filesOf(form, "main"), wantNaver ? filesOf(form, "extra") : [], filesOf(form, "detail")]);
+    const [main, extra, detail] = await Promise.all([filesOf(form, "main"), filesOf(form, "extra").then((x) => x.slice(0, 9)), filesOf(form, "detail")]);
     if (!main.length) return Response.json({ error: "대표 이미지(썸네일)를 넣어 주세요." }, { status: 400 });
     if (!detail.length) return Response.json({ error: "상세페이지 이미지를 넣어 주세요." }, { status: 400 });
     if (wantCoupang && !coupangProductConfigured()) return Response.json({ error: "설정 → 연결 상태에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요." }, { status: 400 });
@@ -92,10 +91,10 @@ export const POST = withMember(async (req: Request) => {
     const results: MarketResult[] = [];
     if (wantCoupang) {
       try {
-        const r = await coupangCreateProduct(input, { main: mainUrl, detail: detailUrls });
+        const r = await coupangCreateProduct(input, { main: mainUrl, extra: extraUrls, detail: detailUrls });
         results.push({ market: "coupang", ok: true, id: r.id, message: `임시저장 완료 (등록상품ID ${r.id})${r.warning ? ` — 쿠팡 안내: ${r.warning}` : ""}` });
         // 쿠팡이 복사해 간 게 확인될 때만 지운다. 확인이 안 되면 상세페이지가 비지 않게 남겨 둔다
-        if (pics.remove && (await waitUntilCopied(r.id, [mainUrl, ...detailUrls]))) await pics.remove().catch(() => {});
+        if (pics.remove && (await waitUntilCopied(r.id, pics.urls))) await pics.remove().catch(() => {});
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         results.push({ market: "coupang", ok: false, message });
