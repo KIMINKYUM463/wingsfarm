@@ -479,11 +479,13 @@ export default function MarketUploadPage() {
     const { default: JSZip } = await import("jszip");
     const zip = new JSZip();
     const put = (label: string, files: File[]) =>
-      files.forEach((x, i) => zip.file(`${label}_${String(i + 1).padStart(2, "0")}.${x.type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg"}`, x));
-    put("대표이미지", main.slice(0, 1));
+      files.forEach((x, i) => zip.file(`${label}/${label}_${String(i + 1).padStart(2, "0")}.${x.type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg"}`, x));
+    put("썸네일", main.slice(0, 1));
     put("추가이미지", extra);
     put("상세페이지", detail);
-    downloadBlob(await zip.generateAsync({ type: "blob" }), `${f.name.replace(/[<>:"/\\|?*]/g, "").trim()}_상세페이지.zip`);
+    const d = new Date();
+    const day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+    downloadBlob(await zip.generateAsync({ type: "blob" }), `${day} ${f.name.replace(/[<>:"/\\|?*]/g, "").trim()}.zip`);
   }
 
   if (!st) return <PageHeader title="마켓 상품 등록" />;
