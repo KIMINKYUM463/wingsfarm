@@ -182,12 +182,12 @@ function CoupangNextSteps({ id }: { id: string }) {
   return (
     <div className="mt-3 space-y-3 border-t border-emerald-200 pt-3">
       <p>
-        <b>아직 판매 중이 아니에요.</b>
+        <b>⏸️ 아직 판매 중이 아니에요.</b>
         <br />
         사진 없이 임시저장만 된 상태예요.
       </p>
       <div>
-        <b>쿠팡 윙에서 마무리하는 방법</b>
+        <b>📌 쿠팡 윙에서 마무리하는 방법</b>
         <ol className="mt-1 list-decimal space-y-1 pl-5">
           <li>
             <a href="https://wing.coupang.com" target="_blank" rel="noreferrer" className="font-semibold underline">
@@ -212,7 +212,7 @@ function CoupangNextSteps({ id }: { id: string }) {
         </ol>
       </div>
       <p>
-        <b>등록하기 전에 전체 내용이 맞는지 꼭 확인해 주세요.</b>
+        <b>⚠️ 등록하기 전에 전체 내용이 맞는지 꼭 확인해 주세요.</b>
         <br />
         승인되면 바로 판매가 시작돼요.
       </p>
