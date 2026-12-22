@@ -208,18 +208,14 @@ function CoupangNextSteps({ id }: { id: string }) {
             </button>
           </li>
           <li>상품을 열어 대표 이미지와 상세페이지 사진 넣기</li>
-          <li>아래 내용을 점검하고 승인 요청하기</li>
+          <li>전체 내용을 확인하고 승인 요청하기</li>
         </ol>
       </div>
-      <div>
-        <b>승인 요청 전 점검</b>
-        <ul className="mt-1 list-disc space-y-1 pl-5">
-          <li>&ldquo;사진 준비 중&rdquo; 그림과 &ldquo;상세페이지 준비 중&rdquo; 글자를 바꿨는지</li>
-          <li>판매가와 재고가 맞는지</li>
-          <li>옵션, 중량, 원산지가 맞는지</li>
-          <li>배송비, 반품비, 출고일이 맞는지</li>
-        </ul>
-      </div>
+      <p>
+        <b>등록하기 전에 전체 내용이 맞는지 꼭 확인해 주세요.</b>
+        <br />
+        승인되면 바로 판매가 시작돼요.
+      </p>
     </div>
   );
 }
