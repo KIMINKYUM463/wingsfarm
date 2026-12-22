@@ -49,33 +49,44 @@ const dataUrlOf = (file: File) =>
     fr.readAsDataURL(file);
   });
 
-/** 대표·추가 이미지를 마켓이 받는 크기로 맞춘다 — 쿠팡은 가로세로 500~5000px만 받아서 휴대폰 원본은 반려된다 */
-const MAX_SIDE = 2000;
-async function fitForMarket(file: File, label: string) {
+/** 대표·추가: 자르지 않고 흰 여백을 채워 1000×1000 정사각으로. 상세페이지(width): 그 마켓의 권장 가로로 줄인다 (작은 사진은 늘리면 흐려져서 그대로) */
+const SQUARE = 1000;
+async function fitForMarket(file: File, label: string, width?: number) {
   const img = await createImageBitmap(file).catch(() => {
     throw new Error(`${label}: 열 수 없는 사진이에요. JPG나 PNG로 바꿔 주세요.`);
   });
-  const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+  if (!width && Math.max(img.width, img.height) < 500) throw new Error(`${label}: 사진이 너무 작아요. 500px 이상으로 넣어 주세요 (지금 ${img.width}×${img.height}).`);
+  const scale = width ? Math.min(1, width / img.width) : SQUARE / Math.max(img.width, img.height);
   const [w, h] = [Math.round(img.width * scale), Math.round(img.height * scale)];
-  if (Math.min(w, h) < 500) throw new Error(`${label}: 가로와 세로가 모두 500px 이상이어야 해요 (지금 ${img.width}×${img.height}).`);
-  if (scale === 1) return file;
+  const [cw, ch] = width ? [w, h] : [SQUARE, SQUARE];
+  if (img.width === cw && img.height === ch && file.size <= 10 * 1024 * 1024) return file;
   const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = "#fff"; // 투명 PNG가 검게 나오지 않게
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.fillRect(0, 0, cw, ch);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, Math.round((cw - w) / 2), Math.round((ch - h) / 2), w, h);
   img.close();
-  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.9));
-  if (!blob) throw new Error(`${label}: 사진 크기를 줄이지 못했어요.`);
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.92));
+  if (!blob) throw new Error(`${label}: 사진 크기를 바꾸지 못했어요.`);
   return jpg(blob, file.name.replace(/\.\w+$/, "") + ".jpg");
+}
+
+type SentPhotos = { main: File[]; extra: File[]; detail: File[] };
+
+/** 한 장씩 — 큰 원본을 한꺼번에 열면 메모리를 많이 쓴다 */
+async function fitAll(files: File[], label: string, width?: number) {
+  const out: File[] = [];
+  for (const [i, x] of files.entries()) out.push(await fitForMarket(x, `${label} ${i + 1}번`, width));
+  return out;
 }
 
 // ponytail: 마켓 가이드 기준 권장값을 직접 적어 둠 — 마켓 정책이 바뀌면 여기만 고치면 된다
 const IMAGE_SPECS = [
-  { market: "coupang", label: "🟥 쿠팡", main: "1000×1000px 정사각 (최소 500×500)", extra: "최대 9장", detail: "가로 780px 권장" },
-  { market: "naver", label: "🟩 스마트스토어", main: "1000×1000px 정사각 (최소 640×640)", extra: "최대 9장", detail: "가로 860px 권장" },
+  { market: "coupang", label: "🟥 쿠팡", main: "1000×1000px 정사각 (최소 500×500)", extra: "최대 9장", detail: "가로 780px 권장", detailWidth: 780 },
+  { market: "naver", label: "🟩 스마트스토어", main: "1000×1000px 정사각 (최소 640×640)", extra: "최대 9장", detail: "가로 860px 권장", detailWidth: 860 },
 ] as const;
 
 type PrepState = "…" | "✓" | "✕";
@@ -278,6 +289,7 @@ export default function MarketUploadPage() {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [results, setResults] = useState<MarketResult[]>([]);
+  const [sentPhotos, setSentPhotos] = useState<SentPhotos | null>(null);
   const [projectId, setProjectId] = useState("");
   const [saved, setSaved] = useState<{ expiresAt: string | null } | null>(null);
   // 상세페이지에서 넘어왔을 때 자동 준비 진행 상황
@@ -435,36 +447,42 @@ export default function MarketUploadPage() {
     guard("등록", async () => {
       setResults([]);
       setSaved(null);
-      const form = new FormData();
-      form.set(
-        "input",
-        JSON.stringify({
-          ...f,
-          originalPrice: listPrice,
-          tags: cleanTags(f.tags),
-          coupangCategory: coupangCat?.id ?? "",
-          naverCategory: naverCat?.id ?? "",
-        }),
-      );
-      form.set(
-        "markets",
-        [markets.coupang && "coupang", markets.naver && "naver"]
-          .filter(Boolean)
-          .join(","),
-      );
-      form.append("main", await fitForMarket(main[0], "대표 이미지"));
-      // 큰 원본을 한꺼번에 열면 메모리를 많이 써서 한 장씩
-      for (const [i, x] of extra.entries()) form.append("extra", await fitForMarket(x, `추가 이미지 ${i + 1}번`));
-      detail.forEach((x) => form.append("detail", x));
-      const r = await fetch("/api/market", { method: "POST", body: form });
-      const j = (await r.json()) as {
-        results?: MarketResult[];
-        error?: string;
-      };
-      if (j.error) throw new Error(j.error);
-      setResults(j.results ?? []);
-      if (!j.results?.some((x) => x.ok)) return;
-      await savePhotos();
+      // 하나라도 보내기 전에 모두 변환해 둔다 (사진 문제로 한 마켓에만 올라가는 일이 없게)
+      const square = { main: await fitAll(main.slice(0, 1), "대표 이미지"), extra: await fitAll(extra, "추가 이미지") };
+      const targets: { market: MarketResult["market"]; detail: File[] }[] = [];
+      for (const x of IMAGE_SPECS) if (markets[x.market]) targets.push({ market: x.market, detail: await fitAll(detail, "상세페이지", x.detailWidth) });
+
+      const done: MarketResult[] = [];
+      for (const t of targets) {
+        const form = new FormData();
+        form.set(
+          "input",
+          JSON.stringify({
+            ...f,
+            originalPrice: listPrice,
+            tags: cleanTags(f.tags),
+            coupangCategory: coupangCat?.id ?? "",
+            naverCategory: naverCat?.id ?? "",
+          }),
+        );
+        form.set("markets", t.market);
+        square.main.forEach((x) => form.append("main", x));
+        square.extra.forEach((x) => form.append("extra", x));
+        t.detail.forEach((x) => form.append("detail", x));
+        try {
+          const r = await fetch("/api/market", { method: "POST", body: form });
+          const j = (await r.json()) as { results?: MarketResult[]; error?: string };
+          done.push(...(j.error ? [{ market: t.market, ok: false, message: j.error }] : (j.results ?? [])));
+        } catch {
+          done.push({ market: t.market, ok: false, message: "응답을 받지 못했어요. 이미 올라갔을 수 있으니 다시 누르기 전에 판매자센터에서 확인해 주세요." });
+        }
+        setResults([...done]);
+      }
+      if (!done.some((x) => x.ok)) return;
+      // 두 마켓에 올렸으면 상세페이지는 더 큰 쪽(스마트스토어용)을 저장한다
+      const sent = { ...square, detail: targets.at(-1)!.detail };
+      setSentPhotos(sent);
+      await savePhotos(sent);
       // 등록한 때부터 다시 3일 보관한다 (Supabase에 있을 때만 지워진다)
       const mark = projectId
         ? await fetch(`/api/lever/functions/v1/projects/${projectId}/market-saved`, { method: "POST" })
@@ -475,12 +493,12 @@ export default function MarketUploadPage() {
     });
 
   /** 등록에 쓴 사진을 ZIP 하나로 내 컴퓨터에 저장 */
-  async function savePhotos() {
+  async function savePhotos({ main, extra, detail }: SentPhotos) {
     const { default: JSZip } = await import("jszip");
     const zip = new JSZip();
     const put = (label: string, files: File[]) =>
       files.forEach((x, i) => zip.file(`${label}/${label}_${String(i + 1).padStart(2, "0")}.${x.type.split("/")[1]?.replace("jpeg", "jpg") ?? "jpg"}`, x));
-    put("썸네일", main.slice(0, 1));
+    put("썸네일", main);
     put("추가이미지", extra);
     put("상세페이지", detail);
     const d = new Date();
@@ -697,14 +715,15 @@ export default function MarketUploadPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-stone-500">
+              <p className="mt-2 text-sm font-semibold text-emerald-700">✓ 등록할 때 이 크기로 자동 변환돼요.</p>
+              <p className="mt-1 text-xs text-stone-500">
                 공통: JPG·PNG, 한 장 10MB 이하. 대표 이미지는 흰 배경에 상품이 화면의 80% 이상 차게, 글자·워터마크·테두리는 넣지 않는 게 좋아요 (검색 노출 제한 사유).
               </p>
             </div>
             <div className="space-y-4">
               <ImagePick
                 required={need("main")}
-                label="대표 이미지 (썸네일, 정사각형 500px 이상)"
+                label="대표 이미지 (썸네일)"
                 hint="썸네일 제조기에서 받은 이미지를 끌어다 놓으세요"
                 files={main}
                 onChange={setMain}
@@ -945,7 +964,7 @@ export default function MarketUploadPage() {
                 💾 <b>상세페이지와 사진을 내 컴퓨터에 저장했어요.</b>
                 <br />
                 다운로드 폴더의 ZIP 파일을 확인해 주세요.{" "}
-                <button type="button" className="font-semibold underline" onClick={() => void savePhotos()}>
+                <button type="button" className="font-semibold underline" onClick={() => sentPhotos && void savePhotos(sentPhotos)}>
                   다시 저장
                 </button>
                 {saved.expiresAt && (
