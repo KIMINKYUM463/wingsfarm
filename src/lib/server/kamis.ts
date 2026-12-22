@@ -38,9 +38,9 @@ function toPrice(row: Record<string, unknown>): Omit<KamisPrice, "id" | "variant
   };
 }
 
-export async function getKamisPrices(): Promise<KamisResponse> {
+export async function getKamisPrices(fresh = false): Promise<KamisResponse> {
   if (!kamisConfigured()) return { items: [], updatedAt: "", error: "시세 인증키가 설정되지 않았습니다.", missingKey: true };
-  if (cache && Date.now() - cache.at < CACHE_MS) return cache.body;
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.body;
 
   const url = new URL(ENDPOINT);
   url.search = new URLSearchParams({

@@ -80,7 +80,7 @@ test('동시에 돌아도 섞이지 않는다 (자동 발주·SNS 기록)', asyn
   assert.deepEqual((await acc.asAccount(a, auto.autoStatus)).settings.orderTimes, ['09:00']);
   assert.deepEqual((await acc.asAccount(b, auto.autoStatus)).settings.orderTimes, ['15:00']);
   await assert.rejects(auto.autoStatus());
-  acc.asAccount(a, () => publish.tiktokAuthUrl());
+  acc.asAccount(a, () => publish.tiktokAuthUrl('http://localhost:3000/api/publish/tiktok/callback'));
   assert.ok(existsSync(path.join(dir, '.data', 'members', a.id, 'social.json')));
   assert.ok(!existsSync(path.join(dir, '.data', 'members', b.id, 'social.json')));
   const seen: (string | null)[] = [];

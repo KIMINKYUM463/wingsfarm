@@ -1,6 +1,7 @@
 import { env } from "@/server/member/context";
 import { createHmac } from "node:crypto";
 import { toDateKey } from "@/lib/format";
+import type { AdGroup } from "@/lib/searchAd";
 
 /** 식품 분야 (쇼핑인사이트 카테고리 코드) */
 export const FOOD_CATEGORY = "50000006";
@@ -22,11 +23,11 @@ export class NaverApiError extends Error {
   }
 
   get userMessage() {
-    if (this.service === "datalab" && this.body.includes('"024"')) {
+    if (this.service === "datalab" && /scope status/i.test(this.body)) {
       return `네이버 애플리케이션에 '${SERVICE_LABEL[this.service]}' API 권한이 없습니다. 개발자센터 > 내 애플리케이션 > API 설정에서 추가해 주세요.`;
     }
     if (this.status === 401 || this.status === 403) {
-      return this.service === "searchad" ? "네이버 검색광고 API 키(액세스 라이선스·비밀키·고객 ID)를 확인해 주세요." : "네이버 Client ID/Secret이 올바르지 않습니다.";
+      return this.service === "searchad" ? "네이버 검색광고 API 키(액세스 라이선스·비밀키·고객 ID)를 확인해 주세요." : "네이버 Client ID/Secret이 올바르지 않거나, 애플리케이션의 API 설정에 데이터랩(쇼핑인사이트)이 빠져 있어요.";
     }
     if (this.status === 429) return `네이버 ${SERVICE_LABEL[this.service]} API 호출 한도를 넘었습니다. 잠시 후 다시 시도해 주세요.`;
     const detail = this.detail;
@@ -36,8 +37,8 @@ export class NaverApiError extends Error {
   /** 네이버가 준 오류 설명 (errorMessage 또는 검색광고의 title) */
   private get detail() {
     try {
-      const json = JSON.parse(this.body) as { errorMessage?: string; title?: string; message?: string };
-      return json.errorMessage ?? json.title ?? json.message ?? "";
+      const json = JSON.parse(this.body) as { errorMessage?: string; title?: string; message?: string; detail?: string };
+      return [json.errorMessage ?? json.title ?? json.message, json.detail].filter(Boolean).join(" — ");
     } catch {
       return this.body.slice(0, 120);
     }
@@ -138,14 +139,54 @@ export interface SearchAdKeyword {
   compIdx: string;
 }
 
-/** 검색광고 API 키워드 도구: 월간 검색수 + 연관 키워드 (공백 없는 키워드만 허용) */
-export async function searchAdKeywordTool({ apiKey, secretKey, customerId }: SearchAdCredentials, hint: string) {
-  const uri = "/keywordstool";
+async function searchAd<T>({ apiKey, secretKey, customerId }: SearchAdCredentials, method: "GET" | "POST", uri: string, query: Record<string, string> = {}, body?: object) {
   const timestamp = String(Date.now());
-  const signature = createHmac("sha256", secretKey).update(`${timestamp}.GET.${uri}`).digest("base64");
-  const params = new URLSearchParams({ hintKeywords: hint.replace(/\s+/g, ""), showDetail: "1" });
-  const json = await request<{ keywordList: SearchAdKeyword[] }>("searchad", `https://api.searchad.naver.com${uri}?${params}`, {
-    headers: { "X-Timestamp": timestamp, "X-API-KEY": apiKey, "X-Customer": customerId, "X-Signature": signature },
+  const signature = createHmac("sha256", secretKey).update(`${timestamp}.${method}.${uri}`).digest("base64");
+  return request<T>("searchad", `https://api.searchad.naver.com${uri}?${new URLSearchParams(query)}`, {
+    method,
+    headers: { "X-Timestamp": timestamp, "X-API-KEY": apiKey, "X-Customer": customerId, "X-Signature": signature, ...(body ? { "Content-Type": "application/json; charset=UTF-8" } : {}) },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
   });
+}
+
+/** 검색광고 API 키워드 도구: 월간 검색수 + 연관 키워드 (공백 없는 키워드만 허용) */
+export async function searchAdKeywordTool(creds: SearchAdCredentials, hint: string) {
+  const json = await searchAd<{ keywordList: SearchAdKeyword[] }>(creds, "GET", "/keywordstool", { hintKeywords: hint.replace(/\s+/g, ""), showDetail: "1" });
   return json.keywordList;
+}
+
+type Campaign = { nccCampaignId: string; name: string };
+
+export const searchAdCampaigns = (creds: SearchAdCredentials) => searchAd<Campaign[]>(creds, "GET", "/ncc/campaigns", { campaignType: "WEB_SITE" });
+
+/** 파워링크 광고그룹과 연결된 사이트 주소 */
+export async function searchAdGroups(creds: SearchAdCredentials): Promise<AdGroup[]> {
+  const [campaigns, channels] = await Promise.all([
+    searchAdCampaigns(creds),
+    searchAd<{ nccBusinessChannelId: string; channelKey?: string }[]>(creds, "GET", "/ncc/channels"),
+  ]);
+  const site = (id?: string) => {
+    const key = channels.find((c) => c.nccBusinessChannelId === id)?.channelKey ?? "";
+    return !key || /^https?:/.test(key) ? key : `https://${key}`;
+  };
+  const groups: AdGroup[] = [];
+  // 호출 한도에 걸리지 않게 캠페인을 하나씩 본다
+  for (const c of campaigns) {
+    const list = await searchAd<{ nccAdgroupId: string; name: string; pcChannelId?: string; mobileChannelId?: string }[]>(creds, "GET", "/ncc/adgroups", { nccCampaignId: c.nccCampaignId });
+    groups.push(...list.map((g) => ({ id: g.nccAdgroupId, name: g.name, campaign: c.name, site: site(g.pcChannelId ?? g.mobileChannelId) })));
+  }
+  return groups;
+}
+
+/** 파워링크 소재 하나를 꺼진 상태(userLock)로 등록 — 켜기 전에는 광고비가 나가지 않는다 */
+export async function createSearchAd(creds: SearchAdCredentials, ad: { group: string; headline: string; description: string; url: string }) {
+  const made = await searchAd<{ nccAdId: string }>(creds, "POST", "/ncc/ads", {}, {
+    nccAdgroupId: ad.group,
+    customerId: Number(creds.customerId),
+    type: "TEXT_45",
+    userLock: true,
+    ad: { pc: { final: ad.url }, mobile: { final: ad.url }, headline: ad.headline, description: ad.description },
+  });
+  return made.nccAdId;
 }

@@ -68,6 +68,12 @@ type ReturnCenter = {
   usable?: boolean;
   placeAddresses?: { companyContactNumber?: string; returnZipCode?: string; returnAddress?: string; returnAddressDetail?: string }[];
 };
+/** 설정의 연결 확인: 상품 등록에 꼭 필요한 출고지·반품지를 읽어 본다 */
+export async function coupangCheck() {
+  await Promise.all([shippingPlace(), returnCenter()]);
+  return '연결 정상 · 출고지·반품지 있음';
+}
+
 async function returnCenter() {
   const r = await wing<{ data?: { content?: ReturnCenter[] } }>('GET', `/v2/providers/openapi/apis/api/v5/vendors/${encodeURIComponent(vendorId())}/returnShippingCenters`, 'pageNum=1&pageSize=50');
   const c = r.data?.content?.find((x) => x.usable !== false);

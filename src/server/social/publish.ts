@@ -6,11 +6,12 @@
  */
 import { forEachMember } from '@/server/member/accounts';
 import { dataDir, env, memberKey, memberPrefix, membersOn } from '@/server/member/context';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { shortformRoots } from '../shortform/paths.ts';
+import { type InstagramAccount, instagramReady, instagramReel, keepInstagramToken } from './instagram.ts';
 import { threadsReady, threadsToken } from './threads.ts';
 
 export type Platform = 'youtube' | 'instagram' | 'tiktok';
@@ -36,12 +37,12 @@ type Store = {
   tiktok?: { access_token: string; refresh_token: string; expires_at: number; open_id?: string };
   /** from: 설정에 넣은 토큰의 지문 — 바뀌면 새로 받는다 */
   threads?: { from: string; token: string; at: number; tried?: number };
+  instagram?: InstagramAccount;
   oauthState?: Record<string, number>;
   queue: QueueItem[];
 };
 
 const socialFile = () => path.join(dataDir(), 'social.json');
-const IG_GRAPH = 'https://graph.facebook.com/v23.0';
 
 export function load(): Store {
   try {
@@ -66,8 +67,8 @@ export function publishStatus() {
   const s = load();
   return {
     youtube: { ready: !!(env('YOUTUBE_CLIENT_ID') && env('YOUTUBE_CLIENT_SECRET')), connected: !!s.youtube },
-    instagram: { ready: !!(env('INSTAGRAM_ACCESS_TOKEN') && env('INSTAGRAM_USER_ID')), connected: !!(env('INSTAGRAM_ACCESS_TOKEN') && env('INSTAGRAM_USER_ID')) },
-    tiktok: { ready: !!(env('TIKTOK_CLIENT_KEY') && env('TIKTOK_CLIENT_SECRET') && env('TIKTOK_REDIRECT_URI')), connected: !!s.tiktok },
+    instagram: { ready: instagramReady(), connected: instagramReady() },
+    tiktok: { ready: !!(env('TIKTOK_CLIENT_KEY') && env('TIKTOK_CLIENT_SECRET')), connected: !!s.tiktok, paste: tiktokPaste() },
     queue: s.queue.slice(-50).reverse(),
   };
 }
@@ -117,11 +118,20 @@ function consumeState(st: string | null) {
   if (!ok) throw new Error('로그인 요청이 오래됐거나 올바르지 않아요. 연결을 처음부터 다시 눌러 주세요');
 }
 
+/** code: 플랫폼이 준 오류 코드 */
+export class ApiError extends Error {
+  code?: string | number;
+  constructor(message: string, code?: string | number) {
+    super(message);
+    this.code = code;
+  }
+}
+
 export async function json(res: Response, what: string) {
   const d = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = d?.error?.message || d?.error_description || d?.error?.code || d?.error || res.statusText;
-    throw new Error(`${what} 실패: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`);
+    throw new ApiError(`${what} 실패: ${typeof msg === 'string' ? msg : JSON.stringify(msg)}`, typeof d?.error === 'string' ? d.error : d?.error?.code);
   }
   return d;
 }
@@ -158,6 +168,13 @@ export async function youtubeFinish(code: string, state: string | null, redirect
   update((s) => (s.youtube = { refresh_token: d.refresh_token }));
 }
 
+/** 로그인이 만료·취소됐으면 연결을 지워 '계정 연결' 버튼이 다시 나오게 한다 */
+function expired(p: 'youtube' | 'tiktok', e: unknown, message: string): never {
+  if (!(e instanceof ApiError) || e.code !== 'invalid_grant') throw e;
+  disconnect(p);
+  throw new Error(message);
+}
+
 async function youtubeToken() {
   const rt = load().youtube?.refresh_token;
   if (!rt) throw new Error('유튜브 계정이 연결돼 있지 않아요');
@@ -172,33 +189,46 @@ async function youtubeToken() {
       }),
     }),
     '유튜브 로그인 갱신',
-  );
+  ).catch((e) => expired('youtube', e, '유튜브 로그인이 만료됐어요. ‘구글 계정 연결’을 다시 눌러 주세요 (구글 앱이 ‘테스트’ 상태면 7일마다 풀려요 → ‘프로덕션’으로 바꾸면 계속 유지돼요)'));
   return d.access_token as string;
 }
 
-export function tiktokAuthUrl() {
+/** 직접 정한 https 주소가 있으면 그 주소(붙여넣기 방식), 없으면 윙스팜으로 바로 돌아온다 */
+export const tiktokPaste = () => !!env('TIKTOK_REDIRECT_URI')?.trim();
+const tiktokRedirect = (own: string) => env('TIKTOK_REDIRECT_URI')?.trim() || own;
+
+/** 이 PC 주소(http://localhost)로 돌아오는 방식은 PKCE가 필요하다. state와 비밀 키로 만들어 따로 저장하지 않는다 */
+const tiktokVerifier = (state: string) => createHash('sha256').update(`${state}|${env('TIKTOK_CLIENT_SECRET')}`).digest('hex');
+
+export function tiktokAuthUrl(own: string) {
+  const state = newState();
+  const redirect = tiktokRedirect(own);
   const q = new URLSearchParams({
     client_key: env('TIKTOK_CLIENT_KEY') ?? '',
     scope: 'user.info.basic,video.publish',
     response_type: 'code',
-    redirect_uri: env('TIKTOK_REDIRECT_URI') ?? '',
-    state: newState(),
+    redirect_uri: redirect,
+    state,
+    // 틱톡은 표준과 달리 base64가 아니라 hex 로 받는다
+    ...(redirect.startsWith('http://') ? { code_challenge: createHash('sha256').update(tiktokVerifier(state)).digest('hex'), code_challenge_method: 'S256' } : {}),
   });
   return `https://www.tiktok.com/v2/auth/authorize/?${q}`;
 }
 
-/** 틱톡은 https 주소로만 돌아오므로, 로그인 뒤 주소창 주소를 붙여 넣게 한다 */
-export async function tiktokFinish(pastedUrl: string) {
+/** returned: 로그인 뒤 돌아온 주소 (자동이면 요청 주소, 붙여넣기면 사용자가 넣은 주소) */
+export async function tiktokFinish(returned: string, own: string) {
   let u: URL;
   try {
-    u = new URL(pastedUrl.trim());
+    u = new URL(returned.trim());
   } catch {
     throw new Error('주소 전체를 붙여 넣어 주세요 (https://로 시작)');
   }
   const code = u.searchParams.get('code');
   if (!code) throw new Error(u.searchParams.get('error_description') || '주소에 code가 없어요. 틱톡 로그인 후 주소창 주소를 그대로 붙여 넣어 주세요');
-  consumeState(u.searchParams.get('state'));
-  await tiktokTokenRequest({ code, grant_type: 'authorization_code', redirect_uri: env('TIKTOK_REDIRECT_URI') ?? '' });
+  const state = u.searchParams.get('state');
+  consumeState(state);
+  const redirect = tiktokRedirect(own);
+  await tiktokTokenRequest({ code, grant_type: 'authorization_code', redirect_uri: redirect, ...(redirect.startsWith('http://') ? { code_verifier: tiktokVerifier(state!) } : {}) });
 }
 
 async function tiktokTokenRequest(params: Record<string, string>) {
@@ -214,7 +244,7 @@ async function tiktokTokenRequest(params: Record<string, string>) {
     }),
     '틱톡 로그인',
   );
-  if (!d.access_token) throw new Error(`틱톡 로그인 실패: ${d.error_description || d.error || '토큰 없음'}`);
+  if (!d.access_token) throw new ApiError(`틱톡 로그인 실패: ${d.error_description || d.error || '토큰 없음'}`, d.error);
   update(
     (s) =>
       (s.tiktok = {
@@ -231,7 +261,7 @@ async function tiktokToken() {
   const t = load().tiktok;
   if (!t) throw new Error('틱톡 계정이 연결돼 있지 않아요');
   if (Date.now() < t.expires_at - 120_000) return t.access_token;
-  return tiktokTokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token });
+  return tiktokTokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token }).catch((e) => expired('tiktok', e, '틱톡 로그인이 만료됐어요. ‘틱톡 계정 연결’을 다시 눌러 주세요'));
 }
 
 /* ---------- 업로드 ---------- */
@@ -275,35 +305,7 @@ async function uploadYoutube(item: QueueItem, file: string, publishAt?: string) 
 }
 
 async function uploadInstagram(item: QueueItem, file: string) {
-  const token = env('INSTAGRAM_ACCESS_TOKEN') ?? '';
-  const igId = env('INSTAGRAM_USER_ID') ?? '';
-  if (!token || !igId) throw new Error('인스타그램 토큰·계정 ID가 없어요 (설정 → 연결 상태)');
-  const buf = await readFile(file);
-  const q = new URLSearchParams({ media_type: 'REELS', upload_type: 'resumable', caption: clip(item.caption, 2200), share_to_feed: 'true', access_token: token });
-  const box = await json(await fetch(`${IG_GRAPH}/${igId}/media?${q}`, { method: 'POST' }), '인스타 업로드 준비');
-  const up = await json(
-    await fetch(box.uri || `https://rupload.facebook.com/ig-api-upload/v23.0/${box.id}`, {
-      method: 'POST',
-      headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(buf.length) },
-      body: buf,
-    }),
-    '인스타 영상 전송',
-  );
-  if (up.success === false) throw new Error('인스타 영상 전송 실패');
-  // 인스타가 영상을 처리할 때까지 기다린다 (보통 1~3분)
-  for (let i = 0; i < 40; i++) {
-    await sleep(15_000);
-    const st = await json(await fetch(`${IG_GRAPH}/${box.id}?fields=status_code,status&access_token=${encodeURIComponent(token)}`), '인스타 처리 확인');
-    if (st.status_code === 'FINISHED') {
-      const pub = await json(await fetch(`${IG_GRAPH}/${igId}/media_publish?${new URLSearchParams({ creation_id: box.id, access_token: token })}`, { method: 'POST' }), '인스타 게시');
-      const link = await fetch(`${IG_GRAPH}/${pub.id}?fields=permalink&access_token=${encodeURIComponent(token)}`)
-        .then((r) => r.json())
-        .catch(() => ({}));
-      return { url: link.permalink as string | undefined, message: '릴스로 게시했어요' };
-    }
-    if (st.status_code === 'ERROR' || st.status_code === 'EXPIRED') throw new Error(`인스타가 영상을 처리하지 못했어요: ${st.status || st.status_code}`);
-  }
-  throw new Error('인스타 처리가 10분 넘게 끝나지 않았어요. 인스타 앱에서 확인해 주세요');
+  return { url: await instagramReel(await readFile(file), item.caption, item.ai), message: '릴스로 게시했어요' };
 }
 
 /** 틱톡 청크 나누기: 64MB 이하는 한 번에, 넘으면 10MB씩 (마지막 조각이 나머지를 가진다) */
@@ -319,7 +321,7 @@ async function uploadTiktok(item: QueueItem, file: string) {
   const H = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8' };
   const tt = async (url: string, body: unknown, what: string) => {
     const d = await json(await fetch(url, { method: 'POST', headers: H, body: body === undefined ? undefined : JSON.stringify(body) }), what);
-    if (d.error?.code && d.error.code !== 'ok') throw new Error(`${what} 실패: ${d.error.message || d.error.code}`);
+    if (d.error?.code && d.error.code !== 'ok') throw new ApiError(`${what} 실패: ${d.error.message || d.error.code}`, d.error.code);
     return d.data;
   };
   const info = await tt('https://open.tiktokapis.com/v2/post/publish/creator_info/query/', undefined, '틱톡 계정 확인');
@@ -343,15 +345,18 @@ async function uploadTiktok(item: QueueItem, file: string) {
       '틱톡 업로드 준비',
     );
 
-  let privacy = options.includes('PUBLIC_TO_EVERYONE') ? 'PUBLIC_TO_EVERYONE' : options[0] || 'SELF_ONLY';
+  let privacy = options.includes('PUBLIC_TO_EVERYONE') ? 'PUBLIC_TO_EVERYONE' : 'SELF_ONLY';
   let started;
   try {
     started = await init(privacy);
   } catch (e) {
-    // 심사 전 앱은 비공개로만 올릴 수 있다
-    if (!String(e).includes('unaudited') || privacy === 'SELF_ONLY') throw e;
+    // 심사 전 앱은 '비공개 계정'에 '나만 보기'로만 올릴 수 있다
+    const unaudited = (x: unknown) => x instanceof ApiError && String(x.code).includes('unaudited');
+    if (!unaudited(e)) throw e;
     privacy = 'SELF_ONLY';
-    started = await init(privacy);
+    started = await init(privacy).catch((e2) => {
+      throw unaudited(e2) ? new Error('틱톡이 막았어요. 심사 전 앱은 비공개 계정에만 올릴 수 있어요. 틱톡 앱 → 설정 → 개인정보 보호에서 ‘비공개 계정’을 켠 뒤 다시 올려 주세요') : e2;
+    });
   }
 
   for (let i = 0; i < count; i++) {
@@ -457,6 +462,7 @@ export function startPublishRunner() {
   if (run.timer) return;
   const each = async () => {
     if (threadsReady()) await threadsToken().catch((err) => console.error('[쓰레드 토큰]', err instanceof Error ? err.message : err));
+    await keepInstagramToken().catch((err) => console.error('[인스타 토큰]', err instanceof Error ? err.message : err));
     await runQueue();
   };
   const tick = () => void (membersOn() ? forEachMember(each) : each()).catch((err) => console.error('[SNS 업로드 예약]', err));

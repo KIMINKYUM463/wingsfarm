@@ -12,12 +12,18 @@ import {
   youtubeAuthUrl,
   youtubeFinish,
 } from '@/server/social/publish';
+import { instagramCarousel, instagramMe } from '@/server/social/instagram';
 import { threadsMe, threadsPost, ThreadsPostError } from '@/server/social/threads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const youtubeRedirect = (req: Request) => `${new URL(req.url).origin}/api/publish/youtube/callback`;
+/** 로그인 뒤 돌아올 주소. https 프록시 뒤에 두면 바깥 주소를 쓴다 */
+function redirect(req: Request, platform: 'youtube' | 'tiktok') {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  const https = req.headers.get('x-forwarded-proto')?.split(',')[0] === 'https';
+  return `${https && host ? `https://${host}` : new URL(req.url).origin}/api/publish/${platform}/callback`;
+}
 const fail = (e: unknown, status = 400) => NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status });
 
 function page(title: string, body: string) {
@@ -32,15 +38,19 @@ export const GET = withMember(async (req: Request, ctx: RouteContext<'/api/publi
   const p = (await ctx.params).path.join('/');
   const url = new URL(req.url);
   try {
-    if (p === 'status') return NextResponse.json({ ...publishStatus(), youtubeRedirect: youtubeRedirect(req) }, { headers: { 'Cache-Control': 'no-store' } });
-    if (p === 'youtube/connect') return NextResponse.redirect(youtubeAuthUrl(youtubeRedirect(req)));
+    if (p === 'status') return NextResponse.json({ ...publishStatus(), youtubeRedirect: redirect(req, 'youtube'), tiktokRedirect: redirect(req, 'tiktok') }, { headers: { 'Cache-Control': 'no-store' } });
+    if (p === 'youtube/connect') return NextResponse.redirect(youtubeAuthUrl(redirect(req, 'youtube')));
     if (p === 'youtube/callback') {
       const err = url.searchParams.get('error');
       if (err) return page('유튜브 연결 취소', err);
-      await youtubeFinish(url.searchParams.get('code') ?? '', url.searchParams.get('state'), youtubeRedirect(req));
+      await youtubeFinish(url.searchParams.get('code') ?? '', url.searchParams.get('state'), redirect(req, 'youtube'));
       return page('유튜브 연결 완료', '이제 숏폼 Studio에서 유튜브 쇼츠로 바로 올릴 수 있어요.');
     }
-    if (p === 'tiktok/connect') return NextResponse.redirect(tiktokAuthUrl());
+    if (p === 'tiktok/connect') return NextResponse.redirect(tiktokAuthUrl(redirect(req, 'tiktok')));
+    if (p === 'tiktok/callback') {
+      await tiktokFinish(req.url, redirect(req, 'tiktok'));
+      return page('틱톡 연결 완료', '이제 숏폼 Studio에서 틱톡으로 바로 올릴 수 있어요.');
+    }
   } catch (e) {
     if (p.endsWith('callback')) return page('연결 실패', e instanceof Error ? e.message : String(e));
     return fail(e);
@@ -50,6 +60,16 @@ export const GET = withMember(async (req: Request, ctx: RouteContext<'/api/publi
 
 export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publish/[...path]'>) => {
   const p = (await ctx.params).path.join('/');
+  if (p === 'instagram/carousel') {
+    try {
+      const form = await req.formData();
+      const files = form.getAll('image').filter((f): f is File => f instanceof File);
+      const images = await Promise.all(files.map(async (f) => ({ name: f.name, data: Buffer.from(await f.arrayBuffer()), type: f.type })));
+      return NextResponse.json(await instagramCarousel(images, String(form.get('caption') ?? '').trim(), form.get('ai') === '1'));
+    } catch (e) {
+      return fail(e);
+    }
+  }
   const body = await req.json().catch(() => ({}));
   try {
     if (p === 'upload') {
@@ -66,6 +86,7 @@ export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publ
       });
       return NextResponse.json({ items });
     }
+    if (p === 'instagram/me') return NextResponse.json(await instagramMe());
     if (p === 'threads/me') return NextResponse.json(await threadsMe());
     if (p === 'threads/post') {
       const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -76,7 +97,7 @@ export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publ
       return NextResponse.json({ ok: true });
     }
     if (p === 'tiktok/finish') {
-      await tiktokFinish(String(body.url ?? ''));
+      await tiktokFinish(String(body.url ?? ''), redirect(req, 'tiktok'));
       return NextResponse.json({ ok: true });
     }
     if (p === 'disconnect' && (body.platform === 'youtube' || body.platform === 'tiktok')) {

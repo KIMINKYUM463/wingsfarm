@@ -113,7 +113,7 @@ async function fetchPage(config: SourceConfig, page: number) {
   const text = await res.text();
   const xml = text.trimStart().startsWith("<") ? xmlError(text) : null;
   if (xml) throw new Error(xml);
-  if (!res.ok) throw new Error(`응답 오류(${res.status})`);
+  if (!res.ok) throw new Error(res.status === 401 || res.status === 403 ? "인증키가 틀렸거나 이 자료의 활용신청이 안 되어 있어요" : `응답 오류(${res.status})`);
   let json: unknown;
   try {
     json = parseLooseJson(text);
@@ -123,6 +123,14 @@ async function fetchPage(config: SourceConfig, page: number) {
   const parsed = parsePage(json);
   if (parsed.error) throw new Error(parsed.error);
   return parsed;
+}
+
+/** 설정의 연결 확인: 세 자료를 한 건씩 받아 본다 (자료마다 활용신청이 따로다) */
+export async function checkFarmMapKey() {
+  const tried = await Promise.allSettled(SOURCE_CONFIGS.map((c) => fetchPage({ ...c, pageSize: 1 }, 1)));
+  const failed = tried.flatMap((t, i) => (t.status === "rejected" ? [`${SOURCE_CONFIGS[i].label}: ${t.reason instanceof Error ? t.reason.message : t.reason}`] : []));
+  if (failed.length) throw new Error(failed.join("\n"));
+  return "연결 정상 · 자료 3종 모두 받을 수 있어요";
 }
 
 /** 한 쪽이 잠깐 실패하면 한 번 더 */

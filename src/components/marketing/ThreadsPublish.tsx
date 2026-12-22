@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect } from "react";
 import { Button } from "@/components/ui";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
 import { getSession, setSession, useMarketingSession, type ThreadsPosting } from "@/store/marketingSession";
+import { PostError, usePostingGuard } from "./studioUi";
 
 type Threads = Extract<MarketingResult, { format: "threads" }>;
 
@@ -48,12 +47,7 @@ export function ThreadsPublish({ data }: { data: Threads }) {
   const done = ids.length === total;
   const tooLong = data.posts.some((p) => !p.text.trim() || threadsLength(p.text) > THREADS_MAX);
 
-  useEffect(() => {
-    if (!busy) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [busy]);
+  usePostingGuard(busy);
 
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
@@ -89,16 +83,7 @@ export function ThreadsPublish({ data }: { data: Threads }) {
         </span>
       </div>
       {tooLong && !done && <p className="mt-2 text-sm text-rose-600">비어 있거나 {THREADS_MAX}자가 넘는 글을 고쳐 주세요.</p>}
-      {error && (
-        <p className="mt-2 text-sm text-rose-600">
-          {error}
-          {error.includes("토큰") && (
-            <Link href="/settings" className="ml-2 font-semibold underline">
-              설정 열기
-            </Link>
-          )}
-        </p>
-      )}
+      <PostError error={error} />
     </div>
   );
 }

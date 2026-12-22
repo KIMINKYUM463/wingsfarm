@@ -11,6 +11,8 @@ import type { MarketingFormat, MarketingResult } from "@/lib/marketingAi";
  */
 export interface MarketingSession {
   threads: ThreadsPosting;
+  /** 카드뉴스·검색광고 올리기 */
+  posting: Posting;
   open: MarketingFormat | null;
   note: string;
   pending: boolean;
@@ -32,6 +34,14 @@ export interface ThreadsPosting {
   container?: string;
   url?: string;
 }
+/** done: 올린 것의 이름 (다시 눌러도 두 번 올리지 않게) */
+export interface Posting {
+  busy: boolean;
+  error: string;
+  done: string[];
+  url?: string;
+}
+const NO_POSTING: Posting = { busy: false, error: "", done: [] };
 const NO_THREADS: ThreadsPosting = { busy: false, error: "", ids: [] };
 
 export const useMarketingSession = create<MarketingSession>(() => ({
@@ -45,6 +55,7 @@ export const useMarketingSession = create<MarketingSession>(() => ({
   imageStatus: {},
   archiveId: null,
   threads: NO_THREADS,
+  posting: NO_POSTING,
   run: 0,
 }));
 
@@ -53,4 +64,4 @@ export const getSession = useMarketingSession.getState;
 
 /** 결과·사진을 비우고 run을 올린다 */
 export const resetSessionResult = () =>
-  setSession((s) => ({ result: null, error: "", pending: false, images: {}, imageStatus: {}, archiveId: null, threads: NO_THREADS, run: s.run + 1 }));
+  setSession((s) => ({ result: null, error: "", pending: false, images: {}, imageStatus: {}, archiveId: null, threads: NO_THREADS, posting: NO_POSTING, run: s.run + 1 }));

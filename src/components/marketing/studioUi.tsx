@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useContext, useEffect, type ReactNode } from "react";
 import { TextInput } from "@/components/ui";
 import { MARKETING_FORMAT_META, type MarketingFormat } from "@/lib/marketingAi";
@@ -330,5 +331,29 @@ export function ProductField({
         ))}
       </div>
     </div>
+  );
+}
+
+/** 올리는 도중 창을 닫으면 한 번 물어본다 */
+export function usePostingGuard(busy: boolean) {
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+}
+
+export function PostError({ error }: { error: string }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="mt-2 text-sm text-rose-600">
+      {error}
+      {/토큰|키|설정/.test(error) && (
+        <Link href="/settings" className="ml-2 font-semibold underline">
+          설정 열기
+        </Link>
+      )}
+    </p>
   );
 }

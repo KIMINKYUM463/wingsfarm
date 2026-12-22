@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, CopyButton } from "@/components/ui";
+import { copyRich } from "@/lib/copyRich";
+import { renderCard, type CardInput } from "@/lib/carouselImage";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
 import { setSession, useMarketingSession } from "@/store/marketingSession";
+import { AdsPublish } from "./AdsPublish";
+import { CarouselPublish } from "./CarouselPublish";
 import { Hashtags, TipList } from "./studioUi";
 import { ThreadsPublish } from "./ThreadsPublish";
 
@@ -160,60 +164,71 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
   );
 }
 
+/** 1장(표지)은 따로 만든 이미지가 없으면 업로드한 상품 사진을 쓴다 */
+const slideImage = (media: ContentImages, n: number) => media.images[n] || (n === 1 ? media.productImage : "");
+
+export const cardInputs = (data: Of<"carousel">, media: Pick<ContentImages, "images" | "productImage">): CardInput[] =>
+  data.slides.map((s) => ({ number: s.number, total: data.slides.length, headline: s.headline, body: s.body, image: slideImage(media as ContentImages, s.number) }));
+
+/** 카드 그림. 글·사진이 바뀐 장만 다시 그린다 */
+function useCards(inputs: CardInput[]) {
+  const [cards, setCards] = useState<Record<string, string>>({});
+  const keys = inputs.map((c) => JSON.stringify(c));
+  const all = keys.join("\n");
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(async () => {
+      const drawn: Record<string, string> = {};
+      for (const key of all.split("\n")) drawn[key] = cardsRef.current[key] ?? (await renderCard(JSON.parse(key)));
+      if (live) setCards((cardsRef.current = drawn));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [all]);
+  const cardsRef = useRef(cards);
+  return keys.map((k) => cards[k] ?? null);
+}
+
 function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentImages }) {
   const { productImage, images, status, onRetry } = media;
+  const { busy, done } = useMarketingSession((s) => s.posting);
   const [index, setIndex] = useState(0);
-  const slide = data.slides[Math.min(index, data.slides.length - 1)];
-  /** 1장(표지)은 따로 만든 이미지가 없으면 업로드한 상품 사진을 쓴다 */
-  const imageFor = (n: number) => images[n] || (n === 1 ? productImage : "");
-  const wantsImageFor = (s: { number: number; showImage?: boolean }) => Boolean(s.showImage) || (s.number === 1 && Boolean(productImage));
-  const midImage = imageFor(slide.number);
-  const wantsImage = wantsImageFor(slide);
+  const at = Math.min(index, data.slides.length - 1);
+  const slide = data.slides[at];
+  const cards = useCards(cardInputs(data, media));
+  // 다시 그리는 동안 깜빡이지 않게 앞 그림을 보여 준다
+  const [last, setLast] = useState<{ at: number; src: string } | null>(null);
+  const card = cards[at];
+  if (card && (last?.src !== card || last.at !== at)) setLast({ at, src: card });
+  const shown = card ?? (last?.at === at ? last.src : null);
+
+  const wantsImage = (s: { number: number; showImage?: boolean }) => Boolean(s.showImage) || (s.number === 1 && Boolean(productImage));
+  const locked = busy || done.length > 0;
+  const patch = (next: Partial<Of<"carousel">>) => setSession({ result: { ...data, ...next } });
+  const edit = (field: "headline" | "body", text: string) => patch({ slides: data.slides.map((s, i) => (i === at ? { ...s, [field]: text } : s)) });
+  const caption = hashtagText(data.caption, data.hashtags);
+  const field = "field-sizing-content w-full resize-none rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed text-stone-800 outline-none focus:border-violet-300 read-only:bg-stone-50 read-only:text-stone-500";
 
   return (
     <div className="space-y-5">
-      <p className="text-center text-xs tracking-wide text-violet-700/80">{data.artDirection}</p>
+      <CarouselPublish
+        cards={cards}
+        caption={caption}
+        ai={data.slides.some((s) => Boolean(images[s.number]))}
+        missing={data.slides.filter((s) => wantsImage(s) && !slideImage(media, s.number)).length}
+      />
 
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.5rem] shadow-2xl ring-1 ring-black/10">
-        <div className="absolute inset-0 bg-linear-to-br from-[#1a1025] via-violet-950 to-rose-900" />
-        <div className="absolute inset-0 opacity-30" style={{ backgroundImage: "radial-gradient(circle at 20% 20%, white 0, transparent 40%)" }} />
-        <div className="relative flex h-full flex-col p-6 text-white">
-          <div className="shrink-0">
-            <p className="text-[length:calc(10px*var(--font-scale,1))] tracking-[0.4em] text-fuchsia-200/70 uppercase">
-              {slide.number} / {data.slides.length}
-            </p>
-            <h3 className="mt-3 font-serif text-2xl leading-tight font-bold tracking-tight sm:text-3xl">{slide.headline}</h3>
-          </div>
-
-          {wantsImage && (
-            <div className="relative my-4 min-h-0 flex-1 overflow-hidden rounded-2xl ring-1 ring-white/20">
-              {midImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={midImage} alt="" className="h-full w-full object-cover" />
-              ) : status[slide.number] === "pending" ? (
-                <div className="flex h-full min-h-[140px] items-center justify-center bg-black/30 text-xs text-white/70">이미지 생성 중…</div>
-              ) : (
-                <div className="flex h-full min-h-[140px] flex-col items-center justify-center gap-2 bg-black/30 px-4 text-center text-xs text-white/70">
-                  <p>{status[slide.number] === "error" ? "이미지 생성 실패" : "이미지 대기"}</p>
-                  <button type="button" className="rounded-full bg-white/15 px-3 py-1 text-[length:calc(11px*var(--font-scale,1))] hover:bg-white/25" onClick={() => onRetry(slide.number)}>
-                    {status[slide.number] === "error" ? "다시 생성" : "이 장만 만들기"}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <p className={`whitespace-pre-wrap text-sm leading-relaxed text-white/75 ${wantsImage ? "shrink-0" : "mt-4 flex-1"}`}>{slide.body}</p>
-
-          <div className="mt-auto space-y-2 rounded-xl bg-black/25 p-3 text-[length:calc(11px*var(--font-scale,1))] text-white/60 backdrop-blur-sm">
-            <p>🎨 {slide.visual}</p>
-            <p>🎛 {slide.colorNote}</p>
-          </div>
-        </div>
+      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.5rem] bg-violet-950 shadow-2xl ring-1 ring-black/10">
+        {shown && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={shown} alt={`${slide.number}장 완성 카드`} className="h-full w-full" />
+        )}
       </div>
 
       <div className="flex items-center justify-center gap-3">
-        <Button variant="ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>
+        <Button variant="ghost" aria-label="앞 장" disabled={at === 0} onClick={() => setIndex(at - 1)}>
           ←
         </Button>
         <div className="flex gap-1.5">
@@ -223,53 +238,44 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
               type="button"
               aria-label={`${i + 1}장`}
               onClick={() => setIndex(i)}
-              className={`h-2 rounded-full transition ${i === index ? "w-8 bg-violet-600" : "w-2 bg-stone-300"}`}
+              className={`h-2 rounded-full transition ${i === at ? "w-8 bg-violet-600" : "w-2 bg-stone-300"}`}
             />
           ))}
         </div>
-        <Button variant="ghost" disabled={index >= data.slides.length - 1} onClick={() => setIndex((i) => i + 1)}>
+        <Button variant="ghost" aria-label="다음 장" disabled={at >= data.slides.length - 1} onClick={() => setIndex(at + 1)}>
           →
         </Button>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
-        {data.slides.map((s, i) => {
-          const src = imageFor(s.number);
-          return (
-            <button
-              key={s.number}
-              type="button"
-              onClick={() => setIndex(i)}
-              className={`rounded-xl border p-3 text-left transition ${i === index ? "border-violet-400 bg-violet-50" : "border-stone-200 hover:border-violet-200"}`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-bold text-violet-700">{s.number}장</p>
-                {wantsImageFor(s) && (
-                  <span className="rounded bg-fuchsia-100 px-1.5 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-medium text-fuchsia-700">
-                    {src ? "사진" : status[s.number] === "pending" ? "생성중" : "이미지"}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-sm font-semibold text-stone-900">{s.headline}</p>
-              {src && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={src} alt="" className="mt-2 h-16 w-full rounded-lg object-cover" />
-              )}
-            </button>
-          );
-        })}
+      <div className="mx-auto max-w-lg space-y-3 rounded-2xl bg-stone-50 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-stone-800">{slide.number}장 고치기</p>
+          {wantsImage(slide) &&
+            !slideImage(media, slide.number) &&
+            (status[slide.number] === "pending" ? (
+              <span className="text-xs text-stone-500">사진 만드는 중…</span>
+            ) : (
+              <button type="button" className="text-xs font-semibold text-violet-700 underline" onClick={() => onRetry(slide.number)}>
+                {status[slide.number] === "error" ? "사진 만들기 실패 — 다시 만들기" : "이 장 사진 만들기 (요금)"}
+              </button>
+            ))}
+        </div>
+        <textarea aria-label="제목" readOnly={locked} value={slide.headline} onChange={(e) => edit("headline", e.target.value)} className={`${field} font-bold`} />
+        <textarea aria-label="내용" readOnly={locked} value={slide.body} onChange={(e) => edit("body", e.target.value)} className={field} />
+        <p className="text-xs leading-relaxed text-stone-400">
+          디자인 메모 · {slide.visual}
+          <br />
+          {slide.colorNote}
+        </p>
       </div>
 
-      <div className="rounded-2xl bg-stone-900 p-4 text-white">
-        <p className="text-xs text-fuchsia-300/80">Closing CTA</p>
-        <p className="mt-1 text-sm font-medium">{data.closingCta}</p>
-        <div className="mt-3 flex justify-between gap-2">
-          <pre className="whitespace-pre-wrap font-sans text-xs text-white/60">{data.caption}</pre>
-          <CopyButton text={hashtagText(data.caption, data.hashtags)} />
+      <div className="mx-auto max-w-lg space-y-2 rounded-2xl bg-stone-50 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-bold text-stone-800">함께 올릴 글</p>
+          <CopyButton text={caption} />
         </div>
-        <div className="mt-3">
-          <Hashtags tags={data.hashtags} />
-        </div>
+        <textarea aria-label="함께 올릴 글" readOnly={locked} value={data.caption} onChange={(e) => patch({ caption: e.target.value })} className={field} />
+        <p className="text-xs leading-relaxed text-stone-500">{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
       </div>
       <TipList tips={data.tips} />
     </div>
@@ -305,12 +311,57 @@ function BlogImageSlot({ src, status, caption, onRetry }: { src?: string; status
   );
 }
 
+const NAVER_BLOG_WRITE = "https://blog.naver.com/GoBlogWrite.naver";
+
+/** 글 전체를 서식과 함께 복사. 사진 자리는 내려받기 파일의 번호로 표시한다 */
+function blogHtml(d: Of<"blog">) {
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
+  const p = (s: string) => s.split(/\n+/).filter((line) => line.trim()).map((line) => `<p>${esc(line)}</p>`).join("<p><br></p>");
+  const gap = "<p><br></p>";
+  const photo = (name: string) => `<p>[사진: ${name}]</p>`;
+  return [
+    p(d.subtitle),
+    photo("00_대표사진"),
+    p(d.intro),
+    ...d.sections.map((s, i) => `<h3>${esc(s.heading)}</h3>${s.showImage ? photo(`${String(i + 1).padStart(2, "0")}_본문`) : ""}${p(s.body)}`),
+    ...(d.faq.length ? [`<h3>자주 묻는 질문</h3>${d.faq.map((f) => `<p><b>Q. ${esc(f.q)}</b></p>${p(`A. ${f.a}`)}`).join(gap)}`] : []),
+    p(d.closingCta),
+    `<p>${esc(d.tags.map((t) => `#${t}`).join(" "))}</p>`,
+  ].join(gap);
+}
+
+function BlogCopy({ data }: { data: Of<"blog"> }) {
+  const [copied, setCopied] = useState<"" | "title" | "body" | "fail">("");
+  const copy = (what: "title" | "body") => {
+    const ok = what === "title" ? copyRich(data.title) : copyRich(blogHtml(data), true);
+    setCopied(ok ? what : "fail");
+    return ok;
+  };
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+      <p className="text-sm leading-relaxed text-stone-600">
+        네이버는 블로그 자동 올리기를 허용하지 않아요.
+        <br />
+        복사해서 붙여넣고, 사진은 위 ‘내려받기’ 파일에서 번호대로 넣어 주세요.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button onClick={() => copy("body") && window.open(NAVER_BLOG_WRITE, "_blank", "noopener")}>① 본문 복사하고 글쓰기 열기</Button>
+        <Button variant="secondary" onClick={() => copy("title")}>
+          ② 제목 복사
+        </Button>
+        {copied && <span className={`text-sm font-semibold ${copied === "fail" ? "text-rose-600" : "text-emerald-700"}`}>{copied === "fail" ? "복사하지 못했어요. 아래 글을 끌어서 복사해 주세요." : `${copied === "title" ? "제목" : "본문"} 복사됨 ✓`}</span>}
+      </div>
+    </div>
+  );
+}
+
 function BlogStudio({ data, media }: { data: Of<"blog">; media: ContentImages }) {
   const { productImage, images, status, onRetry } = media;
   const heroSrc = images[0] || productImage;
 
   return (
     <div className="space-y-6">
+      <BlogCopy data={data} />
       <article className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
         <header className="bg-linear-to-r from-emerald-800 to-teal-600 px-5 py-6 text-white">
           <p className="text-[length:calc(11px*var(--font-scale,1))] tracking-[0.3em] text-white/60 uppercase">Blog</p>
@@ -455,6 +506,7 @@ function AdsStudio({ data }: { data: Of<"ads"> }) {
   return (
     <div className="space-y-5">
       <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{data.goalNote}</p>
+      <AdsPublish headlines={data.headlines.map((h) => h.text)} descriptions={data.descriptions.map((d) => d.text)} />
       <AdsCopyList label="제목" items={data.headlines} limit={15} />
       <AdsCopyList label="설명" items={data.descriptions} limit={45} />
       <TipList tips={data.tips} />

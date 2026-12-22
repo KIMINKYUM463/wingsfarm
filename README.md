@@ -28,7 +28,7 @@ npm run lint
 - `COUPANG_VENDOR_ID` / `COUPANG_ACCESS_KEY` / `COUPANG_SECRET_KEY`: 발주 자동화의 쿠팡 주문 모으기·송장 자동 입력, 마켓 상품 등록 (쿠팡 윙 Open API — 키 발급 때 **이 PC의 공인 IP**를 등록)
 - `COUPANG_WING_USER_ID`: 쿠팡 상품 등록에 필요한 윙 로그인 아이디(비밀번호 아님)
 - `NAVER_COMMERCE_CLIENT_ID` / `NAVER_COMMERCE_CLIENT_SECRET`: 스마트스토어 상품 등록 (커머스API, 호출 IP에 이 PC IP 등록)
-- 숏폼 완성 영상 업로드(숏폼 Studio → 업로드): 유튜브 `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET`, 인스타 릴스 `INSTAGRAM_ACCESS_TOKEN` / `INSTAGRAM_USER_ID`, 틱톡 `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` / `TIKTOK_REDIRECT_URI` — 발급 방법은 `.env.example` 주석. 연결한 계정 토큰과 예약 목록은 `.data/social.json`(git 제외)에 저장되고, 예약 업로드는 이 PC에서 윙스팜이 켜져 있을 때 올라갑니다
+- 숏폼 완성 영상 업로드(숏폼 Studio → 업로드): 유튜브 `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET`, 인스타 릴스 `INSTAGRAM_ACCESS_TOKEN`, 틱톡 `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` — 발급 방법은 `.env.example` 주석. 연결한 계정 토큰과 예약 목록은 `.data/social.json`(git 제외)에 저장되고, 예약 업로드는 이 PC에서 윙스팜이 켜져 있을 때 올라갑니다
 - 숏폼 스튜디오의 파이썬 기능(레퍼런스 분석 등)은 `shortform/설치방법.md` 참고 (Python 3.12·ffmpeg)
 
 > API 키(`.env.local`), 만든 결과(`.data/`, 보관함), 상품 사진·영상은 깃허브에 올라가지 않습니다. 각자 PC에서 키를 넣고 쓰면 됩니다.

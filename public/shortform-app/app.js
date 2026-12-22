@@ -1386,7 +1386,8 @@ async function renderPublish(j, refill = false) {
   box.innerHTML = `<div class="panel" style="margin-top:14px">
     <div class="post-head"><b>3. 올릴 곳과 글</b><span class="muted">선택한 곳에 영상과 글을 바로 올려요</span></div>
     <div style="display:grid;gap:6px;margin:8px 0">${row("youtube", "유튜브 쇼츠")}${row("instagram", "인스타 릴스")}${row("tiktok", "틱톡")}</div>
-    ${st.tiktok.ready && !st.tiktok.connected ? `<div class="field" style="margin-bottom:8px"><label>틱톡 로그인 후 주소창 주소 붙여넣기</label>
+    ${st.tiktok.ready && !st.tiktok.connected && !st.tiktok.paste ? `<div class="hint muted" style="margin-bottom:8px">틱톡 개발자 사이트 앱의 Redirect URI에 <code>${esc(st.tiktokRedirect)}</code> 를 넣어 두세요.</div>` : ""}
+    ${st.tiktok.ready && !st.tiktok.connected && st.tiktok.paste ? `<div class="field" style="margin-bottom:8px"><label>틱톡 로그인 후 주소창 주소 붙여넣기</label>
       <div style="display:flex;gap:6px"><input type="text" id="tt-url" placeholder="https://...?code=..." style="flex:1"><button class="btn small" id="tt-finish">연결 마치기</button></div>
       <span class="hint">틱톡은 https 주소로만 돌아와서, 로그인 뒤 열린 페이지의 주소를 복사해 넣어야 해요.</span></div>` : ""}
     ${st.youtube.ready && !st.youtube.connected ? `<div class="hint muted" style="margin-bottom:8px">구글 클라우드 OAuth 클라이언트의 ‘승인된 리디렉션 URI’에 <code>${esc(st.youtubeRedirect)}</code> 를 넣어 두세요.</div>` : ""}
@@ -1421,7 +1422,7 @@ async function renderPublish(j, refill = false) {
     if (later && !atRaw) return toast("예약 시각을 골라 주세요", true);
     const at = later ? new Date(atRaw).toISOString() : undefined;
     const names = platforms.map((p) => PLATFORM_KO[p]).join(", ");
-    if (!confirm(`${names}에 ${later ? new Date(atRaw).toLocaleString("ko-KR") + "에" : "지금 바로"} 올릴까요?\n올라가면 공개 게시물이 돼요.`)) return;
+    if (!confirm(`${names}에 ${later ? new Date(atRaw).toLocaleString("ko-KR") + "에" : "지금 바로"} 올릴까요?\n올라가면 공개 게시물이 돼요.${platforms.includes("tiktok") ? "\n(틱톡은 앱 심사 전이면 ‘나만 보기’로만 올라가요)" : ""}`)) return;
     try {
       await pubApi("upload", { platforms, file, title: $("#pub-title").value, caption: $("#pub-caption").value, ai: j.mode !== "photo", at });
       toast(later ? "예약했어요" : "올리기 시작했어요");

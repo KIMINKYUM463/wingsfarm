@@ -20,6 +20,13 @@ const FIELD: Record<string, [string, string]> = {
   NAVER_COMMERCE_CLIENT_SECRET: ["애플리케이션 시크릿", "키 붙여넣기"],
   THREADS_ACCESS_TOKEN: ["액세스 토큰", "토큰 붙여넣기"],
   THREADS_APP_SECRET: ["Threads 앱 시크릿 코드", "키 붙여넣기"],
+  NAVER_AD_API_KEY: ["액세스 라이선스", "키 붙여넣기"],
+  NAVER_AD_SECRET_KEY: ["비밀키", "키 붙여넣기"],
+  INSTAGRAM_ACCESS_TOKEN: ["액세스 토큰", "토큰 붙여넣기"],
+  YOUTUBE_CLIENT_ID: ["클라이언트 ID", "….apps.googleusercontent.com"],
+  YOUTUBE_CLIENT_SECRET: ["클라이언트 보안 비밀번호", "키 붙여넣기"],
+  TIKTOK_CLIENT_KEY: ["Client key", "키 붙여넣기"],
+  TIKTOK_CLIENT_SECRET: ["Client secret", "키 붙여넣기"],
   NAVER_AD_CUSTOMER_ID: ["고객 ID (CUSTOMER_ID)", "숫자"],
 };
 
@@ -43,7 +50,7 @@ const SECTIONS: { title: string; fold?: boolean; items: Item[] }[] = [
       {
         key: "naverAd",
         label: "네이버 검색광고",
-        uses: "월간 검색수·연관 키워드",
+        uses: "월간 검색수·연관 키워드\n파워링크 광고 문구 등록 (꺼진 상태로)",
       },
       { key: "kamis", label: "KAMIS 농산물 시세", uses: "도매 시세 (무료)" },
       {
@@ -70,7 +77,7 @@ const SECTIONS: { title: string; fold?: boolean; items: Item[] }[] = [
       {
         key: "supabase",
         label: "이미지 저장소 (Supabase)",
-        uses: "쿠팡에 넣을 사진을 잠깐 올리는 곳 (다 쓰면 자동 삭제)\n스마트스토어 키가 있으면 필요 없어요",
+        uses: "쿠팡·인스타에 넣을 사진을 잠깐 올리는 곳\n다 쓰면 자동으로 지워요",
       },
     ],
   },
@@ -98,19 +105,23 @@ const SECTIONS: { title: string; fold?: boolean; items: Item[] }[] = [
       {
         key: "youtubeUpload",
         label: "유튜브 업로드",
-        uses: "완성 영상 → 쇼츠 자동 업로드",
+        uses: "완성 영상 → 쇼츠 자동 업로드\n키를 넣은 뒤 숏폼 Studio에서 구글 계정 연결",
       },
       {
         key: "instagram",
-        label: "인스타그램 릴스",
-        uses: "완성 영상 → 릴스 자동 게시",
+        label: "인스타그램",
+        uses: "완성 영상 → 릴스, 카드뉴스 → 바로 올리기\n비즈니스·크리에이터 계정 + 이미지 저장소 필요",
       },
       {
         key: "threads",
         label: "쓰레드",
         uses: "쓰레드 글 → 바로 올리기\n60일마다 만료되는 토큰은 자동으로 늘려요",
       },
-      { key: "tiktok", label: "틱톡", uses: "완성 영상 → 틱톡 자동 게시" },
+      {
+        key: "tiktok",
+        label: "틱톡",
+        uses: "완성 영상 → 틱톡 자동 게시\n앱 심사 전에는 비공개 계정에 ‘나만 보기’로만 올라가요",
+      },
     ],
   },
 ];
@@ -224,6 +235,9 @@ export function ConnectionStatus() {
                             </Badge>
                           </div>
                         </div>
+                        {!open && [item.key, ...(item.also ?? [])].some((g) => health[g]) && (
+                          <KeyCheck groups={[item.key, ...(item.also ?? [])]} />
+                        )}
                         {open && (
                           <KeyForm
                             envs={envs}
@@ -288,6 +302,46 @@ export function ConnectionStatus() {
         </>
       )}
     </Card>
+  );
+}
+
+/** 넣은 키로 실제 서비스에 물어본다 (무료·읽기만) */
+function KeyCheck({ groups }: { groups: GroupKey[] }) {
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<{ ok: boolean; message: string }[]>([]);
+  const run = async () => {
+    setBusy(true);
+    setResults([]);
+    try {
+      const res = await fetch("/api/health/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ groups }),
+      });
+      const data = await res.json();
+      setResults(res.ok ? data.results : [{ ok: false, message: data.error ?? "확인하지 못했어요." }]);
+    } catch {
+      setResults([{ ok: false, message: "확인하지 못했어요. 잠시 뒤 다시 눌러 주세요." }]);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-2 text-xs leading-relaxed" aria-live="polite">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void run()}
+        className="font-semibold text-emerald-700 underline disabled:text-stone-400 disabled:no-underline"
+      >
+        {busy ? "확인 중…" : "연결 확인"}
+      </button>
+      {results.map((r) => (
+        <p key={r.message} className={`whitespace-pre-line ${r.ok ? "text-emerald-700" : "text-rose-600"}`}>
+          {r.ok ? "✓" : "✗"} {r.message}
+        </p>
+      ))}
+    </div>
   );
 }
 

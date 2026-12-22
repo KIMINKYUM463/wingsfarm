@@ -3,8 +3,8 @@
  * 토큰: client_secret_sign = base64(bcrypt(client_id + "_" + timestamp, client_secret)), type=SELF.
  * 상품 이미지는 네이버에 먼저 올린 주소만 쓸 수 있다.
  *
- * ponytail: 공식 문서 사이트가 자동 접속을 막아 필드는 알려진 v2 상품 등록 형식으로 만들었다.
- * 네이버가 거절하면 그 메시지를 그대로 화면에 보여 준다 — 처음 등록 때 메시지를 보고 맞춘다.
+ * 형식: 네이버 커머스API 공식 GitHub(commerce-api-naver)의 상품 등록 요청 예시(#1758)와 단위가격 공지(#785).
+ * 네이버가 거절하면 그 메시지를 그대로 화면에 보여 준다.
  */
 import { env, memberKey } from '@/server/member/context';
 import bcrypt from 'bcryptjs';
@@ -17,14 +17,19 @@ export const naverConfigured = () => Boolean(env('NAVER_COMMERCE_CLIENT_ID')?.tr
 /** 회원·애플리케이션마다 따로 */
 const tokens = new Map<string, { value: string; until: number }>();
 
-async function accessToken() {
+export async function accessToken(fresh = false) {
   const id = env('NAVER_COMMERCE_CLIENT_ID')!.trim();
   const key = memberKey(id);
   const token = tokens.get(key);
-  if (token && token.until > Date.now()) return token.value;
+  if (!fresh && token && token.until > Date.now()) return token.value;
   const secret = env('NAVER_COMMERCE_CLIENT_SECRET')!.trim();
   const timestamp = String(Date.now());
-  const sign = Buffer.from(bcrypt.hashSync(`${id}_${timestamp}`, secret)).toString('base64');
+  let sign: string;
+  try {
+    sign = Buffer.from(bcrypt.hashSync(`${id}_${timestamp}`, secret)).toString('base64');
+  } catch {
+    throw new Error('애플리케이션 시크릿이 올바르지 않아요. $2a$로 시작하는 값 전체를 다시 복사해 넣어 주세요');
+  }
   const res = await fetch(`${BASE}/v1/oauth2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -78,7 +83,38 @@ export async function naverSearchCategory(q: string) {
   return categories.list.filter((c) => c.last && words.every((w) => c.wholeCategoryName.includes(w))).slice(0, 30).map((c) => ({ id: String(c.id), name: c.wholeCategoryName }));
 }
 
+/**
+ * 단위가격(2026-04-29부터 대상 카테고리 필수): "5kg" × 2 → 10,000g, 100g당 가격으로 표시.
+ * 중량을 읽지 못하면 null
+ */
+export function unitCapacityOf(weight: string, count: number) {
+  const m = weight.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*(kg|g|l|ml|개|구|포|매)(?![a-z])/i);
+  if (!m || !(Number(m[1]) > 0)) return null;
+  const unit = m[2].toLowerCase();
+  const big = unit === 'kg' || unit === 'l';
+  const total = Math.round(Number(m[1]) * (big ? 1000 : 1) * Math.max(1, count) * 1000) / 1000;
+  const small = { kg: 'g', l: 'ml' }[unit] ?? unit;
+  return { unitPriceYn: true, totalCapacityValue: total, unitCapacity: small === 'g' || small === 'ml' ? 100 : 1, indicationUnit: small };
+}
+
+async function unitPrice(input: RegisterInput) {
+  const c = await call<{ exceptionalCategories?: string[] }>('GET', `/v1/categories/${encodeURIComponent(input.naverCategory)}`);
+  if (!c.exceptionalCategories?.includes('UNIT_PRICE')) return {};
+  const unitCapacity = unitCapacityOf(input.weight, input.count);
+  if (!unitCapacity) throw new Error('스마트스토어: 이 카테고리는 단위가격 표시가 필수예요. 중량을 ‘5kg’, ‘500g’처럼 숫자와 단위로 넣어 주세요.');
+  return { unitCapacity };
+}
+
+/** 원산지: 입력한 글을 그대로 넣는 '직접 입력' 코드를 네이버 목록에서 찾고, 없으면 '상세설명에 표시' */
+async function originArea(origin: string) {
+  const r = await call<unknown>('GET', '/v1/product-origin-areas').catch(() => null);
+  const list = (Array.isArray(r) ? r : Object.values(r ?? {}).find(Array.isArray) ?? []) as { code?: string; name?: string }[];
+  const direct = list.find((o) => /직접\s*입력/.test(o.name ?? ''))?.code;
+  return direct ? { originAreaCode: direct, content: origin } : { originAreaCode: '03', content: '상세설명에 표시' };
+}
+
 export async function naverCreateProduct(input: RegisterInput, images: { main: string; extra: string[]; detail: string[] }) {
+  const [unit, origin] = await Promise.all([unitPrice(input), originArea(input.origin)]);
   const detailContent = images.detail.map((u) => `<img src="${u}" style="width:100%;display:block" />`).join('');
   const discount = input.originalPrice > input.salePrice ? input.originalPrice - input.salePrice : 0;
   const body = {
@@ -101,7 +137,8 @@ export async function naverCreateProduct(input: RegisterInput, images: { main: s
       },
       detailAttribute: {
         afterServiceInfo: { afterServiceTelephoneNumber: input.phone, afterServiceGuideContent: '상품 이상 시 고객센터로 연락 주세요.' },
-        originAreaInfo: { originAreaCode: '00', content: input.origin },
+        originAreaInfo: origin,
+        ...unit,
         minorPurchasable: true,
         taxType: input.taxFree ? 'DUTYFREE' : 'TAX',
         seoInfo: { sellerTags: input.tags.slice(0, 10).map((text) => ({ text })) },
@@ -113,15 +150,17 @@ export async function naverCreateProduct(input: RegisterInput, images: { main: s
             qualityAssuranceStandard: '상세페이지 참조',
             compensationProcedure: '상세페이지 참조',
             troubleShootingContents: '상세페이지 참조',
-            productName: input.name,
+            foodItem: input.name,
+            weight: input.weight || '상세페이지 참조',
+            amount: `${input.count}개`,
             size: [input.weight, input.count > 1 ? `${input.count}개` : ''].filter(Boolean).join(' / ') || '상세페이지 참조',
             producer: '상세페이지 참조',
-            location: input.origin,
             packDateText: '상세페이지 참조',
-            expirationDateText: '상세페이지 참조',
             consumptionDateText: '수령 후 빠른 섭취 권장',
             productComposition: '상세페이지 참조',
-            storageMethod: '상세페이지 참조',
+            relevantLawContent: '상세페이지 참조',
+            keep: '상세페이지 참조',
+            adCaution: '상세페이지 참조',
             customerServicePhoneNumber: input.phone,
           },
         },

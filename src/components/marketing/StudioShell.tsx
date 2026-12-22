@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/ui";
 import { MARKETING_FORMAT_META, marketingToText, type MarketingFormat, type MarketingResult } from "@/lib/marketingAi";
-import { MarketingResultView, type ContentImages } from "./results";
+import { cardInputs, MarketingResultView, type ContentImages } from "./results";
+import { renderCard } from "@/lib/carouselImage";
 import { StudioLoading } from "./StudioLoading";
 import { downloadBlob } from "@/lib/file";
 import { dataUrlExt } from "@/lib/image";
@@ -76,7 +77,7 @@ export function StudioShell({
                 onClick={() => void downloadZip(meta.title, result, media)}
                 className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 shadow-sm transition hover:bg-stone-50"
               >
-                ⬇ 내려받기{Object.keys(media.images).length || media.productImage ? " (글+사진)" : " (글)"}
+                ⬇ 내려받기{result.format === "carousel" || Object.keys(media.images).length || media.productImage ? " (글+사진)" : " (글)"}
               </button>
               <CopyButton text={marketingToText(result)} label="전체 복사" />
             </div>
@@ -139,6 +140,9 @@ async function downloadZip(title: string, result: MarketingResult, media: Conten
   const zip = new JSZip();
   zip.file(`${title}.txt`, marketingToText(result));
   const photo = (src: string) => src.slice(src.indexOf(",") + 1);
+  if (result.format === "carousel") {
+    for (const card of cardInputs(result, media)) zip.file(`완성카드/${String(card.number).padStart(2, "0")}.jpg`, photo(await renderCard(card)), { base64: true });
+  }
   if (media.productImage) zip.file(`00_상품사진.${dataUrlExt(media.productImage)}`, photo(media.productImage), { base64: true });
   for (const [key, src] of Object.entries(media.images)) {
     const name = result.format === "blog" && key === "0" ? "00_대표사진" : `${key.padStart(2, "0")}_${result.format === "blog" ? "본문" : "장"}`;
