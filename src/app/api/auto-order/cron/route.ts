@@ -1,6 +1,6 @@
 import { isCronRequest } from "@/lib/server/appAuth";
 import { runAllDue } from "@/server/autoOrder/run";
-import { sweepAll } from "@/server/lever/expire";
+import { freeSpace, sweepAll } from "@/server/lever/expire";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -11,6 +11,7 @@ export async function GET(req: Request) {
   // 하루 한 번(한국 새벽 4시대 첫 실행) 등록이 끝난 상세페이지 정리도 함께
   const now = new Date();
   if (now.getUTCHours() === 19 && now.getUTCMinutes() < 10) await sweepAll().catch((err) => console.error("[상세페이지 정리]", err));
+  await freeSpace().catch((err) => console.error("[용량 확보]", err));
   try {
     return Response.json({ ran: (await runAllDue()) ?? null });
   } catch (err) {

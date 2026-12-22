@@ -11,7 +11,7 @@ import { naverConfigured, naverUploadImages } from './naver.ts';
 export type ImageFile = { name: string; data: Buffer; type: string };
 export type PublicImages = { urls: string[]; remove: (() => Promise<void>) | null };
 
-const BUCKET = 'market-images';
+export const BUCKET = 'market-images';
 
 export async function publicImages(files: ImageFile[]): Promise<PublicImages> {
   if (naverConfigured()) return { urls: await naverUploadImages(files), remove: null };

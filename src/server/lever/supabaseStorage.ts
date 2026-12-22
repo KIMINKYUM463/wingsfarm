@@ -15,6 +15,12 @@ export const supabaseConfig = (): SupabaseConfig | null => {
   return url && key ? { url, key, bucket: process.env.SUPABASE_BUCKET?.trim() || 'detail-page' } : null;
 };
 
+export interface StoredFile {
+  path: string;
+  size: number;
+  updatedAt: string;
+}
+
 const LIST_PAGE = 1000;
 
 /** Supabase 키는 ASCII 일부 문자만 받고 한글은 거부한다(InvalidKey). 그런 경로 조각은 `x--`+UTF-8 hex로 바꿔 저장하고 목록에서 되돌린다 */
@@ -143,6 +149,19 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     }
   }
 
+  /** 버킷의 모든 파일과 크기 (하위 폴더 포함). 버킷이 없으면 빈 목록 */
+  async function listAll(): Promise<StoredFile[]> {
+    const files: StoredFile[] = [];
+    for (let cursor: string | undefined; ; ) {
+      const res = await postJson(`${base}/object/list-v2/${config.bucket}`, { prefix: '', limit: LIST_PAGE, with_delimiter: false, cursor });
+      if (!res.ok) await fail('전체 목록', res);
+      const page = (await res.json()) as { hasNext: boolean; nextCursor?: string; objects: { name: string; updated_at: string; metadata: { size?: number } | null }[] };
+      files.push(...page.objects.map((o) => ({ path: o.name.split('/').map(fromStorageName).join('/'), size: o.metadata?.size ?? 0, updatedAt: o.updated_at })));
+      if (!page.hasNext || !page.nextCursor) return files;
+      cursor = page.nextCursor;
+    }
+  }
+
   /** 파일 하나 또는 폴더 전체 삭제 (Supabase는 폴더째 지우기가 없어 하나씩 찾아 지운다) */
   async function removeTree(relPath: string): Promise<void> {
     for (const item of await entries(relPath)) {
@@ -166,7 +185,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     return { token: new URL(signedUrl).searchParams.get('token') ?? '', signedUrl };
   }
 
-  return { read, write, create, remove, removeTree, list, signedUploadUrl };
+  return { read, write, create, remove, removeTree, list, listAll, signedUploadUrl };
 }
 
 export type SupabaseStorage = ReturnType<typeof createSupabaseStorage>;

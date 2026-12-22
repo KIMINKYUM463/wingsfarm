@@ -1,9 +1,11 @@
 import 'server-only';
-import { forEachMember } from '@/server/member/accounts';
+import { asAccount, forEachMember, listAccounts } from '@/server/member/accounts';
 import { membersOn } from '@/server/member/context';
+import { BUCKET as MARKET_BUCKET } from '@/server/market/images';
 import type { AssetRecord } from './assets';
 import { updateProject, type ProjectRecord } from './projects';
 import { expiresAt, listFiles, readBinary, readJson, removeData, removeTree, updateJson, usesBucket } from './store';
+import { createSupabaseStorage, supabaseConfig, type StoredFile } from './supabaseStorage';
 
 /**
  * 3일 동안 열지 않은 상세페이지와 작성 중인 초안을 Supabase에서 지운다. 마켓에 등록했는지는 따지지 않는다 (용량이 계속 쌓이지 않게).
@@ -61,12 +63,95 @@ export async function sweepExpired(now = Date.now()) {
 
 export const sweepAll = () => (membersOn() ? forEachMember(() => sweepExpired()) : sweepExpired());
 
+const MB = 1024 * 1024;
+const BUSY_MS = 3600_000;
+
+type Item = { kind: 'project' | 'draft' | 'clip' | 'upload' | 'market'; path: string; member: string | null; id: string; size: number; updatedAt: string };
+
+/** 지워도 되는 것만 오래된 순으로. 회원 명부·설정·템플릿·상품 정보는 여기 들어오지 않는다. 한 시간 안에 손댄 것도 뺀다 */
+export function deletable(files: StoredFile[], market: StoredFile[], members: boolean, now = Date.now()): Item[] {
+  const items: Item[] = market.map((f) => ({ ...f, kind: 'market', member: null, id: f.path }));
+  for (const f of files) {
+    const m = /^(?:members\/([0-9a-f]{32})\/)?(projects|drafts|files\/shortform\/output|files\/shortform\/products\/[^/]+\/uploads)\/([^/]+)$/.exec(f.path);
+    if (!m || Boolean(m[1]) !== members) continue;
+    const kind = m[2] === 'projects' ? 'project' : m[2] === 'drafts' ? 'draft' : m[2] === 'files/shortform/output' ? 'clip' : 'upload';
+    if ((kind === 'project' || kind === 'draft') && !m[3].endsWith('.json')) continue;
+    items.push({ ...f, path: m[1] ? f.path.slice(`members/${m[1]}/`.length) : f.path, kind, member: m[1] ?? null, id: m[3] });
+  }
+  return items.filter((i) => Date.parse(i.updatedAt) < now - BUSY_MS).sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt));
+}
+
+async function removeItem({ kind, path, id }: Item) {
+  if (kind === 'project') return purge(id.slice(0, -5));
+  if (kind === 'draft') {
+    // 상세페이지가 있는 초안은 그 상세페이지 차례에 함께 지운다
+    const { projectId } = await readJson<Partial<DraftRef>>(path, {});
+    return projectId && (await readBinary(`projects/${projectId}.json`)) ? undefined : purge(null, id);
+  }
+  await removeData(path);
+  // 목록에 열리지 않는 영상이 남지 않게 기록에서도 뺀다
+  if (kind === 'clip')
+    await updateJson<{ result?: unknown }[]>('files/shortform/jobs.json', [], (jobs) =>
+      jobs.filter((j) => ![id, encodeURIComponent(id)].some((name) => JSON.stringify(j.result ?? null).includes(name))),
+    );
+  if (kind === 'upload')
+    await updateJson<{ id: string }[]>(path.replace(/uploads\/[^/]+$/, 'assets.json'), [], (list) => list.filter((a) => !id.startsWith(`${a.id}.`)));
+}
+
+/** Supabase가 85% 넘게 차면 70%가 될 때까지 오래된 것부터 지운다. 용량은 회원 모두가 함께 쓴다 */
+export async function freeSpace(now = Date.now()) {
+  const cfg = supabaseConfig();
+  if (!cfg) return;
+  const limit = (Number(process.env.SUPABASE_LIMIT_MB) || 1000) * MB;
+  const pages = createSupabaseStorage(cfg);
+  const market = createSupabaseStorage({ ...cfg, bucket: MARKET_BUCKET });
+  const scan = async () => {
+    const [p, m] = await Promise.all([pages.listAll(), market.listAll()]);
+    return { p, m, used: [...p, ...m].reduce((sum, f) => sum + f.size, 0) };
+  };
+  const first = await scan();
+  let used = first.used;
+  if (used < limit * 0.85) return;
+
+  // 상세페이지를 디스크에 두는 PC에서는 쿠팡에 올리다 남은 사진만 지운다
+  const items = deletable(usesBucket() ? first.p : [], first.m, membersOn(), now);
+  const accounts = new Map(membersOn() ? (await listAccounts()).map((a) => [a.id, a]) : []);
+  let count = 0;
+  for (const item of items) {
+    if (used <= limit * 0.7) break;
+    try {
+      if (item.kind === 'market') await market.remove(item.path);
+      else if (item.member) {
+        const account = accounts.get(item.member);
+        if (!account) continue;
+        await asAccount(account, () => removeItem(item));
+      } else await removeItem(item);
+      count++;
+      // 상세페이지는 딸린 사진까지 지워지므로 다시 잰다
+      used = item.kind === 'project' || item.kind === 'draft' ? (await scan()).used : used - item.size;
+    } catch (err) {
+      console.error('[용량 확보]', err instanceof Error ? err.message : err);
+    }
+  }
+  console.log(`[용량 확보] 오래된 자료 ${count}개 정리, 지금 ${Math.round(used / MB)}MB / ${Math.round(limit / MB)}MB`);
+}
+
 let started = false;
-/** 계속 켜져 있는 서버용: 켜지고 5분 뒤, 그다음 6시간마다 */
+/** 계속 켜져 있는 서버용: 기한 지난 것은 6시간마다, 용량은 10분마다 확인 */
 export function startExpireRunner() {
   if (started) return;
   started = true;
   const tick = () => void sweepAll().catch((err) => console.error('[상세페이지 정리]', err));
   setTimeout(tick, 5 * 60_000).unref?.();
   setInterval(tick, 6 * 3600_000).unref?.();
+  // ponytail: 10분 사이에 남은 15%를 다 채우면 그 업로드는 실패한다. 회원이 많아지면 업로드 때마다 확인한다
+  let busy = false;
+  const check = async () => {
+    if (busy) return;
+    busy = true;
+    await freeSpace().catch((err) => console.error('[용량 확보]', err instanceof Error ? err.message : err));
+    busy = false;
+  };
+  setTimeout(check, 60_000).unref?.();
+  setInterval(check, 10 * 60_000).unref?.();
 }

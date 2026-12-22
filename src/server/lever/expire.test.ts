@@ -9,7 +9,7 @@ const dir = mkdtempSync(path.join(tmpdir(), 'wf-expire-'));
 process.env.LEVER_DATA_DIR = dir;
 for (const k of ['MEMBERS', 'VERCEL', 'LEVER_STORAGE', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) delete process.env[k];
 const store = await import('./store');
-const { purge, sweepExpired } = await import('./expire');
+const { deletable, purge, sweepExpired } = await import('./expire');
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 const has = (p: string) => existsSync(path.join(dir, p));
@@ -45,4 +45,19 @@ test('purge: 내 사진만 지우고, 다른 상세페이지가 쓰는 사진은
   await store.writeData('files/uploads/product/new.jpg', 'x');
   await purge(null, 'd3.json');
   assert.deepEqual(['drafts/d3.json', 'files/uploads/product/new.jpg', 'drafts/d2.json', 'files/uploads/product/shared.jpg'].filter(has), ['drafts/d2.json', 'files/uploads/product/shared.jpg']);
+});
+
+test('deletable: 오래된 순, 명부·설정·템플릿과 방금 손댄 것은 빠진다', () => {
+  const now = Date.parse('2026-12-10T00:00:00Z');
+  const f = (p: string, day: string) => ({ path: p, size: 1, updatedAt: `2026-12-${day}T00:00:00Z` });
+  const m = `members/${'a'.repeat(32)}`;
+  const files = [
+    f(`accounts/${'a'.repeat(32)}.json`, '01'), f('settings.json', '01'), f('templates/index.json', '01'), f('projects/solo.json', '01'),
+    f(`${m}/settings.json`, '01'), f(`${m}/assets.json`, '01'), f(`${m}/files/uploads/product/x.jpg`, '01'), f(`${m}/files/shortform/products/사과/product.json`, '01'),
+    f(`${m}/projects/p.json`, '05'), f(`${m}/files/shortform/output/사과.mp4`, '03'), f(`${m}/files/shortform/products/사과/uploads/c1.mp4`, '04'), f(`${m}/drafts/busy.json`, '10'),
+  ];
+  assert.deepEqual(deletable(files, [f('2026-12-02/a.jpg', '02')], true, now).map((i) => `${i.kind} ${i.path}`), [
+    'market 2026-12-02/a.jpg', 'clip files/shortform/output/사과.mp4', 'upload files/shortform/products/사과/uploads/c1.mp4', 'project projects/p.json',
+  ]);
+  assert.deepEqual(deletable(files, [], false, now).map((i) => i.path), ['projects/solo.json']);
 });
