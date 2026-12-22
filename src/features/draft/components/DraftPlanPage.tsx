@@ -22,7 +22,7 @@ import { designStyleOption } from '@/shared/lib/designStyles';
 import { DesignStylePanel } from './DesignStylePanel';
 import { DraftBackdrop, ProgressDialog, ProgressStep, useElapsed, type StepState } from './ProgressDialog';
 import SectionCard from './SectionCard';
-import { Modal, SaveStatus } from './ui';
+import { Modal, SaveButton, SaveStatus } from './ui';
 
 const MOTION_LABELS: Record<Exclude<HeroMotion, 'off'>, string> = { pan: '줌·이동', video: 'AI 영상' };
 
@@ -376,6 +376,7 @@ function PlanEditor({ draft, initialPlan }: { draft: DraftDto; initialPlan: Draf
             </span>
           </div>
           <SaveStatus saving={saving} savedAt={savedAt} />
+          <SaveButton onSave={flush} saving={saving} />
           <button
             type="button"
             data-tour="make"

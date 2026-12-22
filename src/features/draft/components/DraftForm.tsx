@@ -13,7 +13,7 @@ import { DRAFT_LIMITS, type DraftInput, type HeroMotion } from '@/shared/types/d
 import { draftApi, type DraftDto } from '../api';
 import { useAutosave, useDraftMutation } from '../hooks';
 import { PlanGuideModal } from './PlanGuideModal';
-import { ChoiceCard, Field, ImageUploader, inputClass, SaveStatus, Toggle } from './ui';
+import { ChoiceCard, Field, ImageUploader, inputClass, SaveButton, SaveStatus, Toggle } from './ui';
 
 const RECOMMENDED_SHOTS = ['전체 모습·옵션', '착용·사용 모습', '변형된 모습(펼침·조립 등)', '강조할 포인트'];
 
@@ -422,6 +422,7 @@ export default function DraftForm({ initialDraft, initialInput }: DraftFormProps
               </span>
             )}
           </div>
+          <SaveButton onSave={flush} saving={saving} disabled={!touched} />
           <button
             type="button"
             className="btn-primary shrink-0 px-4 sm:px-6"

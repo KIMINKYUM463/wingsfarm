@@ -64,8 +64,16 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         {children}
         <Toaster
           position="top-center"
+          visibleToasts={1} // 가운데 고정이라 여러 개면 겹쳐 보인다
           offset="calc(var(--header-h) + 2rem)"
-          toastOptions={{ unstyled: true }}
+          toastOptions={{
+            unstyled: true,
+            // toast.success·error를 바로 쓴 알림도 배경이 있게 (showToast는 자기 모양을 따로 그린다)
+            classNames: {
+              success: 'flex w-max max-w-[90vw] items-center gap-2 rounded-md bg-[#F2FFF2] px-3 py-2 text-sm text-[#00893A] shadow-lg',
+              error: 'flex w-max max-w-[90vw] items-center gap-2 rounded-md bg-[#FFF2F2] px-3 py-2 text-sm text-[#D13B3B] shadow-lg',
+            },
+          }}
         />
       </AuthProvider>
     </QueryClientProvider>

@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
 import { storageUrl, useUploadPaths } from '../hooks';
 import type { ImageType } from '@/features/detail-page/types';
 
@@ -183,6 +184,22 @@ export function ImageUploader({
 export { Modal } from '@/shared/ui/SimpleModal';
 
 /** 저장 상태 표시 */
+/** 임시저장 버튼 — 자동 저장을 기다리지 않고 바로 저장한다 */
+export function SaveButton({ onSave, disabled, saving }: { onSave: () => Promise<boolean>; disabled?: boolean; saving: boolean }) {
+  return (
+    <button
+      type="button"
+      className="btn-outline shrink-0 px-4"
+      disabled={disabled || saving}
+      onClick={async () => {
+        if (await onSave()) toast.success('임시저장했어요. ‘작성 중인 초안’에서 이어서 쓸 수 있어요.');
+      }}
+    >
+      {saving ? '저장 중…' : '💾 임시저장'}
+    </button>
+  );
+}
+
 export function SaveStatus({ saving, savedAt }: { saving: boolean; savedAt: Date | null }) {
   if (saving) return <span className="text-xs text-gray-400">저장 중…</span>;
   if (!savedAt) return <span className="text-xs text-gray-400">입력하는 대로 자동 저장돼요</span>;

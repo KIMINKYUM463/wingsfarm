@@ -51,38 +51,47 @@ export function useAutosave<T>(value: T | null, save: (value: T) => Promise<unkn
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const latest = useRef(value);
-  const lastSaved = useRef<string | null>(null);
+  // 처음부터 있던 값(서버에서 온 값)은 이미 저장된 것, 빈 화면에서 새로 쓴 값은 첫 입력부터 저장 대상
+  const [initial] = useState(() => (value === null ? '' : JSON.stringify(value)));
+  const lastSaved = useRef(initial);
+  const inflight = useRef<Promise<boolean> | null>(null);
   const saveRef = useRef(save);
 
   useEffect(() => {
     saveRef.current = save;
   });
 
-  const flush = useCallback(async () => {
+  /** 저장이 끝나면 true, 실패하면 false */
+  const flush = useCallback(async (): Promise<boolean> => {
     const current = latest.current;
-    if (current === null) return;
+    if (current === null) return true;
     const serialized = JSON.stringify(current);
-    if (serialized === lastSaved.current) return;
+    if (serialized === lastSaved.current) return inflight.current ?? true;
     lastSaved.current = serialized;
     setSaving(true);
-    try {
-      await saveRef.current(current);
-      setSavedAt(new Date());
-    } catch (err) {
-      lastSaved.current = ''; // null이면 다음 입력을 이미 저장된 것으로 여겨 빠뜨린다
-      toast.error(errorMessage(err));
-    } finally {
+    const run = (async () => {
+      try {
+        await saveRef.current(current);
+        setSavedAt(new Date());
+        return true;
+      } catch (err) {
+        lastSaved.current = '';
+        toast.error(errorMessage(err));
+        return false;
+      }
+    })();
+    inflight.current = run;
+    const ok = await run;
+    if (inflight.current === run) {
+      inflight.current = null;
       setSaving(false);
     }
+    return ok;
   }, []);
 
   useEffect(() => {
     latest.current = value;
     if (value === null) return;
-    if (lastSaved.current === null) {
-      lastSaved.current = JSON.stringify(value);
-      return;
-    }
     const timer = setTimeout(() => void flush(), delay);
     return () => clearTimeout(timer);
   }, [value, delay, flush]);

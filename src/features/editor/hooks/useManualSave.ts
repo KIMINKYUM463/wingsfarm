@@ -34,10 +34,14 @@ export const useManualSave = () => {
 
     // 저장 실행
     try {
-      await saveCallback();
+      await saveCallback(); // 바뀐 게 없으면 false를 주므로 결과는 상태로 본다
+      const { status } = useAutoSaveStore.getState();
+      if (status === 'saving') showToast.warn('저장하고 있어요. 곧 끝나요.');
+      else if (status === 'saved') showToast.success('임시저장했어요. 내 프로젝트에서 이어서 고칠 수 있어요.');
+      else showToast.warn('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     } catch (error) {
       console.error('[useManualSave] 저장 실패:', error);
-      showToast.warn('저장 기능을 사용할 수 없습니다');
+      showToast.warn('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
     }
   };
 

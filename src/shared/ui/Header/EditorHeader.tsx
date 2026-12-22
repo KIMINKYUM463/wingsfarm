@@ -101,7 +101,9 @@ export function EditorHeader({ productName = '' }: EditorHeaderProps) {
                 ? '변경사항 있음'
                 : saveStatus === 'saving'
                   ? '저장 중'
-                  : '저장 완료'
+                  : saveStatus === 'error'
+                    ? '저장 실패 · 눌러서 다시 저장'
+                    : '저장 완료 · 고치면 자동으로 저장돼요'
             }
             direction="bottom"
           >
@@ -114,6 +116,8 @@ export function EditorHeader({ productName = '' }: EditorHeaderProps) {
               icon={
                 saveStatus === 'pending' || saveStatus === 'saving' ? undefined : 'folder_check_2'
               }
+              text="임시저장"
+              textClassName="p whitespace-nowrap"
               className="btn-editor p-2.25 disabled:bg-transparent"
               onClick={handleSave}
               disabled={isDisabled || saveStatus === 'saving'}
@@ -124,20 +128,15 @@ export function EditorHeader({ productName = '' }: EditorHeaderProps) {
       </div>
 
       <div
-        className="@container"
-        style={{
-          position: 'absolute',
-          left: 'calc(var(--w-left-sidebar) + var(--tool-panel-w))',
-          width:
-            'min(28.125rem, calc(100vw - var(--w-left-sidebar) - var(--tool-panel-w) - 27rem))',
-        }}
+        // 남는 자리만큼만 차지한다 — 자리를 고정하면 버튼 글씨가 늘 때 겹친다
+        className="@container mx-3 min-w-0 max-w-[28.125rem] flex-1"
       >
         <Input
           ref={inputRef}
           placeholder="제목을 입력해주세요"
           defaultValue={productName}
           maxLength={100}
-          className="input-single hidden w-full @[12.5rem]:block"
+          className="input-single hidden w-full @[6rem]:block"
           onBlur={(e) => {
             const value = e.target.value.trim();
             e.target.value = value;

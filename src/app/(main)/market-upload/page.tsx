@@ -1,7 +1,7 @@
 "use client";
 
 import { errorMessage } from "@/lib/http";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -23,6 +23,9 @@ import {
 import { DetailPhotoPicker } from "@/components/market/DetailPhotoPicker";
 import { copyRich } from "@/lib/copyRich";
 import { downloadBlob } from "@/lib/file";
+import { usePostingGuard } from "@/components/marketing/studioUi";
+import { uid } from "@/lib/format";
+import { listMarketDrafts, removeMarketDraft, saveMarketDraft, type MarketDraft } from "@/lib/marketDraft";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
 
@@ -258,28 +261,80 @@ function CoupangNextSteps({ id }: { id: string }) {
   );
 }
 
+const EMPTY_FORM = {
+  name: "",
+  optionName: "",
+  weight: "",
+  count: 1,
+  cost: 0,
+  margin: 15,
+  fee: 10.8,
+  salePrice: 0,
+  discount: 30,
+  stock: 999,
+  origin: "국산",
+  taxFree: true,
+  deliveryFee: 0,
+  returnFee: 5000,
+  shipDays: 1,
+  tags: "",
+  phone: "",
+  coldFresh: false,
+};
+
+/** 임시저장하는 내용 — 이 화면에서 채운 것 전부 */
+type Work = {
+  f: typeof EMPTY_FORM;
+  coupangCat: Cat | null;
+  naverQ: string;
+  naverCat: Cat | null;
+  main: File[];
+  extra: File[];
+  detail: File[];
+  markets: { coupang: boolean; naver: boolean };
+  projectId: string;
+  titleIdeas: string[];
+};
+
+/** 임시저장한 상품 목록 */
+function DraftList({ drafts, current, disabled, onOpen, onRemove }: { drafts: MarketDraft<Work>[]; current: string; disabled: boolean; onOpen: (d: MarketDraft<Work>) => void; onRemove: (d: MarketDraft<Work>) => void }) {
+  if (!drafts.length) return null;
+  return (
+    <Card title={`💾 임시저장한 상품 ${drafts.length}개`} className="mb-5">
+      <ul className="max-h-60 divide-y divide-stone-100 overflow-y-auto">
+        {drafts.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-stone-800">
+                {d.data.f.name || "이름 없는 상품"} {d.uploaded && <Badge tone="good">마켓에 올림</Badge>}
+              </p>
+              <p className="text-xs text-stone-500">
+                {new Date(d.createdAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })} · 사진{" "}
+                {d.data.main.length + d.data.extra.length + d.data.detail.length}장
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              {d.id === current ? (
+                <span className="px-3 py-2 text-sm font-semibold text-emerald-700">작성 중</span>
+              ) : (
+                <Button variant="secondary" disabled={disabled} onClick={() => onOpen(d)}>
+                  이어서 쓰기
+                </Button>
+              )}
+              <Button variant="danger" disabled={disabled} onClick={() => onRemove(d)}>
+                삭제
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function MarketUploadPage() {
   const [st, setSt] = useState<Status | null>(null);
-  const [f, setF] = useState({
-    name: "",
-    optionName: "",
-    weight: "",
-    count: 1,
-    cost: 0,
-    margin: 15,
-    fee: 10.8,
-    salePrice: 0,
-    discount: 30,
-    stock: 999,
-    origin: "국산",
-    taxFree: true,
-    deliveryFee: 0,
-    returnFee: 5000,
-    shipDays: 1,
-    tags: "",
-    phone: "",
-    coldFresh: false,
-  });
+  const [f, setF] = useState(EMPTY_FORM);
   const [coupangCat, setCoupangCat] = useState<Cat | null>(null);
   const [naverQ, setNaverQ] = useState("");
   const [naverCats, setNaverCats] = useState<Cat[]>([]);
@@ -300,7 +355,72 @@ export default function MarketUploadPage() {
   >({});
   const [titleIdeas, setTitleIdeas] = useState<string[]>([]);
 
+  const work: Work = { f, coupangCat, naverQ, naverCat, main, extra, detail, markets, projectId, titleIdeas };
+  const [base, setBase] = useState(work); // 마지막으로 저장한(또는 처음) 상태
+  const [draftId, setDraftId] = useState("");
+  const [draftSavedAt, setDraftSavedAt] = useState(0);
+  const [drafts, setDrafts] = useState<MarketDraft<Work>[]>([]);
+  const dirty = (["f", "coupangCat", "naverCat", "main", "extra", "detail"] as const).some((k) => work[k] !== base[k]);
+  const preparing = Object.values(prep).includes("…");
+  usePostingGuard(dirty);
+
+  const refreshDrafts = () => listMarketDrafts<Work>().then(setDrafts);
+  const wasUploaded = drafts.some((d) => d.id === draftId && d.uploaded);
+  const saveDraft = async (uploaded = wasUploaded) => {
+    const id = draftId || uid();
+    try {
+      const saved = await saveMarketDraft(id, work, uploaded);
+      setDraftId(id);
+      setBase(work);
+      setDraftSavedAt(saved.createdAt);
+      await refreshDrafts();
+    } catch {
+      setErr("임시저장하지 못했어요. 이 브라우저의 저장 공간이 부족할 수 있으니, 필요 없는 임시저장을 지운 뒤 다시 눌러 주세요.");
+    }
+  };
+  const openDraft = (d: MarketDraft<Work>) => {
+    if (dirty && !confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 임시저장한 상품을 열까요?")) return;
+    const w = d.data;
+    setF(w.f);
+    setCoupangCat(w.coupangCat);
+    setNaverQ(w.naverQ);
+    setNaverCat(w.naverCat);
+    setNaverCats([]);
+    setMain(w.main);
+    setExtra(w.extra);
+    setDetail(w.detail);
+    setMarkets(w.markets);
+    setProjectId(w.projectId);
+    setTitleIdeas(w.titleIdeas);
+    setPrep({});
+    setResults([]);
+    setSaved(null);
+    setErr("");
+    setBase(w);
+    setDraftId(d.id);
+    setDraftSavedAt(d.createdAt);
+  };
+  const removeDraft = async (d: MarketDraft<Work>) => {
+    if (!confirm(`임시저장한 ‘${d.data.f.name || "이름 없는 상품"}’을(를) 삭제할까요? 되돌릴 수 없어요.`)) return;
+    await removeMarketDraft(d.id);
+    if (d.id === draftId) {
+      setDraftId("");
+      setDraftSavedAt(0);
+    }
+    await refreshDrafts();
+  };
+
+  // 저장하지 않고 다른 메뉴로 가면 자동으로 임시저장한다 (올리는 중이면 두 번 올리지 않게 남기지 않는다)
+  const leave = useRef<() => void>(() => {});
   useEffect(() => {
+    leave.current = () => {
+      if (dirty && busy !== "등록" && (f.name.trim() || main.length || detail.length)) void saveMarketDraft(draftId || uid(), work, wasUploaded).catch(() => {});
+    };
+  });
+  useEffect(() => () => leave.current(), []);
+
+  useEffect(() => {
+    void refreshDrafts().catch(() => {});
     const mark = (k: (typeof PREP_STEPS)[number], v: PrepState) =>
       setPrep((p) => ({ ...p, [k]: v }));
     const step = async (
@@ -483,6 +603,9 @@ export default function MarketUploadPage() {
       if (!done.some((x) => x.ok)) return;
       // 두 마켓에 올렸으면 상세페이지는 더 큰 쪽(스마트스토어용)을 저장한다
       const sent = { ...square, detail: targets.at(-1)!.detail };
+      // 임시저장해 둔 상품이면 올렸다고 표시한다
+      if (draftId) await saveDraft(wasUploaded || done.every((x) => x.ok));
+      else if (done.every((x) => x.ok)) setBase(work);
       setSentPhotos(sent);
       await savePhotos(sent);
       // 등록한 때부터 다시 3일 보관한다 (Supabase에 있을 때만 지워진다)
@@ -510,12 +633,34 @@ export default function MarketUploadPage() {
 
   if (!st) return <PageHeader title="마켓 상품 등록" />;
 
+  const saveButton = (
+    <Button variant="secondary" disabled={!!busy || preparing || !dirty} onClick={() => void saveDraft()}>
+      {!dirty && draftSavedAt ? `✓ 임시저장됨 ${new Date(draftSavedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" })}` : "💾 임시저장"}
+    </Button>
+  );
+
   return (
     <>
       <PageHeader
         title="마켓 상품 등록"
         description="상세페이지·썸네일·가격을 한 번 넣으면 쿠팡에는 임시저장, 스마트스토어에는 바로 등록돼요. 빨간 필수 표시는 고른 마켓의 상품등록 화면에서 꼭 넣어야 하는 항목과 같아요."
+        actions={
+          <>
+            {draftId && (
+              <Button
+                variant="ghost"
+                disabled={!!busy}
+                onClick={() => (!dirty || confirm("지금 쓰던 내용은 저장되지 않았어요. 버리고 새로 쓸까요?")) && openDraft({ id: "", kind: "marketDraft", createdAt: 0, uploaded: false, data: { f: EMPTY_FORM, coupangCat: null, naverQ: "", naverCat: null, main: [], extra: [], detail: [], markets, projectId: "", titleIdeas: [] } })}
+              >
+                ＋ 새 상품 쓰기
+              </Button>
+            )}
+            {saveButton}
+          </>
+        }
       />
+
+      <DraftList drafts={drafts} current={draftId} disabled={!!busy || preparing} onOpen={openDraft} onRemove={(d) => void removeDraft(d)} />
 
       <Card title="어디에 올릴까요?" className="mb-5">
         <div className="grid gap-2 sm:grid-cols-2">
@@ -940,6 +1085,10 @@ export default function MarketUploadPage() {
                 아직 비어 있는 <b>필수</b> 항목: {missing.join(", ")}
               </Notice>
             )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {saveButton}
+              <span className="text-xs text-stone-500">다 못 채워도 저장돼요. 이 브라우저에 보관하고, 마켓에는 보내지 않아요.</span>
+            </div>
             <Button
               className="mt-3 w-full"
               disabled={
@@ -951,7 +1100,7 @@ export default function MarketUploadPage() {
             >
               {busy === "등록"
                 ? "올리는 중… (1분 안팎)"
-                : markets.naver ? "🛒 선택한 마켓에 올리기" : "🛒 쿠팡에 임시저장하기"}
+                : markets.naver ? "🛒 선택한 마켓에 올리기" : "🛒 쿠팡에 올리기 (쿠팡 윙에 임시저장)"}
             </Button>
             {busy && busy !== "등록" && (
               <p className="mt-2 text-xs text-stone-500">{busy} 중…</p>
