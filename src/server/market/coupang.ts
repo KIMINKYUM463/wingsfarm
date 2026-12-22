@@ -81,8 +81,8 @@ export function noticesFor(meta: Meta, input: RegisterInput) {
   if (!cat) return [];
   return cat.noticeCategoryDetailNames.map((d) => {
     const n = d.noticeCategoryDetailName;
-    const content = /원산지|생산지/.test(n) ? input.origin : /품목|제품명|상품명/.test(n) ? input.name : /중량|용량|수량|크기/.test(n) ? [input.weight, input.count > 1 ? `${input.count}개` : ''].filter(Boolean).join(' / ') || '상세페이지 참조' : /전화|상담/.test(n) ? input.phone : '상세페이지 참조';
-    return { noticeCategoryName: cat.noticeCategoryName, noticeCategoryDetailName: n, content };
+    const content = /원산지|생산지/.test(n) ? input.origin : /^품목|제품명|상품명/.test(n) ? input.name : /중량|용량|수량|크기/.test(n) ? [input.weight, input.count > 1 ? `${input.count}개` : ''].filter(Boolean).join(' / ') || '상세페이지 참조' : /전화|상담/.test(n) ? input.phone : '상세페이지 참조';
+    return { noticeCategoryName: cat.noticeCategoryName, noticeCategoryDetailName: n, content: content.trim() || '상세페이지 참조' }; // 빈칸이면 쿠팡이 등록을 거절한다
   });
 }
 

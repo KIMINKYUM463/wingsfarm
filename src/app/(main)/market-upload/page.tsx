@@ -76,6 +76,7 @@ const NEED: Record<"coupang" | "naver", Need[]> = {
     "weight",
     "count",
     "origin",
+    "phone",
     "salePrice",
     "stock",
     "deliveryFee",
@@ -533,7 +534,7 @@ export default function MarketUploadPage() {
                 hint={
                   markets.naver
                     ? "스마트스토어 A/S·고객센터 번호로 들어가요"
-                    : undefined
+                    : "쿠팡 상품정보 고시의 소비자상담 전화로 들어가요"
                 }
               >
                 <TextInput
