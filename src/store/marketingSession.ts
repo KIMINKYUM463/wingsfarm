@@ -10,6 +10,7 @@ import type { MarketingFormat, MarketingResult } from "@/lib/marketingAi";
  * 새로고침하면 사라진다(결과는 보관함에 저장됨).
  */
 export interface MarketingSession {
+  threads: ThreadsPosting;
   open: MarketingFormat | null;
   note: string;
   pending: boolean;
@@ -23,6 +24,16 @@ export interface MarketingSession {
   run: number;
 }
 
+/** 쓰레드 올리기 진행 상태 — ids는 올라간 글 번호(순서대로), container는 게시 직전에 멈춘 글 */
+export interface ThreadsPosting {
+  busy: boolean;
+  error: string;
+  ids: string[];
+  container?: string;
+  url?: string;
+}
+const NO_THREADS: ThreadsPosting = { busy: false, error: "", ids: [] };
+
 export const useMarketingSession = create<MarketingSession>(() => ({
   open: null,
   note: "",
@@ -33,6 +44,7 @@ export const useMarketingSession = create<MarketingSession>(() => ({
   images: {},
   imageStatus: {},
   archiveId: null,
+  threads: NO_THREADS,
   run: 0,
 }));
 
@@ -41,4 +53,4 @@ export const getSession = useMarketingSession.getState;
 
 /** 결과·사진을 비우고 run을 올린다 */
 export const resetSessionResult = () =>
-  setSession((s) => ({ result: null, error: "", pending: false, images: {}, imageStatus: {}, archiveId: null, run: s.run + 1 }));
+  setSession((s) => ({ result: null, error: "", pending: false, images: {}, imageStatus: {}, archiveId: null, threads: NO_THREADS, run: s.run + 1 }));

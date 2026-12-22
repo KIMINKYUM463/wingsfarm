@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { shortformRoots } from '../shortform/paths.ts';
+import { threadsReady, threadsToken } from './threads.ts';
 
 export type Platform = 'youtube' | 'instagram' | 'tiktok';
 export const PLATFORMS: Platform[] = ['youtube', 'instagram', 'tiktok'];
@@ -33,6 +34,8 @@ export type QueueItem = {
 type Store = {
   youtube?: { refresh_token: string };
   tiktok?: { access_token: string; refresh_token: string; expires_at: number; open_id?: string };
+  /** from: 설정에 넣은 토큰의 지문 — 바뀌면 새로 받는다 */
+  threads?: { from: string; token: string; at: number; tried?: number };
   oauthState?: Record<string, number>;
   queue: QueueItem[];
 };
@@ -40,7 +43,7 @@ type Store = {
 const socialFile = () => path.join(dataDir(), 'social.json');
 const IG_GRAPH = 'https://graph.facebook.com/v23.0';
 
-function load(): Store {
+export function load(): Store {
   try {
     return { queue: [], ...JSON.parse(readFileSync(socialFile(), 'utf8')) };
   } catch {
@@ -51,7 +54,7 @@ function save(s: Store) {
   mkdirSync(dataDir(), { recursive: true });
   writeFileSync(socialFile(), JSON.stringify(s, null, 2));
 }
-function update(fn: (s: Store) => void) {
+export function update(fn: (s: Store) => void) {
   const s = load();
   fn(s);
   save(s);
@@ -114,7 +117,7 @@ function consumeState(st: string | null) {
   if (!ok) throw new Error('로그인 요청이 오래됐거나 올바르지 않아요. 연결을 처음부터 다시 눌러 주세요');
 }
 
-async function json(res: Response, what: string) {
+export async function json(res: Response, what: string) {
   const d = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = d?.error?.message || d?.error_description || d?.error?.code || d?.error || res.statusText;
@@ -232,7 +235,7 @@ async function tiktokToken() {
 }
 
 /* ---------- 업로드 ---------- */
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clip = (s: string, n: number) => [...s].slice(0, n).join('');
 
 async function uploadYoutube(item: QueueItem, file: string, publishAt?: string) {
@@ -452,7 +455,11 @@ export async function runQueue() {
 
 export function startPublishRunner() {
   if (run.timer) return;
-  const tick = () => void (membersOn() ? forEachMember(runQueue) : runQueue()).catch((err) => console.error('[SNS 업로드 예약]', err));
+  const each = async () => {
+    if (threadsReady()) await threadsToken().catch((err) => console.error('[쓰레드 토큰]', err instanceof Error ? err.message : err));
+    await runQueue();
+  };
+  const tick = () => void (membersOn() ? forEachMember(each) : each()).catch((err) => console.error('[SNS 업로드 예약]', err));
   run.timer = setInterval(tick, 60_000);
   tick();
 }

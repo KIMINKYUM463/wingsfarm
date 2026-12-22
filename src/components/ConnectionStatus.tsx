@@ -18,6 +18,8 @@ const FIELD: Record<string, [string, string]> = {
   ],
   NAVER_COMMERCE_CLIENT_ID: ["애플리케이션 ID", "키 붙여넣기"],
   NAVER_COMMERCE_CLIENT_SECRET: ["애플리케이션 시크릿", "키 붙여넣기"],
+  THREADS_ACCESS_TOKEN: ["액세스 토큰", "토큰 붙여넣기"],
+  THREADS_APP_SECRET: ["Threads 앱 시크릿 코드", "키 붙여넣기"],
   NAVER_AD_CUSTOMER_ID: ["고객 ID (CUSTOMER_ID)", "숫자"],
 };
 
@@ -102,6 +104,11 @@ const SECTIONS: { title: string; fold?: boolean; items: Item[] }[] = [
         key: "instagram",
         label: "인스타그램 릴스",
         uses: "완성 영상 → 릴스 자동 게시",
+      },
+      {
+        key: "threads",
+        label: "쓰레드",
+        uses: "쓰레드 글 → 바로 올리기\n60일마다 만료되는 토큰은 자동으로 늘려요",
       },
       { key: "tiktok", label: "틱톡", uses: "완성 영상 → 틱톡 자동 게시" },
     ],

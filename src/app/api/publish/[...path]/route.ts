@@ -12,6 +12,7 @@ import {
   youtubeAuthUrl,
   youtubeFinish,
 } from '@/server/social/publish';
+import { threadsMe, threadsPost, ThreadsPostError } from '@/server/social/threads';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -65,6 +66,11 @@ export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publ
       });
       return NextResponse.json({ items });
     }
+    if (p === 'threads/me') return NextResponse.json(await threadsMe());
+    if (p === 'threads/post') {
+      const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+      return NextResponse.json(await threadsPost({ text: str(body.text) ?? '', replyTo: str(body.replyTo), topic: str(body.topic), container: str(body.container) }));
+    }
     if (p === 'cancel') {
       cancel(String(body.id));
       return NextResponse.json({ ok: true });
@@ -78,6 +84,7 @@ export const POST = withMember(async (req: Request, ctx: RouteContext<'/api/publ
       return NextResponse.json({ ok: true });
     }
   } catch (e) {
+    if (e instanceof ThreadsPostError) return NextResponse.json({ error: e.message, container: e.container || undefined }, { status: 400 });
     return fail(e);
   }
   return fail('없는 API예요', 404);

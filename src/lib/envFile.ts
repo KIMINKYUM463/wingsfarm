@@ -13,6 +13,7 @@ export const ENV_GROUPS = {
   youtubeUpload: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
   instagram: ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_USER_ID"],
   tiktok: ["TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REDIRECT_URI"],
+  threads: ["THREADS_ACCESS_TOKEN", "THREADS_APP_SECRET"],
   replicate: ["REPLICATE_API_TOKEN"],
   gemini: ["GEMINI_API_KEY"],
   youtubeSearch: ["YOUTUBE_API_KEY"],

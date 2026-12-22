@@ -3,7 +3,10 @@
 import { useState } from "react";
 import { Button, CopyButton } from "@/components/ui";
 import type { MarketingResult } from "@/lib/marketingAi";
+import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
+import { setSession, useMarketingSession } from "@/store/marketingSession";
 import { Hashtags, TipList } from "./studioUi";
+import { ThreadsPublish } from "./ThreadsPublish";
 
 type Of<F extends MarketingResult["format"]> = Extract<MarketingResult, { format: F }>;
 export type ImageStatus = "pending" | "done" | "error";
@@ -100,8 +103,14 @@ function ShortsStudio({ data }: { data: Of<"shorts"> }) {
 }
 
 function ThreadsStudio({ data }: { data: Of<"threads"> }) {
+  const { busy, ids, container } = useMarketingSession((s) => s.threads);
+  const edit = (i: number, text: string) => {
+    const posts = data.posts.map((p, j) => (j === i ? { ...p, text } : p));
+    setSession({ result: { ...data, posts, fullCopy: posts.map((p) => p.text).join("\n\n---\n\n") } });
+  };
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <ThreadsPublish data={data} />
       <div className="rounded-2xl border border-stone-800 bg-[#0a0a0a] p-4 text-white">
         <p className="text-[length:calc(11px*var(--font-scale,1))] text-emerald-400/80">Threads · opener</p>
         <p className="mt-2 text-lg font-bold leading-snug">{data.hook}</p>
@@ -114,12 +123,21 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
             {i < data.posts.length - 1 && <span className="absolute top-full left-8 h-3 w-px bg-stone-200" aria-hidden />}
             <div className="mb-2 flex items-center gap-2">
               <span className="grid size-8 place-items-center rounded-full bg-linear-to-br from-stone-800 to-emerald-800 text-xs font-bold text-white">{i + 1}</span>
-              <span className="text-xs text-stone-400">포스트</span>
+              <span className={`text-xs ${threadsLength(p.text) > THREADS_MAX ? "font-bold text-rose-600" : "text-stone-400"}`}>
+                {i < ids.length ? "✓ 올림" : `${threadsLength(p.text)}/${THREADS_MAX}자`}
+              </span>
               <span className="ml-auto">
                 <CopyButton text={p.text} />
               </span>
             </div>
-            <p className="whitespace-pre-wrap text-[length:calc(15px*var(--font-scale,1))] leading-relaxed text-stone-800">{p.text}</p>
+            <textarea
+              aria-label={`${i + 1}번 글`}
+              value={p.text}
+              // 이미 올렸거나 쓰레드에 넘긴 글은 고쳐도 반영되지 않으므로 잠근다
+              readOnly={busy || i < ids.length || (i === ids.length && Boolean(container))}
+              onChange={(e) => edit(i, e.target.value)}
+              className="field-sizing-content w-full resize-none rounded-lg bg-transparent text-[length:calc(15px*var(--font-scale,1))] leading-relaxed text-stone-800 outline-none focus:bg-stone-50 read-only:text-stone-500"
+            />
           </article>
         ))}
       </div>

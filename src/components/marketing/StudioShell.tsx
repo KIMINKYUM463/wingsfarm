@@ -63,7 +63,7 @@ export function StudioShell({
               `${meta.icon} ${meta.title} 제작하기`
             )}
           </button>
-          {!canGenerate && <p className="mt-2 text-center text-[length:calc(11px*var(--font-scale,1))] text-stone-400">상품명을 입력하면 제작할 수 있어요</p>}
+          {!canGenerate && !result && <p className="mt-2 text-center text-[length:calc(11px*var(--font-scale,1))] text-stone-400">상품명을 입력하면 제작할 수 있어요</p>}
         </div>
       </aside>
       <section className="max-h-[min(72vh,760px)] overflow-y-auto bg-[#faf8f6] p-5">

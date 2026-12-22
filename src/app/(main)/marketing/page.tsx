@@ -78,7 +78,7 @@ export default function MarketingPage() {
   const product = useAppStore((s) => s.workingProduct);
   const setProduct = useAppStore((s) => s.setWorkingProduct);
   // 작업 상태는 페이지 밖 저장소에 둔다 — 다른 메뉴로 갔다 와도 생성이 이어진다
-  const { open, note, pending, error, result, productImage, images, imageStatus } = useMarketingSession();
+  const { open, note, pending, error, result, productImage, images, imageStatus, threads } = useMarketingSession();
   const setOpen = (open: MarketingFormat | null) => setSession({ open });
   const setNote = (note: string) => setSession({ note });
   const setError = (error: string) => setSession({ error });
@@ -324,7 +324,7 @@ export default function MarketingPage() {
       <MarketingHub product={product} setProduct={setProduct} inSeason={inSeason} onPick={openStudio} />
 
       {open && (
-        <StudioModal format={open} onClose={closeStudio} busy={pending || Object.values(imageStatus).includes("pending")}>
+        <StudioModal format={open} onClose={closeStudio} busy={pending || threads.busy || Object.values(imageStatus).includes("pending")}>
           <StudioShell
             format={open}
             input={inputByFormat[open]}
@@ -332,7 +332,7 @@ export default function MarketingPage() {
             pending={pending}
             error={error}
             onGenerate={generate}
-            canGenerate={!!product.trim()}
+            canGenerate={!!product.trim() && !threads.busy}
             media={{ productImage, images, status: imageStatus, onRetry: retryImage }}
             imagePlan={imagePlan}
           />
