@@ -19,6 +19,7 @@ import {
   priceFor,
   type MarketResult,
 } from "@/lib/market";
+import { DetailPhotoPicker } from "@/components/market/DetailPhotoPicker";
 import { takeMarketHandoff } from "@/lib/marketHandoff";
 import type { ThumbnailPlan } from "@/lib/thumbnailAi";
 
@@ -629,6 +630,10 @@ export default function MarketUploadPage() {
                 multiple
                 files={extra}
                 onChange={setExtra}
+              />
+              <DetailPhotoPicker
+                room={9 - extra.length}
+                onPick={(files) => setExtra((x) => [...x, ...files].slice(0, 9))}
               />
               <ImagePick
                 required={need("detail")}

@@ -57,6 +57,7 @@ import {
   listProjects,
   patchProject,
   restoreProject,
+  listProjectPhotos,
   saveThumbnail,
 } from './projects';
 import { chatEdit } from './chat';
@@ -88,6 +89,7 @@ const ROUTES: [Method, string, RouteHandler][] = [
   ['GET', 'projects/:id', ({ params }) => getProjectDetail(params.id)],
   ['PATCH', 'projects/:id', async ({ params, body }) => patchProject(params.id, await body())],
   ['DELETE', 'projects/:id', ({ params, query }) => deleteProject(params.id, query.get('permanent') === 'true')],
+  ['GET', 'projects/:id/photos', ({ params }) => listProjectPhotos(params.id)],
   ['POST', 'projects/:id/restore', ({ params }) => restoreProject(params.id)],
   ['POST', 'projects/:id/duplicate', async ({ params }) => created(duplicateProject(params.id))],
   ['GET', 'projects/:id/versions', ({ params }) => listVersions(params.id)],

@@ -8,7 +8,7 @@ import type { DraftPalette } from '@/shared/types/draft';
 import type { HeroMotionInfo } from '@/shared/types/heroMotion';
 import type { DesignStyleId } from '@/shared/lib/designStyles';
 import { normalizePalette, paletteFromToneId, unifyTreePalette, type PaletteNode } from '@/shared/lib/palette';
-import { resolveAssetUrls } from './assets';
+import { listPhotoUrls, resolveAssetUrls } from './assets';
 import { findCategory } from './catalog/categories';
 import { asNode, cloneWithNewIds, collectAssetIds, normalizeSellerFrame, type FrameNode } from './frames/tree';
 import { badRequest, notFound } from './http';
@@ -147,6 +147,14 @@ export async function buildTemplateFrame(
 
 export const frameAssetUrls = (frames: ProjectFrame[]) =>
   resolveAssetUrls(collectAssetIds(frames.filter((f) => f.status === 'active').map((f) => asNode(f.frameData))));
+
+/** GET /projects/{id}/photos — 이 페이지를 만들 때 올린 사진 + 페이지에 들어간 사진(템플릿 그림·장식 제외) */
+export async function listProjectPhotos(id: string) {
+  const project = await getProject(id);
+  const used = collectAssetIds(project.frames.filter((f) => f.status === 'active').map((f) => asNode(f.frameData)));
+  const uploaded = project.productImagePaths.filter((p) => /\.(jpe?g|png|webp)$/i.test(p)).map(publicUrl);
+  return { urls: [...new Set([...uploaded, ...(await listPhotoUrls(used))])] };
+}
 
 /** POST /projects — 상품명·카테고리로 초안 프로젝트 생성 (짧은: 구성별 1개, 긴·더 긴: 본문 구성을 여러 개) */
 export async function createProject(body: { productName?: string; categoryId?: string; length?: unknown }) {

@@ -80,7 +80,7 @@ npm run lint
 ## 저장 위치
 - 설정·상품·체크리스트: 브라우저 localStorage (설정에서 JSON 백업)
 - AI 결과 보관함: 브라우저 IndexedDB (최근 200건 유지, JSON 백업에는 포함되지 않음)
-- 상세페이지 프로젝트·템플릿·업로드 사진·Gemini 키·Figma 토큰: 서버 폴더 `.data/detail-page` (git 제외, `LEVER_DATA_DIR`로 변경) — Supabase 키가 있으면 Supabase Storage 버킷
+- 상세페이지 프로젝트·템플릿·업로드 사진·Gemini 키·Figma 토큰: 서버 폴더 `.data/detail-page` (git 제외, `LEVER_DATA_DIR`로 변경) — Vercel·회원 웹사이트에서는 Supabase 키가 있으면 Supabase Storage 버킷 (내 PC에서도 버킷을 쓰려면 `LEVER_STORAGE=supabase`)
 
 ## 상세페이지 Figma 템플릿 불러오기
 1. Figma → Settings → Security → Personal access tokens 에서 토큰 발급 (File content: Read)

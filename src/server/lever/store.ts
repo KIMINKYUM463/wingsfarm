@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ApiError } from './http';
-import { memberKey, memberPrefix } from '@/server/member/context';
+import { memberKey, memberPrefix, membersOn } from '@/server/member/context';
 import { createSupabaseStorage, supabaseConfig, type SupabaseStorage } from './supabaseStorage';
 
 /**
  * 상세페이지(레버페이지) 저장소
  *
  * - SUPABASE_URL·SUPABASE_SERVICE_ROLE_KEY가 있으면 Supabase Storage 버킷에 저장한다 (Vercel 배포용).
+ *   내 PC에서 혼자 쓸 때는 LEVER_STORAGE=supabase일 때만 버킷을 쓴다.
  * - 없으면 `.data/detail-page` 폴더에 JSON·이미지 파일로 저장한다 (내 PC 전용).
  *   Vercel 서버는 디스크에 쓸 수 없으므로 Vercel에서는 Supabase가 필수다.
  * - 같은 파일을 동시에 고치면 마지막 쓰기만 남으므로 파일별 잠금(withLock)으로 직렬화한다.
@@ -112,7 +113,9 @@ const localBackend: Backend = {
 let supabase: SupabaseStorage | null | undefined;
 const getSupabase = () => {
   if (supabase === undefined) {
-    const config = supabaseConfig();
+    // PC에서 혼자 쓸 때는 키를 쿠팡 이미지 올릴 곳으로만 쓴다 — 넣는 순간 PC에 있던 상세페이지가 안 보이는 일을 막는다
+    const useBucket = Boolean(process.env.VERCEL) || membersOn() || process.env.LEVER_STORAGE === 'supabase';
+    const config = useBucket ? supabaseConfig() : null;
     supabase = config ? createSupabaseStorage(config) : null;
   }
   return supabase;

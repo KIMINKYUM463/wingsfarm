@@ -169,6 +169,11 @@ export async function findAssetRecord(assetId: string) {
   return (await readAll()).find((a) => a.id === assetId) ?? null;
 }
 
+/** 내가 올렸거나 AI로 만든 사진만 (템플릿 이미지·그래픽 요소·GIF 제외) */
+export async function listPhotoUrls(assetIds: Set<string>) {
+  return (await readAll()).filter((a) => assetIds.has(a.id) && /\.(jpe?g|png|webp)$/i.test(a.path)).map(assetUrl);
+}
+
 /** assetId 목록 → URL 맵 (업로드·AI 이미지, 템플릿 이미지, 그래픽 요소 모두 처리) */
 export async function resolveAssetUrls(assetIds: Iterable<string>) {
   const records = new Map((await readAll()).map((a) => [a.id, a]));
