@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type ChangeEvent } from "react";
 import type { Sku, Supplier } from "@/types";
+import { AdminDoor } from "@/components/AdminDoor";
 import { Badge, Button, Card, CommitNumber, EmptyState, Field, Modal, NumberInput, PageHeader, Table } from "@/components/ui";
 import { SkuForm, createEmptySku } from "@/components/SkuForm";
 import { SupplierForm } from "@/components/SupplierForm";
@@ -46,7 +47,10 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="설정" description="수수료·기본 비용·공급처·상품을 관리합니다. 모든 계산 화면에 즉시 반영됩니다." />
+      <div className="relative">
+        <PageHeader title="설정" description="수수료·기본 비용·공급처·상품을 관리합니다. 모든 계산 화면에 즉시 반영됩니다." />
+        <AdminDoor />
+      </div>
       {notice && (
         <div className="mb-4 flex items-center justify-between rounded-lg bg-sky-50 p-3 text-sm text-sky-800">
           {notice}

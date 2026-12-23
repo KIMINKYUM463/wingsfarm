@@ -19,6 +19,8 @@ export interface Account {
   keys?: string;
   /** 관리자 확인 표시. ADMIN_PASSWORD를 바꾸거나 지우면 저절로 무효가 된다 */
   admin?: string;
+  /** 관리자 비밀번호를 틀린 시각들 */
+  adminWrong?: number[];
 }
 
 export class AccountError extends Error {}
@@ -105,12 +107,14 @@ export async function saveMemberKeys(patch: Record<string, string>) {
 }
 
 /* ---------- 관리자 (회사 키를 쓰는 계정) ---------- */
-/** 짧은 비밀번호는 알아맞히기 쉬워서 없는 것으로 본다 */
 const adminPassword = () => {
   const p = process.env.ADMIN_PASSWORD?.trim() ?? '';
-  return p.length >= 10 ? p : '';
+  return p.length >= 4 ? p : '';
 };
-export const adminReady = () => Boolean(adminPassword());
+/** 이보다 짧으면 알아맞히기 쉬우므로, 처음 켠 계정 하나만 관리자가 될 수 있다 */
+const LONG_ENOUGH = 10;
+const MAX_WRONG = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const adminTag = (id: string, password: string) => createHmac('sha256', deriveKey('admin')).update(`${id}|${password}`).digest();
 
 export function isAdminAccount(a: Account): boolean {
@@ -119,14 +123,36 @@ export function isAdminAccount(a: Account): boolean {
   return Boolean(password) && tag.length === 32 && timingSafeEqual(tag, adminTag(a.id, password));
 }
 
-/** 관리자 비밀번호가 맞으면 관리자로 표시한다. null이면 일반 회원으로 되돌린다 */
+/** 짧은 비밀번호의 자리를 맡는다. 비밀번호마다 한 자리라 번호를 바꾸면 새로 정해진다 */
+async function claimAdmin(id: string, password: string): Promise<boolean> {
+  const file = `admin/${adminTag('owner', password).toString('hex')}.json`;
+  const claim = () => createData(file, JSON.stringify({ id }));
+  return runAsSystem(async () => {
+    if (await claim()) return true;
+    const owner = (await readJson<{ id?: string } | null>(file, null))?.id;
+    if (owner === id) return true;
+    if (owner && (await readJson<Account | null>(fileOf(owner), null))) return false;
+    await removeTree(file); // 탈퇴한 계정이 맡고 있던 자리
+    return claim();
+  });
+}
+
+/** 관리자 비밀번호가 맞으면 관리자로 표시한다. null이면 일반 회원으로 되돌린다. 하루에 5번 틀리면 그 계정은 하루 동안 잠긴다 */
 export async function setAdmin(id: string, password: string | null): Promise<boolean> {
   if (password === null) {
     await patchAccount(id, ({ admin: _old, ...rest }) => rest);
     return true;
   }
   const right = adminPassword();
-  if (!right || !timingSafeEqual(adminTag(id, password.trim().slice(0, 200)), adminTag(id, right))) return false;
+  const ok = Boolean(right) && timingSafeEqual(adminTag(id, password.trim().slice(0, 200)), adminTag(id, right));
+  // 맞았는지 알려 주기 전에 시도부터 기록한다 (동시에 여러 번 넣어도 셈에서 빠지지 않게)
+  await patchAccount(id, (a) => {
+    const wrong = (a.adminWrong ?? []).filter((t) => Date.now() - t < DAY_MS);
+    if (wrong.length >= MAX_WRONG) throw new AccountError('여러 번 틀려서 잠겼어요. 하루 뒤에 다시 해 주세요.');
+    return { ...a, adminWrong: ok ? [] : [...wrong, Date.now()] };
+  });
+  if (!ok) return false;
+  if (right.length < LONG_ENOUGH && !(await claimAdmin(id, right))) throw new AccountError('이미 다른 계정이 관리자로 쓰고 있어요.');
   await patchAccount(id, (a) => ({ ...a, admin: adminTag(id, right).toString('hex') }));
   return true;
 }

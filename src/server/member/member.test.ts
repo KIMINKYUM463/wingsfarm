@@ -96,25 +96,47 @@ test('회원 키는 env()로만 읽고, 모든 키가 화면에 있다', async (
 });
 
 test('관리자 모드: 비밀번호를 아는 계정만 켜지고, 비밀번호를 바꾸면 풀린다', async () => {
-  const again = async () => (await acc.listAccounts()).find((x) => x.id === b.id)!;
-  const key = async () => acc.asAccount(await again(), () => ctx.env('OPENAI_API_KEY'));
-  await acc.asAccount(b, () => acc.saveMemberKeys({ OPENAI_API_KEY: '' }));
+  const again = async (id = b.id) => (await acc.listAccounts()).find((x) => x.id === id)!;
+  const key = async (id = b.id) => acc.asAccount(await again(id), () => ctx.env('OPENAI_API_KEY'));
+  for (const who of [a, b]) await acc.asAccount(who, () => acc.saveMemberKeys({ OPENAI_API_KEY: '' }));
   delete process.env.ADMIN_PASSWORD;
   assert.equal(await acc.setAdmin(b.id, ''), false);
-  process.env.ADMIN_PASSWORD = 'short';
-  assert.equal(await acc.setAdmin(b.id, 'short'), false);
   process.env.ADMIN_PASSWORD = 'company admin 1';
   assert.equal(await acc.setAdmin(b.id, 'company admin 2'), false);
   assert.equal(await key(), undefined);
   assert.equal(await acc.setAdmin(b.id, 'company admin 1'), true);
+  assert.equal(await acc.setAdmin(a.id, 'company admin 1'), true); // 긴 비밀번호는 여러 계정이 쓸 수 있다
   assert.equal(await key(), 'owner-key');
   // 표시를 다른 회원에게 옮겨 붙여도 통하지 않는다
   assert.equal(acc.isAdminAccount({ ...a, admin: (await again()).admin }), false);
   process.env.ADMIN_PASSWORD = 'company admin 3';
   assert.equal(await key(), undefined);
-  process.env.ADMIN_PASSWORD = 'company admin 1';
-  await acc.setAdmin(b.id, null);
-  assert.equal(await key(), undefined);
+});
+
+test('관리자 모드: 짧은 번호는 처음 켠 계정 하나만, 5번 틀리면 잠긴다', async () => {
+  const again = async (id: string) => (await acc.listAccounts()).find((x) => x.id === id)!;
+  const c = await acc.signUp('pin-c@example.com', PW);
+  const d = await acc.signUp('pin-d@example.com', PW);
+  process.env.ADMIN_PASSWORD = '7777';
+  assert.equal(await acc.setAdmin(c.id, '7777'), true);
+  await assert.rejects(acc.setAdmin(d.id, '7777'), /이미 다른 계정/);
+  assert.equal(acc.isAdminAccount(await again(d.id)), false);
+  // 껐다가 다시 켜는 것은 그 계정만 된다
+  await acc.setAdmin(c.id, null);
+  assert.equal(acc.isAdminAccount(await again(c.id)), false);
+  await assert.rejects(acc.setAdmin(d.id, '7777'), /이미 다른 계정/);
+  assert.equal(await acc.setAdmin(c.id, '7777'), true);
+  // 그 계정이 탈퇴하면 자리가 빈다
+  await acc.deleteAccount(c.id);
+  assert.equal(await acc.setAdmin(d.id, '7777'), true);
+  // 5번 틀리면 맞는 번호를 넣어도 하루 동안 안 된다
+  const e = await acc.signUp('pin-e@example.com', PW);
+  process.env.ADMIN_PASSWORD = '8888';
+  const tries = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => acc.setAdmin(e.id, `000${i}`)));
+  assert.equal(tries.filter((t) => t.status === 'fulfilled').length, 5);
+  await assert.rejects(acc.setAdmin(e.id, '8888'), /잠겼어요/);
+  await acc.deleteAccount(d.id);
+  await acc.deleteAccount(e.id);
   delete process.env.ADMIN_PASSWORD;
 });
 

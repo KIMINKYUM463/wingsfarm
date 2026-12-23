@@ -228,7 +228,6 @@ export function ApiKeys() {
               />
             ))}
           </ul>
-          {health.adminReady && !health.admin && <AdminForm onDone={() => void reload()} />}
           {health.editable && !health.members && (
             <p className="mt-3 text-xs text-stone-500">
               입력한 키는 이 PC의 <code className="rounded bg-stone-100 px-1">.env.local</code>에 저장되고 바로 적용돼요.
@@ -276,39 +275,6 @@ function ExportForm({ onDone }: { onDone: () => void }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-/** 관리자 비밀번호를 아는 계정만 회사 키를 쓴다 */
-function AdminForm({ onDone }: { onDone: () => void }) {
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await post("/api/account/admin", { password });
-      onDone();
-    } catch (err) {
-      setError(errorMessage(err, "켜지 못했어요."));
-      setBusy(false);
-    }
-  };
-  return (
-    <details className="mt-6 text-sm">
-      <summary className="cursor-pointer font-medium text-stone-600">회사 관리자인가요?</summary>
-      <form onSubmit={submit} className="mt-3 max-w-md space-y-3">
-        <Field label="관리자 비밀번호" hint="켜면 이 계정은 회사 키로 모든 기능을 쓸 수 있어요.">
-          <TextInput type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        {error && <p role="alert" className="text-rose-600">{error}</p>}
-        <Button type="submit" disabled={busy || !password.trim()}>
-          {busy ? "확인 중…" : "관리자 모드 켜기"}
-        </Button>
-      </form>
-    </details>
   );
 }
 

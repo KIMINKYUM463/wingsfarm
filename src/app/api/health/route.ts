@@ -1,4 +1,4 @@
-import { adminReady, saveMemberKeys } from "@/server/member/accounts";
+import { saveMemberKeys } from "@/server/member/accounts";
 import { env, isAdmin, keysEditable, membersOn, ownEnv, sharedReady } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
 import { saveGeminiApiKey } from "@/server/lever/settings";
@@ -22,9 +22,8 @@ export type HealthResponse = Record<GroupKey, boolean> & {
   hints: Record<string, string>;
   /** 서버가 무료로 같이 쓰게 해 주는 묶음 — 사용자는 안 넣어도 된다 */
   shared: GroupKey[];
-  /** 관리자 모드가 켜진 계정인지, 켤 수 있는 서버인지 */
+  /** 관리자 모드가 켜진 계정인지 */
   admin: boolean;
-  adminReady: boolean;
   /** 관리자가 지금 회사 키로 쓰고 있는 묶음 */
   company: GroupKey[];
 };
@@ -45,7 +44,7 @@ export const GET = withMember(() => {
       if (value) hints[k] = hint(value);
     }
   const company = isAdmin() ? (Object.keys(ENV_GROUPS) as GroupKey[]).filter((g) => status[g] && !own(ENV_GROUPS[g])) : [];
-  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, shared: sharedReady(), admin: isAdmin(), adminReady: membersOn() && adminReady(), company, members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
+  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, shared: sharedReady(), admin: isAdmin(), company, members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
   return Response.json(body);
 });
 
