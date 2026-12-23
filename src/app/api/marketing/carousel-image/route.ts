@@ -19,6 +19,8 @@ const RequestSchema = z.object({
   headline: z.string().max(120).default(""),
   imagePrompt: z.string().min(8).max(2000),
   artDirection: z.string().max(400).default(""),
+  /** card = 카드뉴스 사진 칸, blog = 블로그 본문 */
+  use: z.enum(["card", "blog"]).default("blog"),
 });
 
 export const POST = withMember(async (request: Request) => {
@@ -30,17 +32,19 @@ export const POST = withMember(async (request: Request) => {
   const parsed = RequestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return errorResponse("상품명과 이미지 프롬프트가 필요합니다.", 400);
 
-  const { product, slideNumber, headline, imagePrompt, artDirection, image } = parsed.data;
+  const { product, slideNumber, headline, imagePrompt, artDirection, image, use } = parsed.data;
   const reference = image ? parseDataUrl(image) : null;
   if (image && !reference) return errorResponse("이미지 형식이 올바르지 않습니다.", 400);
 
   const prompt = [
-    `Korean farm produce marketing photo for blog or carousel.`,
+    use === "card" ? "Photo for one page of a Korean Instagram card-news set about farm produce." : "Korean farm produce marketing photo for blog.",
     `Product: ${product}`,
     headline ? `Context: ${headline}` : "",
     artDirection ? `Art direction: ${artDirection}` : "",
     imagePrompt,
-    "Composition suitable for a blog article or Instagram (landscape or square ok).",
+    use === "card"
+      ? "One clear scene filling the whole square frame, main subject large and centered, top and bottom edges may be cropped. True-to-life color and texture, natural daylight, honest everyday look, no studio gloss."
+      : "Composition suitable for a blog article (landscape or square ok).",
     "Photorealistic food photography. No watermarks, no logos, no readable text overlays.",
     reference ? "Keep the product appearance consistent with the reference photo." : "",
   ]

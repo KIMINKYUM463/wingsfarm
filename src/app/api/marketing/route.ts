@@ -23,9 +23,12 @@ import {
   buildMarketingPrompt,
   withRealCharCounts,
   type AdsResult,
+  type CarouselDraft,
+  type CarouselMood,
   type MarketingFormat,
   type MarketingRequestBody,
 } from "@/lib/marketingAi";
+import { finalizeCarousel } from "@/lib/cardNews";
 import { toDateKey } from "@/lib/format";
 import { OPENAI_MODEL, errorResponse, missingKeyResponse, openaiClient, openaiErrorResponse } from "@/lib/server/openai";
 
@@ -120,7 +123,12 @@ export const POST = withMember(async (request: Request) => {
 
     const parsed = response.output_parsed;
     if (!parsed) return errorResponse("AI가 콘텐츠를 만들지 못했습니다. 다시 시도해 주세요.", 502);
-    const content = body.format === "ads" ? withRealCharCounts(parsed as AdsResult) : parsed;
+    const content =
+      body.format === "ads"
+        ? withRealCharCounts(parsed as AdsResult)
+        : body.format === "carousel"
+          ? finalizeCarousel(parsed as CarouselDraft, body.carousel!.mood as CarouselMood)
+          : parsed;
     return Response.json({ format: body.format, ...content });
   } catch (err) {
     return openaiErrorResponse(err, "marketing", "마케팅 콘텐츠 생성 중 오류가 발생했습니다.");

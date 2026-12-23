@@ -7,7 +7,7 @@ import { PostError, usePostingGuard } from "./studioUi";
 const CAPTION_MAX = 2200;
 const TAG_MAX = 30;
 
-async function publish(cards: string[], caption: string, ai: boolean) {
+async function publish(count: number, render: () => Promise<string[]>, caption: string, ai: boolean) {
   const { run } = getSession();
   const set = (patch: Partial<Posting>) => getSession().run === run && setSession((s) => ({ posting: { ...s.posting, ...patch } }));
   const call = async (path: string, body: BodyInit) => {
@@ -19,7 +19,8 @@ async function publish(cards: string[], caption: string, ai: boolean) {
   set({ busy: true, error: "" });
   try {
     const { username } = await call("me", "{}");
-    if (!window.confirm(`@${username} 인스타 계정에 카드뉴스 ${cards.length}장을 공개로 올릴까요?`)) return;
+    if (!window.confirm(`@${username} 인스타 계정에 카드뉴스 ${count}장을 공개로 올릴까요?`)) return;
+    const cards = await render();
     const form = new FormData();
     for (const [i, card] of cards.entries()) form.append("image", await (await fetch(card)).blob(), `${i + 1}.jpg`);
     form.set("caption", caption);
@@ -34,11 +35,21 @@ async function publish(cards: string[], caption: string, ai: boolean) {
   }
 }
 
-/** cards: 완성된 카드 그림 (아직 그리는 중이면 null이 섞여 있다) */
-export function CarouselPublish({ cards, caption, ai, missing }: { cards: (string | null)[]; caption: string; ai: boolean; missing: number }) {
+interface Props {
+  count: number;
+  /** 화면에 보이는 카드를 인스타 규격(1080×1350 JPG) 그림으로 만든다 */
+  render: () => Promise<string[]>;
+  caption: string;
+  ai: boolean;
+  /** 사진이 없는 장 수 */
+  missing: number;
+  /** 사진을 만드는 중 */
+  waiting: boolean;
+}
+
+export function CarouselPublish({ count, render, caption, ai, missing, waiting }: Props) {
   const { busy, error, done, url } = useMarketingSession((s) => s.posting);
   usePostingGuard(busy);
-  const ready = cards.filter((c) => c !== null);
   const length = [...caption].length;
   const tags = (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
   const problem = length > CAPTION_MAX ? `글이 ${CAPTION_MAX}자를 넘었어요 (${length}자).` : tags > TAG_MAX ? `해시태그는 ${TAG_MAX}개까지예요 (${tags}개).` : "";
@@ -57,8 +68,13 @@ export function CarouselPublish({ cards, caption, ai, missing }: { cards: (strin
             </>
           ) : (
             <>
-              아래 카드 {cards.length}장이 보이는 그대로 올라가요.
-              {missing > 0 && (
+              아래 카드 {count}장이 보이는 그대로 올라가요.
+              {waiting ? (
+                <>
+                  <br />
+                  사진을 다 만들면 올릴 수 있어요.
+                </>
+              ) : missing > 0 && (
                 <>
                   <br />
                   사진 자리 {missing}장은 아직 비어 있어 글만 들어가요.
@@ -74,7 +90,7 @@ export function CarouselPublish({ cards, caption, ai, missing }: { cards: (strin
             </a>
           )}
           {!done.length && (
-            <Button disabled={busy || Boolean(problem) || ready.length !== cards.length} onClick={() => void publish(ready, caption, ai)}>
+            <Button disabled={busy || Boolean(problem) || waiting} onClick={() => void publish(count, render, caption, ai)}>
               {busy ? "올리는 중…" : "인스타에 바로 올리기"}
             </Button>
           )}

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button, CopyButton } from "@/components/ui";
+import { cardBlob, cardDataUrl, drawCard, type CardPhoto } from "@/lib/cardNews";
 import { copyRich } from "@/lib/copyRich";
-import { renderCard, type CardInput } from "@/lib/carouselImage";
+import { downloadBlob } from "@/lib/file";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
 import { setSession, useMarketingSession } from "@/store/marketingSession";
@@ -164,118 +165,125 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
   );
 }
 
-/** 1장(표지)은 따로 만든 이미지가 없으면 업로드한 상품 사진을 쓴다 */
-const slideImage = (media: ContentImages, n: number) => media.images[n] || (n === 1 ? media.productImage : "");
+/** 카드에 넣을 사진. 표지는 따로 만든 사진이 없으면 올린 상품 사진을 쓴다 */
+export function cardPhoto({ images, productImage }: ContentImages, number: number): CardPhoto | null {
+  if (images[number]) return { src: images[number], ai: true };
+  return number === 1 && productImage ? { src: productImage, ai: false } : null;
+}
 
-export const cardInputs = (data: Of<"carousel">, media: Pick<ContentImages, "images" | "productImage">): CardInput[] =>
-  data.slides.map((s) => ({ number: s.number, total: data.slides.length, headline: s.headline, body: s.body, image: slideImage(media as ContentImages, s.number) }));
-
-/** 카드 그림. 글·사진이 바뀐 장만 다시 그린다 */
-function useCards(inputs: CardInput[]) {
-  const [cards, setCards] = useState<Record<string, string>>({});
-  const keys = inputs.map((c) => JSON.stringify(c));
-  const all = keys.join("\n");
+function CardCanvas({ data, index, media }: { data: Of<"carousel">; index: number; media: ContentImages }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const slide = data.slides[index];
+  const photo = cardPhoto(media, slide.number);
+  const src = photo?.src ?? "";
+  const ai = photo?.ai ?? false;
   useEffect(() => {
-    let live = true;
-    const timer = setTimeout(async () => {
-      const drawn: Record<string, string> = {};
-      for (const key of all.split("\n")) drawn[key] = cardsRef.current[key] ?? (await renderCard(JSON.parse(key)));
-      if (live) setCards((cardsRef.current = drawn));
-    }, 200);
+    let stale = false;
+    // 글을 고치는 동안 한 글자마다 모든 장을 다시 그리지 않게 잠깐 기다린다
+    const timer = setTimeout(() => ref.current && void drawCard(ref.current, data, index, src ? { src, ai } : null, () => stale), 120);
     return () => {
-      live = false;
+      stale = true;
       clearTimeout(timer);
     };
-  }, [all]);
-  const cardsRef = useRef(cards);
-  return keys.map((k) => cards[k] ?? null);
+  }, [data, index, src, ai]);
+  return <canvas ref={ref} role="img" aria-label={[slide.headline, ...slide.lines].join(" ")} className="block aspect-[4/5] w-full bg-stone-200" />;
 }
 
 function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentImages }) {
-  const { productImage, images, status, onRetry } = media;
+  const { status, onRetry } = media;
+  const [picked, setPicked] = useState(0);
+  const index = Math.min(picked, data.slides.length - 1);
+  const slide = data.slides[index];
+  const photo = cardPhoto(media, slide.number);
+  const pending = status[slide.number] === "pending";
   const { busy, done } = useMarketingSession((s) => s.posting);
-  const [index, setIndex] = useState(0);
-  const at = Math.min(index, data.slides.length - 1);
-  const slide = data.slides[at];
-  const cards = useCards(cardInputs(data, media));
-  // 다시 그리는 동안 깜빡이지 않게 앞 그림을 보여 준다
-  const [last, setLast] = useState<{ at: number; src: string } | null>(null);
-  const card = cards[at];
-  if (card && (last?.src !== card || last.at !== at)) setLast({ at, src: card });
-  const shown = card ?? (last?.at === at ? last.src : null);
-
-  const wantsImage = (s: { number: number; showImage?: boolean }) => Boolean(s.showImage) || (s.number === 1 && Boolean(productImage));
   const locked = busy || done.length > 0;
-  const patch = (next: Partial<Of<"carousel">>) => setSession({ result: { ...data, ...next } });
-  const edit = (field: "headline" | "body", text: string) => patch({ slides: data.slides.map((s, i) => (i === at ? { ...s, [field]: text } : s)) });
+  const photos = data.slides.map((s) => cardPhoto(media, s.number));
   const caption = hashtagText(data.caption, data.hashtags);
+  const patch = (next: Partial<Of<"carousel">>) => setSession({ result: { ...data, ...next } });
+  const edit = (next: Partial<typeof slide>) => patch({ slides: data.slides.map((s, i) => (i === index ? { ...s, ...next } : s)) });
   const field = "field-sizing-content w-full resize-none rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm leading-relaxed text-stone-800 outline-none focus:border-violet-300 read-only:bg-stone-50 read-only:text-stone-500";
 
   return (
     <div className="space-y-5">
       <CarouselPublish
-        cards={cards}
+        count={data.slides.length}
+        render={() => Promise.all(data.slides.map((_, i) => cardDataUrl(data, i, photos[i])))}
         caption={caption}
-        ai={data.slides.some((s) => Boolean(images[s.number]))}
-        missing={data.slides.filter((s) => wantsImage(s) && !slideImage(media, s.number)).length}
+        ai={photos.some((p) => p?.ai)}
+        missing={photos.filter((p) => !p).length}
+        waiting={data.slides.some((s) => status[s.number] === "pending")}
       />
 
-      <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.5rem] bg-violet-950 shadow-2xl ring-1 ring-black/10">
-        {shown && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={shown} alt={`${slide.number}장 완성 카드`} className="h-full w-full" />
+      <div className="mx-auto w-full max-w-sm">
+        <div className="relative overflow-hidden rounded-lg shadow-xl ring-1 ring-black/10">
+          <CardCanvas data={data} index={index} media={media} />
+          {(pending || (!photo && status[slide.number] === "error")) && (
+            <p className="absolute top-3 right-3 rounded-md bg-black/70 px-2.5 py-1 text-xs font-medium text-white">
+              {pending ? "사진 만드는 중…" : "사진을 만들지 못했어요"}
+            </p>
+          )}
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <Button variant="ghost" aria-label="이전 장" disabled={index === 0} onClick={() => setPicked(index - 1)}>
+            ←
+          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {(!photo || photo.ai) && (
+              <Button variant="ghost" disabled={pending} onClick={() => onRetry(slide.number)}>
+                {photo ? "사진 다시 만들기" : "사진 만들기"}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              disabled={pending}
+              onClick={async () => downloadBlob(await cardBlob(data, index, photo), `카드뉴스-${String(slide.number).padStart(2, "0")}.png`)}
+            >
+              이 장 저장
+            </Button>
+          </div>
+          <Button variant="ghost" aria-label="다음 장" disabled={index >= data.slides.length - 1} onClick={() => setPicked(index + 1)}>
+            →
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {data.slides.map((s, i) => (
+          <button
+            key={s.number}
+            type="button"
+            aria-label={`${s.number}장 보기`}
+            aria-pressed={i === index}
+            onClick={() => setPicked(i)}
+            className={`overflow-hidden rounded-md ring-2 transition ${i === index ? "ring-violet-600" : "ring-transparent hover:ring-violet-200"}`}
+          >
+            <CardCanvas data={data} index={i} media={media} />
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3 rounded-2xl bg-stone-50 p-4">
+        <p className="text-sm font-bold text-stone-900">{slide.number}장 글 고치기</p>
+        {(slide.kind === "cover" || slide.kind === "tip") && (
+          <textarea aria-label="작은 제목" placeholder="작은 제목" readOnly={locked} value={slide.badge} onChange={(e) => edit({ badge: e.target.value })} className={field} />
+        )}
+        <textarea aria-label="제목" readOnly={locked} value={slide.headline} onChange={(e) => edit({ headline: e.target.value })} className={`${field} font-bold`} />
+        {slide.kind !== "cover" && (
+          <textarea aria-label="내용" readOnly={locked} value={slide.lines.join("\n")} onChange={(e) => edit({ lines: e.target.value.split("\n") })} className={field} />
+        )}
+        {slide.kind === "summary" && (
+          <textarea aria-label="마지막 한마디" readOnly={locked} value={data.closingCta} onChange={(e) => patch({ closingCta: e.target.value })} className={field} />
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-3">
-        <Button variant="ghost" aria-label="앞 장" disabled={at === 0} onClick={() => setIndex(at - 1)}>
-          ←
-        </Button>
-        <div className="flex gap-1.5">
-          {data.slides.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={`${i + 1}장`}
-              onClick={() => setIndex(i)}
-              className={`h-2 rounded-full transition ${i === at ? "w-8 bg-violet-600" : "w-2 bg-stone-300"}`}
-            />
-          ))}
-        </div>
-        <Button variant="ghost" aria-label="다음 장" disabled={at >= data.slides.length - 1} onClick={() => setIndex(at + 1)}>
-          →
-        </Button>
-      </div>
-
-      <div className="mx-auto max-w-lg space-y-3 rounded-2xl bg-stone-50 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-stone-800">{slide.number}장 고치기</p>
-          {wantsImage(slide) &&
-            !slideImage(media, slide.number) &&
-            (status[slide.number] === "pending" ? (
-              <span className="text-xs text-stone-500">사진 만드는 중…</span>
-            ) : (
-              <button type="button" className="text-xs font-semibold text-violet-700 underline" onClick={() => onRetry(slide.number)}>
-                {status[slide.number] === "error" ? "사진 만들기 실패 — 다시 만들기" : "이 장 사진 만들기 (요금)"}
-              </button>
-            ))}
-        </div>
-        <textarea aria-label="제목" readOnly={locked} value={slide.headline} onChange={(e) => edit("headline", e.target.value)} className={`${field} font-bold`} />
-        <textarea aria-label="내용" readOnly={locked} value={slide.body} onChange={(e) => edit("body", e.target.value)} className={field} />
-        <p className="text-xs leading-relaxed text-stone-400">
-          디자인 메모 · {slide.visual}
-          <br />
-          {slide.colorNote}
-        </p>
-      </div>
-
-      <div className="mx-auto max-w-lg space-y-2 rounded-2xl bg-stone-50 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-bold text-stone-800">함께 올릴 글</p>
+      <div className="rounded-2xl border border-stone-200 bg-white p-4">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-bold text-stone-900">올릴 글</p>
           <CopyButton text={caption} />
         </div>
-        <textarea aria-label="함께 올릴 글" readOnly={locked} value={data.caption} onChange={(e) => patch({ caption: e.target.value })} className={field} />
-        <p className="text-xs leading-relaxed text-stone-500">{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
+        <textarea aria-label="올릴 글" readOnly={locked} value={data.caption} onChange={(e) => patch({ caption: e.target.value })} className={`${field} mt-2`} />
+        <p className="mt-3 text-sm text-violet-700">{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
       </div>
       <TipList tips={data.tips} />
     </div>
