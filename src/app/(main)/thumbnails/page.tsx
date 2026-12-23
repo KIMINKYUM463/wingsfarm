@@ -394,7 +394,7 @@ export default function ThumbnailsPage() {
               </p>
             )}
             {finished.length > 0 && (
-              <Button className="w-full py-3" variant={remaining.length ? "secondary" : "primary"} onClick={() => void downloadAll()}>
+              <Button className="w-full py-3" onClick={() => void downloadAll()}>
                 ⬇ 전체 다운로드 ({finished.length}장)
               </Button>
             )}
