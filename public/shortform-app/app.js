@@ -415,6 +415,12 @@ async function renderMake() {
   $("#app").innerHTML = `
     <h1>${isClone() ? "레퍼런스 구조 그대로 만들기" : "영상 제작"}</h1>
     <p class="lead">${isClone() ? "레퍼런스에서 장면이 바뀔 때마다 캡처·초수를 재 둔 구조를 그대로 씁니다. 상품명만 넣으면 그 초수·순서에 맞춰 내 상품 영상이 나와요." : "템플릿 고르기 → 상품명 입력 → AI 문구 초안 확인 → 영상 만들기."} 문구는 초안이니 사실과 다른 부분은 꼭 고쳐 주세요.</p>
+    <div class="panel" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;padding:12px 16px">
+      <b>프로젝트</b>
+      <select id="proj-sel" style="width:auto;max-width:240px"><option value="">저장한 프로젝트 불러오기…</option></select>
+      <input type="text" id="proj-name" value="${esc(M.projectName || "")}" placeholder="프로젝트 이름" maxlength="60" style="width:220px">
+      <span class="muted" id="proj-msg" style="flex-basis:100%">입력하면 자동 저장돼요. 마지막 저장 후 7일이 지나면 지워져요.</span>
+    </div>
     <div class="make">
       <div class="steps">
         <section class="panel step">
@@ -861,7 +867,7 @@ function bindMake() {
   if (ps) ps.onchange = () => {
     const p = S.boot.products.find((x) => x.folder === ps.value);
     // 다른 상품으로 바꾸면 이전 상품의 문구·결과·대화는 비운다
-    M.job = null; M.chat = []; M.drafted = false;
+    M.job = null; M.chat = []; M.drafted = false; M.projectId = null; M.projectName = "";
     M.fields = isClone() ? {} : {};
     if (!p) { M.info = null; M.product = freshMake().product; renderMake(); return; }
     M.info = p;
@@ -880,6 +886,7 @@ function bindMake() {
   $("#p-cat").onchange = (e) => { M.product.category = e.target.value; };
   $("#save-prod").onclick = saveProduct;
   bindTraits();
+  bindProjects();
   bindAssetUpload();
   $("#draft").onclick = makeDraft;
   document.querySelectorAll(".mode").forEach((el) => el.addEventListener("click", () => {
@@ -1014,6 +1021,95 @@ function loadPhoto(file) {
   img.src = url;
 }
 
+/* ---------- 프로젝트: 작성 중인 작업 저장·불러오기 ---------- */
+// scene(미리보기 장면)은 타이머가 계속 바꾸므로 담지 않는다
+const PROJECT_KEYS = ["tpl", "ref", "mode", "product", "fields", "drafted", "via", "opts", "chat", "job"];
+
+function projectState() {
+  const M = S.make;
+  const state = JSON.parse(JSON.stringify(Object.fromEntries(PROJECT_KEYS.map((k) => [k, M[k]]))));
+  state.product.photoData = null; // 올리기 전 사진은 크기 때문에 담지 않는다. "상품 저장"한 사진은 folder 로 이어진다
+  state.folder = M.info ? M.info.folder : "";
+  return state;
+}
+const projectSig = () => JSON.stringify([S.make.projectName || "", projectState()]);
+
+function openProject(p) {
+  const M = Object.assign(freshMake(), JSON.parse(JSON.stringify(p.state)));
+  M.info = S.boot.products.find((x) => x.folder === p.state.folder) || null;
+  M.projectId = p.id; M.projectName = p.name;
+  S.make = M;
+  const hash = `#/make?tpl=${encodeURIComponent(M.tpl || "")}&ref=${encodeURIComponent(M.ref || "")}`;
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+/* 화면의 프로젝트 줄만 다시 그린다. 전체를 다시 그리면 입력 중인 칸의 커서가 튄다 */
+function drawProjects() {
+  const M = S.make, sel = $("#proj-sel");
+  if (!sel) return;
+  const left = (p) => Math.max(1, Math.ceil((Date.parse(p.updated_at) + 7 * 864e5 - Date.now()) / 864e5));
+  const list = S.projects || [];
+  if (document.activeElement !== sel) {
+    sel.innerHTML = `<option value="">저장한 프로젝트 불러오기… (${list.length})</option>` +
+      list.map((p) => `<option value="${esc(p.id)}" ${p.id === M.projectId ? "selected" : ""}>${esc(p.name)} · ${left(p)}일 남음</option>`).join("");
+  }
+}
+
+/* 저장은 한 번에 하나씩. manual 이 아니면 바뀐 게 있을 때만 */
+let projectQueue = Promise.resolve();
+function saveProject({ manual = false } = {}) {
+  const M = S.make;
+  projectQueue = projectQueue.then(async () => {
+    if (M !== S.make) return;
+    const typed = (M.projectName || "").trim(), title = typed || M.product.name.trim();
+    if (!title) { if (manual) toast("프로젝트 이름이나 상품명을 입력해 주세요", true); return; }
+    const sig = projectSig();
+    if (!manual && sig === M.savedSig) return;
+    try {
+      const saved = await api("/api/project_save", { id: M.projectId, name: title, state: projectState() });
+      M.projectId = saved.id; M.savedSig = sig;
+      S.projects = await api("/api/projects");
+      drawProjects();
+      const msg = $("#proj-msg");
+      if (msg) msg.textContent = `${manual ? "저장했어요" : "자동 저장했어요"} · ${new Date().toLocaleTimeString("ko-KR")} · 마지막 저장 후 7일이 지나면 지워져요.`;
+      if (manual) toast(M.product.photoData ? "저장했어요. 올린 사진은 \"상품 저장\"을 눌러야 남아요" : "프로젝트를 저장했어요");
+    } catch (e) {
+      const msg = $("#proj-msg");
+      if (msg) msg.textContent = `저장하지 못했어요: ${e.message}`;
+      if (manual) toast(e.message, true);
+    }
+  });
+  return projectQueue;
+}
+function autoSave() { if (S.boot && S.make.savedSig !== undefined) saveProject(); }
+setInterval(autoSave, 3000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autoSave(); });
+
+function bindProjects() {
+  const M = S.make, sel = $("#proj-sel"), name = $("#proj-name");
+  // 화면을 연 것만으로는 저장하지 않는다. 여기서부터 바뀐 것만 자동 저장
+  if (M.savedSig === undefined) M.savedSig = projectSig();
+  drawProjects();
+  if (!S.projects) api("/api/projects").then((list) => { S.projects = list; drawProjects(); }).catch(() => toast("저장한 프로젝트를 불러오지 못했어요", true));
+  sel.onchange = async () => {
+    const id = sel.value;
+    sel.blur();
+    await saveProject(); // 지금 작업을 저장하고 옮겨 간다
+    const p = (S.projects || []).find((x) => x.id === id);
+    if (p) openProject(p);
+  };
+  name.oninput = () => { M.projectName = name.value; };
+  // 단계마다 저장 버튼 하나씩(상품 단계는 "상품 저장"이 대신한다). 어느 것을 눌러도 작업 전체가 저장된다
+  document.querySelectorAll(".steps > section.step").forEach((step) => {
+    if (step.querySelector("#save-prod")) return;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:flex-end;margin-top:14px";
+    row.innerHTML = `<button type="button" class="btn small step-save">저장</button>`;
+    row.firstChild.onclick = () => saveProject({ manual: true });
+    step.appendChild(row);
+  });
+}
+
 /* 추천 특징: 누르면 메모에 한 줄 넣고, 다시 누르면 뺀다. 자동으로 넣지 않는다. */
 function bindTraits() {
   const M = S.make, btn = $("#trait-btn"), box = $("#trait-chips"), msg = $("#trait-msg");
@@ -1063,7 +1159,8 @@ async function saveProduct() {
     M.product.category = M.info.category || M.product.category;
     S.boot.products = await api("/api/products");
     toast("상품을 저장했어요");
-    renderMake();
+    await renderMake();
+    saveProject();
   } catch (e) {
     toast(e.message, true); btn.disabled = false; btn.textContent = "상품 저장";
   }

@@ -10,6 +10,7 @@ import { findAutoPhoto, type AutoPhotoSource } from '@/server/shortform/autoPhot
 const ROOT = 'files/shortform';
 const PRODUCTS = `${ROOT}/products`;
 const JOBS_FILE = `${ROOT}/jobs.json`;
+const PROJECTS_FILE = `${ROOT}/projects.json`;
 const OUTPUT = `${ROOT}/output`;
 
 export type SfProduct = {
@@ -208,6 +209,39 @@ export async function saveOutputCard(fileName: string, data: Buffer) {
   const rel = outputPath(fileName);
   await saveFile(rel, data);
   return publicUrl(rel);
+}
+
+/** 작성 중인 영상 작업. state 는 화면이 그대로 되살리는 값이라 서버는 내용을 해석하지 않는다 */
+export type SfProject = { id: string; name: string; updated_at: string; state: Record<string, unknown> };
+
+const MAX_PROJECTS = 100;
+/** 마지막으로 저장한 뒤 이 기간이 지나면 지운다 (저장 공간 확보) */
+const PROJECT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const alive = (p: SfProject) => Date.now() - Date.parse(p.updated_at) < PROJECT_TTL_MS;
+
+export async function listProjects(): Promise<SfProject[]> {
+  const all = await readJson<SfProject[]>(PROJECTS_FILE, []);
+  if (all.every(alive)) return all;
+  return updateJson<SfProject[], SfProject[]>(PROJECTS_FILE, [], (now) => now.filter(alive), (now) => now);
+}
+
+export async function saveProject(input: Record<string, unknown>): Promise<SfProject> {
+  const name = String(input.name ?? '').trim().slice(0, 60);
+  if (!name) throw new Error('프로젝트 이름을 입력해 주세요');
+  const state = input.state as Record<string, unknown> | undefined;
+  if (!state || typeof state !== 'object') throw new Error('저장할 내용이 없어요');
+  if (JSON.stringify(state).length > 200_000) throw new Error('저장할 내용이 너무 커요');
+  const project: SfProject = {
+    id: String(input.id || '') || `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    updated_at: new Date().toISOString(),
+    state,
+  };
+  return updateJson<SfProject[], SfProject>(PROJECTS_FILE, [], (all) => {
+    const rest = all.filter((p) => p.id !== project.id && alive(p));
+    if (rest.length >= MAX_PROJECTS) throw new Error(`프로젝트는 ${MAX_PROJECTS}개까지예요. 안 쓰는 것을 지워 주세요`);
+    return [project, ...rest];
+  }, () => project);
 }
 
 export { writeData, OUTPUT };

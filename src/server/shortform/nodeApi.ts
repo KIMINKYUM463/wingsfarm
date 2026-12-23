@@ -18,6 +18,8 @@ import {
   getJob,
   hideJob,
   listJobs,
+  listProjects,
+  saveProject,
   listWebProducts,
   readWebProduct,
   saveJob,
@@ -283,6 +285,12 @@ export async function handleShortformNode(
 
       case 'products':
         return { ok: true, result: await attachAssetsToProducts(await mergedProducts()) };
+
+      case 'projects':
+        return { ok: true, result: await listProjects() };
+
+      case 'project_save':
+        return { ok: true, result: await saveProject(params) };
 
       case 'traits': {
         const name = String(params.name || '').trim().slice(0, 40);
