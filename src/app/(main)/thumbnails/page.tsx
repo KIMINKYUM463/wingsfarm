@@ -388,9 +388,9 @@ export default function ThumbnailsPage() {
             )}
             {plan && remaining.length > 0 && (
               <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">
-                ⏳ <b>이미지 생성은 시간이 좀 걸려요.</b>
-                <br />한 장에 약 2분, 5장씩 동시에 만들어요.
-                <br />끝날 때까지 이 화면을 그대로 두세요.
+                ⏳ <b>이미지를 만드는 데 시간이 좀 걸려요.</b>
+                <br />한 장에 2분 정도 걸리고, 한 번에 5장씩 만들어요.
+                <br />다 만들 때까지 이 화면을 닫지 마세요.
               </p>
             )}
             {finished.length > 0 && (
