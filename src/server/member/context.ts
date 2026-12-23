@@ -14,18 +14,27 @@ interface MemberContext {
   keys: Record<string, string>;
   /** 관리자 비밀번호로 확인한 계정 — 안 넣은 키는 회사(서버) 키를 쓴다 */
   admin?: boolean;
+  /** 회원별 폴더 대신 맨 위 폴더를 쓴다 (비밀번호 로그인 방식의 관리자 — 예전에 함께 쓰던 자료를 이어 본다) */
+  root?: boolean;
 }
 
 // 라우트·러너가 서로 다른 번들로 묶여도 같은 저장소를 보게 한다
 const g = globalThis as typeof globalThis & { __wingsfarmMember?: AsyncLocalStorage<MemberContext> };
 const als = (g.__wingsfarmMember ??= new AsyncLocalStorage<MemberContext>());
 
-export const membersOn = () => process.env.MEMBERS === '1';
+/**
+ * 비밀번호 로그인 방식: 배포 사이트에 저장소(Supabase)와 사이트 비밀번호(APP_PASSWORD)가 있으면 켜진다. MEMBERS=0이면 끈다.
+ * 가입 없이 사이트 비밀번호로 들어오면 그 브라우저만의 자리가 생기고(자기 키·자기 자료), 관리자 비밀번호로 들어오면 회사 키를 쓴다.
+ */
+export const passwordLogin = () =>
+  Boolean(process.env.VERCEL) && !process.env.MEMBERS?.trim() && ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'APP_PASSWORD'].every((k) => process.env[k]?.trim());
+
+export const membersOn = () => process.env.MEMBERS === '1' || passwordLogin();
 
 /** '내 API 키' 화면에서 키를 바꿀 수 있는지 — 배포 서버에서는 남이 못 바꾸게 막고, 회원 웹사이트와 내 PC 개발 서버만 허용한다 */
 export const keysEditable = () => membersOn() || (process.env.NODE_ENV === 'development' && !process.env.VERCEL);
 
-export const runAsMember = <T>(id: string, keys: Record<string, string>, fn: () => T, admin = false): T => als.run({ id, keys, admin }, fn);
+export const runAsMember = <T>(id: string, keys: Record<string, string>, fn: () => T, admin = false, root = false): T => als.run({ id, keys, admin, root }, fn);
 export const runAsSystem = <T>(fn: () => T): T => als.run({ id: null, keys: {} }, fn);
 
 /** 키를 새로 저장한 요청이 바로 새 키를 보게 */
@@ -78,7 +87,7 @@ export function memberPrefix(): string {
   if (!membersOn()) return '';
   const ctx = als.getStore();
   if (!ctx) throw new Error('회원 정보 없이 저장소를 열 수 없어요.');
-  return ctx.id === null ? '' : `members/${ctx.id}`;
+  return ctx.id === null || ctx.root ? '' : `members/${ctx.id}`;
 }
 
 /** 메모리에 기억해 두는 값의 회원별 열쇠 — 회원을 모르면 오류 */

@@ -153,7 +153,10 @@ export function ApiKeys() {
           )}
           {health.members && (
             <p className="mb-5 text-sm leading-relaxed text-stone-600">
-              내 키는 암호화해서 저장하고 다른 회원은 볼 수 없어요. 쿠팡·스마트스토어 키를 발급할 때는{" "}
+              {health.passwordLogin && !health.admin
+                ? "넣은 키는 암호화해서 저장하고 지금 이 브라우저에서만 쓰여요. 다른 기기에서도 쓰려면 [메모장으로 저장]한 파일을 그 기기에서 불러오세요."
+                : "내 키는 암호화해서 저장하고 다른 회원은 볼 수 없어요."}{" "}
+              쿠팡·스마트스토어 키를 발급할 때는{" "}
               {health.serverIp ? (
                 <>
                   서버 IP <b className="font-mono text-stone-800">{health.serverIp}</b>를 등록하세요.
@@ -169,9 +172,11 @@ export function ApiKeys() {
               <p>
                 <b>관리자 모드가 켜져 있어요.</b> 키를 넣지 않아도 회사 키로 모든 기능을 쓸 수 있어요.
               </p>
-              <Button variant="secondary" onClick={() => void leaveAdmin()}>
-                관리자 모드 끄기
-              </Button>
+              {!health.passwordLogin && (
+                <Button variant="secondary" onClick={() => void leaveAdmin()}>
+                  관리자 모드 끄기
+                </Button>
+              )}
             </div>
           )}
 

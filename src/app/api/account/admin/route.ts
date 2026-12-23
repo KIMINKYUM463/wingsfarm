@@ -1,13 +1,13 @@
 import { clientIp, tooMany } from "@/lib/server/rateLimit";
 import { AccountError, setAdmin } from "@/server/member/accounts";
-import { membersOn } from "@/server/member/context";
+import { membersOn, passwordLogin } from "@/server/member/context";
 import { currentAccount } from "@/server/member/request";
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
 
 /** { password } → 이 계정을 관리자로 (회사 키 전부 사용), { off: true } → 일반 회원으로 */
 export async function POST(req: Request) {
-  if (!membersOn()) return fail("회원 방식을 켠 뒤에 쓸 수 있어요.", 404);
+  if (!membersOn() || passwordLogin()) return fail("회원 방식을 켠 뒤에 쓸 수 있어요.", 404);
   const me = await currentAccount();
   if (!me) return fail("로그인이 필요합니다.", 401);
   const body = ((await req.json().catch(() => null)) ?? {}) as { password?: unknown; off?: unknown };

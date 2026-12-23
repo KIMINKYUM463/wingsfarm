@@ -1,5 +1,5 @@
 import { saveMemberKeys } from "@/server/member/accounts";
-import { env, isAdmin, keysEditable, membersOn, ownEnv, sharedReady } from "@/server/member/context";
+import { env, isAdmin, keysEditable, membersOn, ownEnv, passwordLogin, sharedReady } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
 import { saveGeminiApiKey } from "@/server/lever/settings";
 import { readFile, writeFile } from "node:fs/promises";
@@ -16,6 +16,8 @@ export type HealthResponse = Record<GroupKey, boolean> & {
   editable: boolean;
   /** 회원 웹사이트: 키가 회원별로 저장된다 */
   members: boolean;
+  /** 가입 없이 비밀번호로만 들어오는 방식 */
+  passwordLogin: boolean;
   /** 쿠팡·네이버에 등록할 서버 공인 IP (운영자가 SERVER_IP로 알려 준 경우) */
   serverIp?: string;
   /** 넣은 키를 알아볼 끝 4자리 (고칠 수 있는 사람에게만) */
@@ -44,7 +46,7 @@ export const GET = withMember(() => {
       if (value) hints[k] = hint(value);
     }
   const company = isAdmin() ? (Object.keys(ENV_GROUPS) as GroupKey[]).filter((g) => status[g] && !own(ENV_GROUPS[g])) : [];
-  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, shared: sharedReady(), admin: isAdmin(), company, members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
+  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, shared: sharedReady(), admin: isAdmin(), company, members: membersOn(), passwordLogin: passwordLogin(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
   return Response.json(body);
 });
 

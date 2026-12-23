@@ -6,8 +6,8 @@ import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createData, listFiles, readJson, removeTree, updateJson } from '@/server/lever/store';
-import { dataDir, memberId, refreshKeys, runAsMember, runAsSystem } from './context';
-import { deriveKey, readSession } from './session';
+import { dataDir, memberId, passwordLogin, refreshKeys, runAsMember, runAsSystem } from './context';
+import { ADMIN_HASH, deriveKey, readSession } from './session';
 
 export interface Account {
   id: string;
@@ -118,6 +118,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const adminTag = (id: string, password: string) => createHmac('sha256', deriveKey('admin')).update(`${id}|${password}`).digest();
 
 export function isAdminAccount(a: Account): boolean {
+  if (passwordLogin()) return a.id === ADMIN_ID;
   const password = adminPassword();
   const tag = Buffer.from(a.admin ?? '', 'hex');
   return Boolean(password) && tag.length === 32 && timingSafeEqual(tag, adminTag(a.id, password));
@@ -157,7 +158,42 @@ export async function setAdmin(id: string, password: string | null): Promise<boo
   return true;
 }
 
-export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn, isAdminAccount(a));
+/* ---------- 비밀번호 로그인 방식 (가입 없음) ---------- */
+/** 관리자는 어느 기기에서 들어와도 같은 자리를 쓴다 */
+export const ADMIN_ID = createHash('sha256').update('wingsfarm-admin').digest('hex').slice(0, 32);
+
+const digest = (text: string) => createHash('sha256').update(text).digest();
+const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
+/** 사이트 비밀번호면 'user', 관리자 비밀번호면 'admin', 둘 다 아니면 null */
+export async function whichPassword(input: string, hash = ADMIN_HASH): Promise<'user' | 'admin' | null> {
+  const site = process.env.APP_PASSWORD?.trim();
+  if (!site || !input || input.length > 200) return null;
+  if (same(input, site)) return 'user';
+  const custom = process.env.ADMIN_PASSWORD?.trim();
+  if (custom) return same(input, custom) ? 'admin' : null;
+  const [salt, value] = hash.split(':');
+  const actual = await new Promise<Buffer>((resolve, reject) =>
+    scrypt(`${input}|${site}`, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
+  );
+  return timingSafeEqual(actual, Buffer.from(value, 'hex')) ? 'admin' : null;
+}
+
+/** 로그인한 사람이 지금 비밀번호를 아는지 다시 확인 (비밀번호 로그인 방식이면 들어올 때 쓴 비밀번호) */
+export const confirmPassword = async (me: Account, password: string): Promise<boolean> =>
+  passwordLogin() ? (await whichPassword(password.trim())) === (isAdminAccount(me) ? 'admin' : 'user') : Boolean(await checkLogin(me.email, password));
+
+/** 그 자리를 연다. 없으면 만든다 (id가 null이면 새 자리) */
+export async function openPlace(id: string | null): Promise<Account> {
+  const found = id && (await readAccount(id));
+  if (found) return found;
+  const next = id ?? randomBytes(16).toString('hex');
+  const account: Account = { id: next, email: '', salt: '', hash: '', version: randomBytes(8).toString('hex'), createdAt: new Date().toISOString() };
+  // 동시에 두 번 들어와 이미 만들어졌으면 그것을 쓴다
+  return (await runAsSystem(() => createData(fileOf(next), JSON.stringify(account)))) ? account : (await readAccount(next))!;
+}
+
+export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn, isAdminAccount(a), passwordLogin() && a.id === ADMIN_ID);
 
 export async function listAccounts(): Promise<Account[]> {
   const names = await runAsSystem(() => listFiles('accounts'));

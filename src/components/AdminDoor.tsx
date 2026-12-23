@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useAccount } from "@/components/Account";
 import { Button, Field, Modal, TextInput } from "@/components/ui";
 import { errorMessage } from "@/lib/http";
 
@@ -10,6 +11,7 @@ const TAP_GAP_MS = 2000;
 
 /** 화면에 보이지 않는 칸. 이어서 5번 누르면 비밀번호 창이 뜬다. 숨긴 것은 눈에 안 띄게 하려는 것뿐이고, 막는 일은 서버가 한다 */
 export function AdminDoor() {
+  const me = useAccount();
   const router = useRouter();
   const taps = useRef({ count: 0, at: 0 });
   const [open, setOpen] = useState(false);
@@ -41,6 +43,7 @@ export function AdminDoor() {
     }
   };
 
+  if (!me || me.passwordLogin) return null; // 비밀번호로 나누는 방식에서는 로그인 화면이 관리자를 가른다
   return (
     <>
       <div aria-hidden="true" onClick={tap} className="absolute right-0 top-0 z-10 size-16 select-none" style={{ WebkitTapHighlightColor: "transparent" }} />
