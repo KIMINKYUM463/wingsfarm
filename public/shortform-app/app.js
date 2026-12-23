@@ -450,7 +450,9 @@ async function renderMake() {
             <div class="field"><label>산지 <span class="cnt">선택</span></label><input type="text" id="p-origin" value="${esc(M.product.origin)}" placeholder="예: 제주 서귀포"></div>
             <div class="field"><label>구성 <span class="cnt">선택</span></label><input type="text" id="p-unit" value="${esc(M.product.unit)}" placeholder="예: 5kg 한 박스 (40~50과)"></div>
             <div class="field"><label>판매가 (원) <span class="cnt">선택</span></label><input type="number" id="p-price" value="${esc(M.product.price)}" placeholder="19900"></div>
-            <div class="field full"><label>판매자 메모 <span class="cnt">AI가 참고하는 사실 정보</span></label><textarea id="p-memo" placeholder="예: 껍질이 얇고 당도가 높은 편. 주문 다음 날 수확해서 보냄. 한 박스 약 45개.">${esc(M.product.memo)}</textarea></div>
+            <div class="field full"><label>판매자 메모 <span class="cnt">AI가 참고하는 사실 정보</span></label><textarea id="p-memo" placeholder="예: 껍질이 얇고 당도가 높은 편. 주문 다음 날 수확해서 보냄. 한 박스 약 45개.">${esc(M.product.memo)}</textarea>
+              <div style="margin-top:8px"><button type="button" class="btn small" id="trait-btn">✨ 품목 특징 추천받기</button> <span class="muted" id="trait-msg">누른 특징만 메모에 들어가요.</span></div>
+              <div class="chips" id="trait-chips" style="margin-top:8px"></div></div>
             <details class="field full" ${photoUrl() ? "open" : ""}>
               <summary style="cursor:pointer;font-weight:700">＋ 직접 사진 넣기 <span class="muted">· 선택 (안 넣으면 자동)</span></summary>
               <label class="drop" id="drop" style="margin-top:8px">
@@ -464,7 +466,7 @@ async function renderMake() {
             <button class="btn primary" id="save-prod">${M.info ? "상품 정보 다시 저장" : "상품 저장"}</button>
             <span class="muted" id="save-msg"></span>
           </div>
-          ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
+          ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.traits ? `<br><b>AI가 채운 품목 특징</b> · ${esc(M.info.traits)}<br><span class="muted">틀린 내용이 있으면 판매자 메모에 바르게 적어 주세요.</span>` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
           ${assetsPanelHtml(M.info)}
           ${S.boot.engine === "web" ? "" : `<div class="plan-cta"><div><b>한 편씩 말고, 일주일치를 한 번에</b><div class="muted">Claude가 분석해 둔 레퍼런스 중 이 상품에 맞는 5편을 골라 요일별로 기획하고 모두 만들어요.</div></div>
             <button class="btn yellow" id="plan-btn">✨ 일주일치 기획하기</button></div>`}
@@ -877,6 +879,7 @@ function bindMake() {
   bindP("#p-name", "name"); bindP("#p-origin", "origin"); bindP("#p-unit", "unit"); bindP("#p-price", "price"); bindP("#p-memo", "memo");
   $("#p-cat").onchange = (e) => { M.product.category = e.target.value; };
   $("#save-prod").onclick = saveProduct;
+  bindTraits();
   bindAssetUpload();
   $("#draft").onclick = makeDraft;
   document.querySelectorAll(".mode").forEach((el) => el.addEventListener("click", () => {
@@ -1009,6 +1012,41 @@ function loadPhoto(file) {
     r.readAsDataURL(file);
   };
   img.src = url;
+}
+
+/* 추천 특징: 누르면 메모에 한 줄 넣고, 다시 누르면 뺀다. 자동으로 넣지 않는다. */
+function bindTraits() {
+  const M = S.make, btn = $("#trait-btn"), box = $("#trait-chips"), msg = $("#trait-msg");
+  const lines = () => M.product.memo.split("\n").map((l) => l.trim()).filter(Boolean);
+  const draw = () => {
+    const list = M.traits && M.traits.name === M.product.name.trim() ? M.traits.list : [];
+    box.innerHTML = list.map((t) => `<button type="button" class="chip ${lines().includes(t) ? "on" : ""}">${esc(t)}</button>`).join("");
+    [...box.children].forEach((chip, i) => chip.onclick = () => {
+      const t = list[i], now = lines();
+      M.product.memo = (now.includes(t) ? now.filter((l) => l !== t) : [...now, t]).join("\n");
+      $("#p-memo").value = M.product.memo;
+      draw();
+    });
+  };
+  const ask = async () => {
+    const name = M.product.name.trim();
+    if (!name) return toast("상품명을 먼저 입력해 주세요", true);
+    btn.disabled = true; msg.textContent = "추천 특징을 찾는 중…";
+    try {
+      const d = await api("/api/traits", { name });
+      M.traits = { name, list: d.traits };
+      if (!M.product.category && d.category) { M.product.category = d.category; $("#p-cat").value = d.category; }
+      msg.textContent = "맞는 것만 눌러 주세요. 누른 특징만 메모에 들어가요.";
+      draw();
+    } catch (e) {
+      msg.textContent = "추천을 가져오지 못했어요. OpenAI 키를 확인해 주세요.";
+    }
+    btn.disabled = false;
+  };
+  btn.onclick = ask;
+  $("#p-name").addEventListener("change", () => { if (M.product.name.trim()) ask(); });
+  $("#p-memo").addEventListener("input", draw);
+  draw();
 }
 
 async function saveProduct() {

@@ -288,10 +288,11 @@ export async function runReplicate(
   let pred = (await create.json()) as {
     status?: string;
     error?: string;
+    detail?: string;
     output?: unknown;
     urls?: { get?: string };
   };
-  if (!create.ok) throw new Error(pred.error || `Replicate ${create.status}`);
+  if (!create.ok) throw new Error(pred.error || pred.detail || `Replicate ${create.status}`);
   for (let i = 0; i < waitRounds && pred.status !== 'succeeded' && pred.status !== 'failed'; i++) {
     if (!pred.urls?.get) break;
     await sleep(2000);

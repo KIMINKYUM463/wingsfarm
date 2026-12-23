@@ -242,6 +242,20 @@ async function askOpenAI(prompt: string): Promise<string> {
   return text;
 }
 
+/** 판매자가 골라서 메모에 넣을 품목 특징 후보. 자동으로 저장하지 않는다. */
+export async function suggestTraits(name: string): Promise<{ traits: string[]; category: string }> {
+  const prompt = `한국 농수산물 "${name}" 판매자가 상품 설명에 골라 넣을 수 있는 품목 특징을 8개 추천하세요.
+맛·식감·향, 고르는 법, 먹는 법, 보관법을 널리 알려진 사실로만, 각 8~25자의 짧은 문장으로.
+이 판매자만의 사실(산지, 수확일, 당도 수치, 무게, 개수, 가격, 인증, 배송 조건)과 건강·효능 주장은 쓰지 않습니다.
+JSON 하나로만: {"traits":["..."],"category":"과일|채소|수산|축산|가공"}`;
+  const d = parseJsonObject(await askOpenAI(prompt));
+  const category = String(d.category || '');
+  return {
+    traits: (Array.isArray(d.traits) ? d.traits : []).map((t) => textOf(t).trim()).filter(Boolean).slice(0, 8),
+    category: ['과일', '채소', '수산', '축산', '가공'].includes(category) ? category : '',
+  };
+}
+
 /** 레퍼런스 장면 구조 → 내 상품 문장 (clone). */
 export async function cloneDraft(
   analysis: Record<string, unknown>,

@@ -45,6 +45,7 @@ export const GET = withMember(async (_req: Request, ctx: RouteContext<'/api/shor
 
 const POST_MAP: Record<string, string> = {
   product: 'product',
+  traits: 'traits',
   draft: 'draft',
   render: 'render',
   analyze: 'analyze',

@@ -160,6 +160,7 @@ async function ensureEngine() {
 
 /** Python bridge에 없는 API — 항상 Node 웹 엔진으로 처리 */
 const NODE_ONLY_METHODS = new Set([
+  'traits',
   'cc_search',
   'cc_import',
   'ref_search',

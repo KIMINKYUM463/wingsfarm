@@ -5,7 +5,7 @@
 import { dataDir, env, membersOn } from '@/server/member/context';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chatEdit, cloneDraft, draftFields, hookVariants, lintTexts, postPack } from '@/server/shortform/copywriter';
+import { chatEdit, cloneDraft, draftFields, hookVariants, lintTexts, postPack, suggestTraits } from '@/server/shortform/copywriter';
 import { enqueueWebJob, localStamp } from '@/server/shortform/photoRender';
 import { hasAiSceneProvider, replicateToken } from '@/server/shortform/aiScene';
 import { geminiApiKey } from '@/server/shortform/geminiTts';
@@ -283,6 +283,12 @@ export async function handleShortformNode(
 
       case 'products':
         return { ok: true, result: await attachAssetsToProducts(await mergedProducts()) };
+
+      case 'traits': {
+        const name = String(params.name || '').trim().slice(0, 40);
+        if (!name) return { ok: false, error: '상품명을 입력해 주세요', status: 400 };
+        return { ok: true, result: await suggestTraits(name) };
+      }
 
       case 'product': {
         const product = await upsertWebProduct(params);

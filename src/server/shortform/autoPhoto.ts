@@ -4,7 +4,7 @@
  */
 import 'server-only';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
-import { OPENAI_MODEL, openaiClient } from '@/lib/server/openai';
+import { OPENAI_IMAGE_MODEL, OPENAI_MODEL, openaiClient } from '@/lib/server/openai';
 import { fetchPublic } from '@/server/member/fetchPublic';
 import { searchStockPhotos } from '@/server/lever/media/stock';
 import { produceIdentity } from '@/server/lever/media/stockQuery';
@@ -80,18 +80,45 @@ async function fromWeb(name: string) {
   return null;
 }
 
-async function fromAi(name: string) {
-  if (!replicateToken()) return null;
-  const look = produceIdentity(name)?.look;
-  const url = await runReplicate(REPLICATE_IMAGE, {
-    prompt:
-      `Realistic smartphone product photo of the Korean food product "${name}"${look ? ` (${look})` : ''}, ` +
-      'whole product clearly visible on a plain wooden table, natural daylight, no text, no logos, no watermark.',
-    aspect_ratio: '1:1',
-    output_format: 'jpg',
-  });
-  if (typeof url !== 'string') return null;
+async function fromReplicate(model: string, prompt: string) {
+  const url = await runReplicate(model, { prompt, aspect_ratio: '1:1', output_format: 'jpg' });
+  if (typeof url !== 'string') throw new Error('그림 주소를 받지 못했어요');
   return toJpeg((await fetchPublic(url, MAX_BYTES)).data);
+}
+
+/** 한 곳이 실패하면 다음 곳으로. 모두 실패하면 이유를 errors 에 남긴다. */
+async function fromAi(name: string, errors: string[]) {
+  const look = produceIdentity(name)?.look;
+  const prompt =
+    `Realistic smartphone product photo of the Korean food product "${name}"${look ? ` (${look})` : ''}, ` +
+    'whole product clearly visible on a plain wooden table, natural daylight, no text, no logos, no watermark.';
+  const makers: Array<[string, () => Promise<Buffer>]> = [];
+  if (replicateToken()) {
+    makers.push(['Replicate', () => fromReplicate(REPLICATE_IMAGE, prompt)]);
+    makers.push(['Replicate 보조', () => fromReplicate('black-forest-labs/flux-schnell', prompt)]);
+  }
+  const client = openaiClient();
+  if (client) {
+    makers.push([
+      'OpenAI',
+      async () => {
+        const res = await client.images.generate({ model: OPENAI_IMAGE_MODEL, prompt, size: '1024x1024' });
+        const b64 = res.data?.[0]?.b64_json;
+        if (!b64) throw new Error('그림을 받지 못했어요');
+        return toJpeg(Buffer.from(b64, 'base64'));
+      },
+    ]);
+  }
+  for (const [label, make] of makers) {
+    try {
+      return await make();
+    } catch (err) {
+      console.warn('[shortform] auto photo ai', label, err);
+      errors.push(`${label}: ${(err instanceof Error ? err.message : String(err)).slice(0, 90)}`);
+    }
+  }
+  if (!makers.length) errors.push('Replicate 또는 OpenAI 키가 필요해요');
+  return null;
 }
 
 export async function findAutoPhoto(
@@ -99,8 +126,9 @@ export async function findAutoPhoto(
   /** 직접 올린 사진이 있는 다른 상품들 */
   ownPhotos: Array<{ name: string; load: () => Promise<Buffer | null> }>,
 ): Promise<{ buf: Buffer; source: AutoPhotoSource }> {
+  name = name.replace(/머스켓/g, '머스캣');
   const key = itemKey(name);
-  const same = ownPhotos.find((p) => itemKey(p.name) === key);
+  const same = ownPhotos.find((p) => itemKey(p.name.replace(/머스켓/g, '머스캣')) === key);
   const reused = same && (await same.load());
   if (reused) return { buf: reused, source: 'reuse' };
 
@@ -110,11 +138,9 @@ export async function findAutoPhoto(
   });
   if (web) return { buf: web, source: 'web' };
 
-  const ai = await fromAi(name).catch((err) => {
-    console.warn('[shortform] auto photo ai', err);
-    return null;
-  });
+  const errors: string[] = [];
+  const ai = await fromAi(name, errors);
   if (ai) return { buf: ai, source: 'ai' };
 
-  throw new Error('사진을 자동으로 구하지 못했어요. 잠시 뒤 다시 누르거나 직접 한 장 올려 주세요');
+  throw new Error(`사진을 자동으로 구하지 못했어요. 직접 한 장 올려 주세요 (원인: ${errors.join(' / ')})`);
 }
