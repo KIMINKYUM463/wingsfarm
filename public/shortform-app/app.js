@@ -414,7 +414,7 @@ async function renderMake() {
 
   $("#app").innerHTML = `
     <h1>${isClone() ? "레퍼런스 구조 그대로 만들기" : "영상 제작"}</h1>
-    <p class="lead">${isClone() ? "레퍼런스에서 장면이 바뀔 때마다 캡처·초수를 재 둔 구조를 그대로 씁니다. 상품 사진만 넣으면 그 초수·순서에 맞춰 내 상품 영상이 나와요." : "템플릿 고르기 → 상품명과 사진 한 장 → AI 문구 초안 확인 → 영상 만들기."} 문구는 초안이니 사실과 다른 부분은 꼭 고쳐 주세요.</p>
+    <p class="lead">${isClone() ? "레퍼런스에서 장면이 바뀔 때마다 캡처·초수를 재 둔 구조를 그대로 씁니다. 상품명만 넣으면 그 초수·순서에 맞춰 내 상품 영상이 나와요." : "템플릿 고르기 → 상품명 입력 → AI 문구 초안 확인 → 영상 만들기."} 문구는 초안이니 사실과 다른 부분은 꼭 고쳐 주세요.</p>
     <div class="make">
       <div class="steps">
         <section class="panel step">
@@ -445,29 +445,30 @@ async function renderMake() {
             </select>` : ""}</div>
           </div>
           <div class="grid2">
-            <div class="field full">
-              <label>상품 사진 한 장</label>
-              <label class="drop" id="drop">
-                <div class="ph" id="ph" style="${photoUrl() ? `background-image:url('${photoUrl()}')` : ""}">${photoUrl() ? "" : "＋"}</div>
-                <div><b>사진을 끌어다 놓거나 눌러서 고르세요</b><div class="muted">상품이 잘 보이는 사진 한 장. AI 장면이 이 사진의 생김새를 따라 만들어지고, 다 만든 뒤 실물과 같은지 점검해요.</div></div>
-                <input type="file" id="photo" accept="image/*" hidden>
-              </label>
-            </div>
             <div class="field"><label>상품명 *</label><input type="text" id="p-name" value="${esc(M.product.name)}" placeholder="예: 제주 노지감귤"></div>
-            <div class="field"><label>분류</label><select id="p-cat"><option value="">사진 보고 자동</option>${CATS.map((c) => `<option ${M.product.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+            <div class="field"><label>분류</label><select id="p-cat"><option value="">자동</option>${CATS.map((c) => `<option ${M.product.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
             <div class="field"><label>산지 <span class="cnt">선택</span></label><input type="text" id="p-origin" value="${esc(M.product.origin)}" placeholder="예: 제주 서귀포"></div>
             <div class="field"><label>구성 <span class="cnt">선택</span></label><input type="text" id="p-unit" value="${esc(M.product.unit)}" placeholder="예: 5kg 한 박스 (40~50과)"></div>
             <div class="field"><label>판매가 (원) <span class="cnt">선택</span></label><input type="number" id="p-price" value="${esc(M.product.price)}" placeholder="19900"></div>
             <div class="field full"><label>판매자 메모 <span class="cnt">AI가 참고하는 사실 정보</span></label><textarea id="p-memo" placeholder="예: 껍질이 얇고 당도가 높은 편. 주문 다음 날 수확해서 보냄. 한 박스 약 45개.">${esc(M.product.memo)}</textarea></div>
+            <details class="field full" ${photoUrl() ? "open" : ""}>
+              <summary style="cursor:pointer;font-weight:700">＋ 직접 사진 넣기 <span class="muted">· 선택 (안 넣으면 자동)</span></summary>
+              <label class="drop" id="drop" style="margin-top:8px">
+                <div class="ph" id="ph" style="${photoUrl() ? `background-image:url('${photoUrl()}')` : ""}">${photoUrl() ? "" : "＋"}</div>
+                <div><b>사진을 끌어다 놓거나 눌러서 고르세요</b><div class="muted">실제 상품 사진을 넣으면 영상이 실물과 더 똑같아져요.</div></div>
+                <input type="file" id="photo" accept="image/*" hidden>
+              </label>
+            </details>
           </div>
           <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
-            <button class="btn primary" id="save-prod">${M.info ? "상품 정보 다시 저장" : "상품 저장 · 사진 분석"}</button>
+            <button class="btn primary" id="save-prod">${M.info ? "상품 정보 다시 저장" : "상품 저장"}</button>
             <span class="muted" id="save-msg"></span>
           </div>
           ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
           ${assetsPanelHtml(M.info)}
           ${S.boot.engine === "web" ? "" : `<div class="plan-cta"><div><b>한 편씩 말고, 일주일치를 한 번에</b><div class="muted">Claude가 분석해 둔 레퍼런스 중 이 상품에 맞는 5편을 골라 요일별로 기획하고 모두 만들어요.</div></div>
             <button class="btn yellow" id="plan-btn">✨ 일주일치 기획하기</button></div>`}
+          ${M.info.auto_photo ? `<div class="lint" style="margin-top:8px"><b>사진을 자동으로 채웠어요 · ${M.info.auto_photo === "reuse" ? "예전에 올린 같은 품목 사진" : M.info.auto_photo === "web" ? "인터넷 무료 사진" : "AI가 그린 사진"}</b><div>실제 파는 상품과 다르면 위 칸에 직접 찍은 사진을 올리고 다시 저장해 주세요.</div></div>` : ""}
           ${M.info.real_photo === false ? `<div class="lint" style="margin-top:8px"><b>⚠ 올린 이미지가 실제 사진이 아니라 그림(일러스트)으로 보여요.</b><div>AI 장면이 실물과 달라질 수 있어요. 휴대폰으로 찍은 실제 상품 사진을 올리면 훨씬 정확해요.</div></div>` : ""}` : ""}
         </section>
 
@@ -475,7 +476,7 @@ async function renderMake() {
           <div class="step-head"><span class="step-num">3</span><h2>${isClone() ? "장면별 문장" : "문구"}</h2>
             <div class="right"><button class="btn yellow" id="draft">${M.drafted ? "AI 초안 다시 쓰기" : isClone() ? "Claude가 내 상품으로 다시 쓰기" : "AI 문구 초안 만들기"}</button></div>
           </div>
-          ${!M.info ? `<div class="locked-hint">2단계에서 <b>상품 저장 · 사진 분석</b>을 누르면 열려요.</div>` : ""}
+          ${!M.info ? `<div class="locked-hint">2단계에서 <b>상품 저장</b>을 누르면 열려요.</div>` : ""}
           ${M.drafted ? `<div class="draft-note">${M.via === "규칙" ? "AI 연결이 안 돼서 규칙 문구만 채웠어요. 직접 고치거나 키(FAL/OpenAI)를 확인한 뒤 다시 눌러 주세요." : M.via === "이전 작업" ? "이전에 만든 영상의 문구예요." : `AI가 쓴 초안이에요${M.via ? ` (${esc(M.via)})` : ""}. 숫자·산지·보관법처럼 사실 확인이 필요한 말은 꼭 확인해 주세요. <b>*별표*</b>로 감싼 단어는 강조색으로 나와요.`}</div>` : `<div class="muted" style="margin-bottom:10px">초안 없이 직접 써도 돼요. <b>*별표*</b>로 감싼 단어는 영상에서 강조색으로 나와요. AI 장면 영상은 FAL_KEY가 필요하고, 문구 초안은 OpenAI 키로도 됩니다.</div>`}
           <div class="grid2" id="fields"></div>
           <div id="lint"></div>
@@ -1013,8 +1014,7 @@ function loadPhoto(file) {
 async function saveProduct() {
   const M = S.make, btn = $("#save-prod");
   if (!M.product.name.trim()) return toast("상품명을 입력해 주세요", true);
-  if (!M.product.photoData && !(M.info && M.info.photo)) return toast("사진을 한 장 올려 주세요", true);
-  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> 사진 분석 중…`;
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${M.product.photoData || (M.info && M.info.photo) ? "상품 저장 중…" : "사진 자동으로 구하는 중… (최대 1~2분)"}`;
   try {
     const body = { name: M.product.name, category: M.product.category, origin: M.product.origin, unit: M.product.unit, price: M.product.price, memo: M.product.memo };
     if (M.product.photoData) body.photo = M.product.photoData;
@@ -1027,7 +1027,7 @@ async function saveProduct() {
     toast("상품을 저장했어요");
     renderMake();
   } catch (e) {
-    toast(e.message, true); btn.disabled = false; btn.textContent = "상품 저장 · 사진 분석";
+    toast(e.message, true); btn.disabled = false; btn.textContent = "상품 저장";
   }
 }
 

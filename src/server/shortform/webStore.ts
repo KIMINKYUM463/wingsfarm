@@ -5,6 +5,7 @@
 import 'server-only';
 import { listFiles, readBinary, readJson, updateJson, writeData, writeJson } from '@/server/lever/store';
 import { publicUrl, saveFile } from '@/server/lever/storage';
+import { findAutoPhoto, type AutoPhotoSource } from '@/server/shortform/autoPhoto';
 
 const ROOT = 'files/shortform';
 const PRODUCTS = `${ROOT}/products`;
@@ -24,6 +25,8 @@ export type SfProduct = {
   photo: string | null;
   photos: number;
   cached: string[];
+  /** 사진을 안 올려서 자동으로 채운 경우 */
+  auto_photo?: AutoPhotoSource;
   /** 셀러가 직접 올린 산지·시식 등 영상/사진 */
   assets?: import('@/server/shortform/productAssets').ProductAsset[];
   updated_at?: string;
@@ -95,6 +98,7 @@ export async function listWebProducts(): Promise<SfProduct[]> {
       look: meta.look ? String(meta.look) : undefined,
       photo: hasPhoto ? publicUrl(photoRel) : null,
       photos: hasPhoto ? 1 : 0,
+      auto_photo: meta.auto_photo as AutoPhotoSource | undefined,
       cached: [],
       updated_at: meta.updated_at ? String(meta.updated_at) : undefined,
     });
@@ -123,16 +127,27 @@ export async function upsertWebProduct(body: Record<string, unknown>): Promise<S
     const m = body.photo.match(/^data:image\/[\w+.-]+;base64,(.+)$/i);
     if (!m) throw new Error('사진을 읽지 못했어요. JPG나 PNG로 올려 주세요');
     photoBuf = Buffer.from(m[1], 'base64');
-  } else if (from && from !== folder) {
-    photoBuf = await loadProductPhoto(from);
   }
 
-  if (photoBuf) {
-    await saveFile(productPhotoPath(folder), photoBuf);
-  } else {
-    const existing = await loadProductPhoto(folder);
-    if (!existing) throw new Error('사진을 한 장 올려 주세요');
+  // 직접 올린 사진 → 이미 저장된 사진 → 자동으로 구하기
+  let autoPhoto: AutoPhotoSource | undefined;
+  if (!photoBuf) {
+    const all = await listWebProducts();
+    const source = from && from !== folder ? all.find((p) => p.folder === from) : undefined;
+    // 이름을 바꿔 저장할 때 직접 올린 사진만 이어받는다. 자동 사진은 새 이름으로 다시 구한다.
+    if (source && !source.auto_photo) photoBuf = await loadProductPhoto(source.folder);
+    const current = all.find((p) => p.folder === folder);
+    if (!photoBuf && current?.photo) autoPhoto = current.auto_photo;
+    else if (!photoBuf) {
+      const own = all
+        .filter((p) => p.photo && !p.auto_photo)
+        .map((p) => ({ name: p.name, load: () => loadProductPhoto(p.folder) }));
+      const found = await findAutoPhoto(name, own);
+      photoBuf = found.buf;
+      autoPhoto = found.source;
+    }
   }
+  if (photoBuf) await saveFile(productPhotoPath(folder), photoBuf);
 
   const meta = {
     name,
@@ -141,6 +156,7 @@ export async function upsertWebProduct(body: Record<string, unknown>): Promise<S
     unit: body.unit || '',
     price: body.price || '',
     memo: body.memo || '',
+    auto_photo: autoPhoto,
     updated_at: now,
   };
   await writeJson(productJsonPath(folder), meta);
