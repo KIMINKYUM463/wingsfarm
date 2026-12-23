@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { courierCode, pickJob, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
+import { courierCode, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
 const sheet = (box: string, vendorItemId: string, shipping = 1, cancel = 0): WingOrderSheet => ({
@@ -66,4 +66,11 @@ test("pickJob: 한 주문이 두 상자로 나뉘면 상품명으로 나눠 넣�
   assert.equal(pickJob(row("꿀사과", "C"), [apple, pear], open, taken), undefined);
   // 이미 출고된 주문이면 그 주문을 돌려줘 '이미 끝남'으로 처리하게
   assert.equal(pickJob(row("", "D"), [apple], new Set(), new Set())?.box, "111");
+});
+
+test("isShown: 숨긴 주문은 안 보이고, 송장 입력에 문제가 생기면 다시 보인다", () => {
+  const [job] = jobsFromSheets([sheet("B1", "111")], "now");
+  assert.equal(isShown(job), true);
+  assert.equal(isShown({ ...job, hidden: true }), false);
+  assert.equal(isShown({ ...job, hidden: true, state: "check" }), true);
 });

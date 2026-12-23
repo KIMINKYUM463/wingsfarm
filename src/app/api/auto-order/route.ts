@@ -1,5 +1,5 @@
 import { withMember } from "@/server/member/request";
-import { autoStatus, applyTrackings, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
+import { autoStatus, applyTrackings, hideJob, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -16,7 +16,7 @@ export const GET = withMember(async () => {
 const TIME = /^\d\d:\d\d$/;
 const BOX = /^\d{1,20}$/;
 
-/** POST { action } — settings · collect · tracking(rows) · reset */
+/** POST { action } — settings · collect · tracking(rows) · reset · hide */
 export const POST = withMember(async (req: Request) => {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
@@ -48,6 +48,9 @@ export const POST = withMember(async (req: Request) => {
         await resetJob(String(body.box ?? ""), to);
         break;
       }
+      case "hide":
+        await hideJob(String(body.box ?? ""));
+        break;
       default:
         return Response.json({ error: "알 수 없는 요청" }, { status: 400 });
     }

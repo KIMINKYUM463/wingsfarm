@@ -213,6 +213,16 @@ export function AutoOrderPanel() {
                     </td>
                     <td className="whitespace-nowrap pr-3 text-xs text-stone-500">{j.invoice ? `${j.courier} ${j.invoice}` : ""}</td>
                     <td className="whitespace-nowrap text-xs">
+                      {j.state === "new" && (
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          className="text-stone-500 underline"
+                          onClick={() => confirm("이 주문을 목록에서 숨길까요?\n쿠팡 주문은 그대로 남아요.") && post({ action: "hide", box: j.box })}
+                        >
+                          숨기기
+                        </button>
+                      )}
                       {j.state === "check" && (
                         <>
                           <button type="button" disabled={!!busy} className="mr-2 text-stone-500 underline" onClick={() => post({ action: "reset", box: j.box, to: "new" })}>

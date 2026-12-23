@@ -32,6 +32,8 @@ export interface Job {
   courier?: string;
   invoice?: string;
   message?: string;
+  /** 목록에서 숨김. 기록까지 지우면 송장 엑셀을 올릴 때 쿠팡에서 다시 불러와 나타난다 */
+  hidden?: boolean;
   at: string;
   updated: string;
 }
@@ -41,6 +43,9 @@ export const STATE_TEXT: Record<JobState, string> = {
   invoiced: "쿠팡 송장 입력 완료",
   check: "확인 필요",
 };
+
+/** 화면에 보일 주문 — 숨겼어도 송장 입력에 문제가 생기면 다시 보인다 */
+export const isShown = (j: Job) => !j.hidden || j.state === "check";
 
 /** 거래처 택배사 이름 → 쿠팡 택배사 코드 (모르면 "") */
 export function courierCode(name: string): string {

@@ -7,7 +7,7 @@
  * 꺼져 있던 동안의 예약은 다음에 돌 때 한 번 돌린다.
  */
 import path from 'node:path';
-import { courierCode, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
+import { courierCode, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { createSupabaseStorage, supabaseConfig } from '../lever/supabaseStorage.ts';
 import { forEachMember } from '@/server/member/accounts';
 import { dataDir, memberKey, memberPrefix, membersOn } from '@/server/member/context';
@@ -92,7 +92,7 @@ const note = (text: string) => update((s) => void s.log.push({ at: new Date().to
 
 export async function autoStatus() {
   const s = await load();
-  const jobs = Object.values(s.jobs).sort((a, b) => b.at.localeCompare(a.at));
+  const jobs = Object.values(s.jobs).filter(isShown).sort((a, b) => b.at.localeCompare(a.at));
   const count = (st: Job['state']) => jobs.filter((j) => j.state === st).length;
   return {
     coupang: wingConfigured(),
@@ -253,6 +253,13 @@ export const applyTrackings = (rows: TrackingRow[]) =>
 export function resetJob(box: string, state: 'new' | 'invoiced') {
   return edit((s) => {
     if (s.jobs[box]) Object.assign(s.jobs[box], { state, message: undefined, updated: new Date().toISOString() });
+  });
+}
+
+/** 진행 상황에서 숨기기 — 쿠팡 주문은 그대로 */
+export function hideJob(box: string) {
+  return edit((s) => {
+    if (s.jobs[box]) Object.assign(s.jobs[box], { hidden: true, updated: new Date().toISOString() });
   });
 }
 
