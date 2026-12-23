@@ -3,7 +3,7 @@
  * 비밀번호는 scrypt 해시로, API 키는 APP_SECRET으로 암호화해(AES-256-GCM) 저장한다.
  */
 import 'server-only';
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createData, listFiles, readJson, removeTree, updateJson } from '@/server/lever/store';
 import { dataDir, memberId, refreshKeys, runAsMember, runAsSystem } from './context';
@@ -17,6 +17,8 @@ export interface Account {
   version: string;
   createdAt: string;
   keys?: string;
+  /** 관리자 확인 표시. ADMIN_PASSWORD를 바꾸거나 지우면 저절로 무효가 된다 */
+  admin?: string;
 }
 
 export class AccountError extends Error {}
@@ -102,7 +104,34 @@ export async function saveMemberKeys(patch: Record<string, string>) {
   refreshKeys(keys);
 }
 
-export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn);
+/* ---------- 관리자 (회사 키를 쓰는 계정) ---------- */
+/** 짧은 비밀번호는 알아맞히기 쉬워서 없는 것으로 본다 */
+const adminPassword = () => {
+  const p = process.env.ADMIN_PASSWORD?.trim() ?? '';
+  return p.length >= 10 ? p : '';
+};
+export const adminReady = () => Boolean(adminPassword());
+const adminTag = (id: string, password: string) => createHmac('sha256', deriveKey('admin')).update(`${id}|${password}`).digest();
+
+export function isAdminAccount(a: Account): boolean {
+  const password = adminPassword();
+  const tag = Buffer.from(a.admin ?? '', 'hex');
+  return Boolean(password) && tag.length === 32 && timingSafeEqual(tag, adminTag(a.id, password));
+}
+
+/** 관리자 비밀번호가 맞으면 관리자로 표시한다. null이면 일반 회원으로 되돌린다 */
+export async function setAdmin(id: string, password: string | null): Promise<boolean> {
+  if (password === null) {
+    await patchAccount(id, ({ admin: _old, ...rest }) => rest);
+    return true;
+  }
+  const right = adminPassword();
+  if (!right || !timingSafeEqual(adminTag(id, password.trim().slice(0, 200)), adminTag(id, right))) return false;
+  await patchAccount(id, (a) => ({ ...a, admin: adminTag(id, right).toString('hex') }));
+  return true;
+}
+
+export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn, isAdminAccount(a));
 
 export async function listAccounts(): Promise<Account[]> {
   const names = await runAsSystem(() => listFiles('accounts'));

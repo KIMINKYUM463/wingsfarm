@@ -60,6 +60,28 @@ test('자기 키를 다 넣으면 자기 것, 일부만 넣으면 회사 키와 
   });
 });
 
+test('관리자: 회사 키를 전부 쓰고, 직접 넣은 묶음은 자기 것을 쓴다', async () => {
+  await runAsMember('boss', {}, async () => {
+    for (const k of ALL) assert.equal(env(k), 'company-key', k);
+    for (const k of ALL) assert.equal(ownEnv(k), undefined, k); // 화면·메모장에는 회사 키가 안 나간다
+    assert.equal(openaiClient()?.apiKey, 'company-key');
+    assert.equal(await getGeminiApiKey(), 'company-key');
+    // 서버 비밀값은 관리자도 이 길로 읽지 못한다
+    for (const k of ['APP_SECRET', 'APP_PASSWORD', 'ADMIN_PASSWORD', 'SUPABASE_SERVICE_ROLE_KEY']) {
+      process.env[k] = 'server-secret';
+      assert.equal(env(k), undefined, k);
+      delete process.env[k];
+    }
+  }, true);
+  const wing = { COUPANG_VENDOR_ID: 'v', COUPANG_ACCESS_KEY: 'a', COUPANG_SECRET_KEY: 's' };
+  runAsMember('boss', { ...wing, INSTAGRAM_ACCESS_TOKEN: 'mine', NAVER_AD_API_KEY: 'part' }, () => {
+    assert.equal(env('COUPANG_VENDOR_ID'), 'v');
+    assert.equal(env('COUPANG_WING_USER_ID'), undefined); // 내 쿠팡 키에 회사 아이디가 섞이지 않는다
+    assert.equal(env('INSTAGRAM_USER_ID'), undefined);
+    assert.equal(searchAdCredentials()?.apiKey, 'company-key');
+  }, true);
+});
+
 test('서버에 공용 키가 없으면 회원이 직접 넣는다', () => {
   delete process.env.KAMIS_CERT_KEY;
   assert.ok(!sharedReady().includes('kamis'));

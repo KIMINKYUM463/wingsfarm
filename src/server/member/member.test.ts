@@ -95,6 +95,29 @@ test('회원 키는 env()로만 읽고, 모든 키가 화면에 있다', async (
   assert.deepEqual(Object.keys(ENV_GROUPS).filter((g) => !shown.has(g)), ['pexels', 'serpapi', 'passwordLock']);
 });
 
+test('관리자 모드: 비밀번호를 아는 계정만 켜지고, 비밀번호를 바꾸면 풀린다', async () => {
+  const again = async () => (await acc.listAccounts()).find((x) => x.id === b.id)!;
+  const key = async () => acc.asAccount(await again(), () => ctx.env('OPENAI_API_KEY'));
+  await acc.asAccount(b, () => acc.saveMemberKeys({ OPENAI_API_KEY: '' }));
+  delete process.env.ADMIN_PASSWORD;
+  assert.equal(await acc.setAdmin(b.id, ''), false);
+  process.env.ADMIN_PASSWORD = 'short';
+  assert.equal(await acc.setAdmin(b.id, 'short'), false);
+  process.env.ADMIN_PASSWORD = 'company admin 1';
+  assert.equal(await acc.setAdmin(b.id, 'company admin 2'), false);
+  assert.equal(await key(), undefined);
+  assert.equal(await acc.setAdmin(b.id, 'company admin 1'), true);
+  assert.equal(await key(), 'owner-key');
+  // 표시를 다른 회원에게 옮겨 붙여도 통하지 않는다
+  assert.equal(acc.isAdminAccount({ ...a, admin: (await again()).admin }), false);
+  process.env.ADMIN_PASSWORD = 'company admin 3';
+  assert.equal(await key(), undefined);
+  process.env.ADMIN_PASSWORD = 'company admin 1';
+  await acc.setAdmin(b.id, null);
+  assert.equal(await key(), undefined);
+  delete process.env.ADMIN_PASSWORD;
+});
+
 test('저장소: 서로의 자료를 못 보고, 폴더 밖으로도 못 나간다', async () => {
   await acc.asAccount(a, () => store.writeJson('projects/p1.json', { who: 'a' }));
   await acc.asAccount(b, async () => {

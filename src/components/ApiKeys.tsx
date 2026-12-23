@@ -45,6 +45,21 @@ export function ApiKeys() {
       .catch(() => setFailed(true));
   }, []);
 
+  const reload = async () => {
+    const res = await fetch("/api/health");
+    if (!res.ok) return setFailed(true);
+    setChecks({});
+    setHealth(await res.json());
+  };
+  const leaveAdmin = async () => {
+    try {
+      await post("/api/account/admin", { off: true });
+      await reload();
+    } catch (err) {
+      setNotice({ ok: false, text: errorMessage(err, "끄지 못했어요.") });
+    }
+  };
+
   /** 넣은 키로 실제 서비스에 물어본다 (무료·읽기만) */
   const check = async (item: KeyItem) => {
     const put = (c: Check) => setChecks((all) => ({ ...all, [item.key]: c }));
@@ -149,6 +164,17 @@ export function ApiKeys() {
             </p>
           )}
 
+          {health.admin && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-900 px-4 py-3 text-sm leading-relaxed text-white">
+              <p>
+                <b>관리자 모드가 켜져 있어요.</b> 키를 넣지 않아도 회사 키로 모든 기능을 쓸 수 있어요.
+              </p>
+              <Button variant="secondary" onClick={() => void leaveAdmin()}>
+                관리자 모드 끄기
+              </Button>
+            </div>
+          )}
+
           {free.length > 0 && (
             <p className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
               <b>키 없이 바로 쓸 수 있어요:</b> {free.map((i) => i.label).join(", ")}
@@ -202,6 +228,7 @@ export function ApiKeys() {
               />
             ))}
           </ul>
+          {health.adminReady && !health.admin && <AdminForm onDone={() => void reload()} />}
           {health.editable && !health.members && (
             <p className="mt-3 text-xs text-stone-500">
               입력한 키는 이 PC의 <code className="rounded bg-stone-100 px-1">.env.local</code>에 저장되고 바로 적용돼요.
@@ -252,10 +279,43 @@ function ExportForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** 관리자 비밀번호를 아는 계정만 회사 키를 쓴다 */
+function AdminForm({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await post("/api/account/admin", { password });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err, "켜지 못했어요."));
+      setBusy(false);
+    }
+  };
+  return (
+    <details className="mt-6 text-sm">
+      <summary className="cursor-pointer font-medium text-stone-600">회사 관리자인가요?</summary>
+      <form onSubmit={submit} className="mt-3 max-w-md space-y-3">
+        <Field label="관리자 비밀번호" hint="켜면 이 계정은 회사 키로 모든 기능을 쓸 수 있어요.">
+          <TextInput type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        {error && <p role="alert" className="text-rose-600">{error}</p>}
+        <Button type="submit" disabled={busy || !password.trim()}>
+          {busy ? "확인 중…" : "관리자 모드 켜기"}
+        </Button>
+      </form>
+    </details>
+  );
+}
+
 /** 넣기만 한 키와, 실제로 통하는지 확인한 키를 구분한다 */
-function stateOf(on: boolean, some: boolean, check?: Check): ["default" | "warn" | "loss" | "good" | "info", string] {
+function stateOf(on: boolean, some: boolean, company: boolean, check?: Check): ["default" | "warn" | "loss" | "good" | "info", string] {
   if (!on) return some ? ["warn", "일부만 입력"] : ["default", "비어 있음"];
-  if (!check?.results) return ["info", "입력됨"];
+  if (!check?.results) return ["info", company ? "회사 키" : "입력됨"];
   return check.results.every((r) => r.ok) ? ["good", "정상"] : ["loss", "확인 필요"];
 }
 
@@ -269,7 +329,8 @@ function KeyRow({ item, health, must, check, onCheck, onChanged }: { item: KeyIt
   const envs = envsOf(item);
   const on = isOn(health, item);
   const some = envs.some((e) => hints[e]);
-  const [tone, text] = stateOf(on, some, check);
+  const company = health.company.includes(item.key);
+  const [tone, text] = stateOf(on, some, company, check);
 
   const send = async (body: object) => {
     setBusy(true);
@@ -319,7 +380,7 @@ function KeyRow({ item, health, must, check, onCheck, onChanged }: { item: KeyIt
               <TextInput
                 type="password"
                 autoComplete="new-password"
-                placeholder={hints[env] ? `저장됨 ${hints[env]} (바꾸려면 새로 입력)` : `${FIELD[env]?.[1] ?? "여기에 키를 붙여넣으세요"}`}
+                placeholder={hints[env] ? `저장됨 ${hints[env]} (바꾸려면 새로 입력)` : company ? "회사 키 사용 중 (내 키를 쓰려면 입력)" : `${FIELD[env]?.[1] ?? "여기에 키를 붙여넣으세요"}`}
                 value={values[env] ?? ""}
                 onChange={(e) => {
                   setSaved(false);
