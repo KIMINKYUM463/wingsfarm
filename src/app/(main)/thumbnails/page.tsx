@@ -183,10 +183,10 @@ export default function ThumbnailsPage() {
     setProgress({ done: 0, total: shots.length });
     setResults((prev) => ({ ...prev, ...Object.fromEntries(shots.map((s) => [s.id, { id: s.id, title: s.title, image: "", pending: true }])) }));
 
-    // 동시에 2장씩 — 한도·타임아웃 완화
+    // 동시에 5장씩. OpenAI 한도는 가장 낮은 유료 등급도 분당 20장, 브라우저는 한 주소에 6개까지만 동시에 연결한다
     const queue = [...shots];
     let done = 0;
-    const workers = [0, 1].map(async () => {
+    const workers = Array.from({ length: 5 }, async () => {
       while (queue.length && run === runRef.current) {
         await generateShot(queue.shift()!, run);
         if (run === runRef.current) setProgress({ done: ++done, total: shots.length });

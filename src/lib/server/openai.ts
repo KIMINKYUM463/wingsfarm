@@ -48,6 +48,9 @@ export function parseDataUrl(dataUrl: string) {
 
 export type ImageSize = "1024x1024" | "1536x1024" | "1024x1536";
 
+/** 보통 2분 안팎. SDK 기본값(10분)이면 응답이 멈춘 요청 하나에 10분 넘게 붙잡힌다 → 5분에서 끊고 한 번만 다시 */
+const IMAGE_CALL = { timeout: 5 * 60_000, maxRetries: 1 };
+
 /** 참고 사진이 있으면 images.edit(같은 상품 유지), 없으면 images.generate. 실패 시 null */
 export async function createImage(
   client: OpenAI,
@@ -60,8 +63,8 @@ export async function createImage(
         prompt,
         size,
         quality: "high",
-      })
-    : await client.images.generate({ model: OPENAI_IMAGE_MODEL, prompt, size, quality: "high" });
+      }, IMAGE_CALL)
+    : await client.images.generate({ model: OPENAI_IMAGE_MODEL, prompt, size, quality: "high" }, IMAGE_CALL);
   const b64 = result.data?.[0]?.b64_json;
   return b64 ? `data:image/png;base64,${b64}` : null;
 }
