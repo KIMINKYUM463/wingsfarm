@@ -1,6 +1,6 @@
 import { ENV_GROUPS, SERVER_ONLY_GROUPS } from "@/lib/envFile";
 import { checkKey } from "@/server/keyCheck";
-import { env, membersOn } from "@/server/member/context";
+import { membersOn, ownEnv } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ export const POST = withMember(async (req: Request) => {
   const body = (await req.json().catch(() => null)) as { groups?: unknown } | null;
   const groups = (Array.isArray(body?.groups) ? body.groups : [])
     .filter((g): g is keyof typeof ENV_GROUPS => typeof g === "string" && Object.hasOwn(ENV_GROUPS, g))
-    .filter((g) => !(membersOn() && SERVER_ONLY_GROUPS.has(g)) && ENV_GROUPS[g].every((k) => env(k)?.trim()));
+    .filter((g) => !(membersOn() && SERVER_ONLY_GROUPS.has(g)) && ENV_GROUPS[g].every((k) => ownEnv(k)?.trim()));
   if (!groups.length) return Response.json({ error: "확인할 키가 없어요. 먼저 키를 넣어 주세요." }, { status: 400 });
   return Response.json({ results: await Promise.all(groups.slice(0, 5).map(checkKey)) });
 });

@@ -2,7 +2,7 @@ import { keysToText } from "@/lib/apiKeys";
 import { MEMBER_ENV_KEYS } from "@/lib/envFile";
 import { tooMany } from "@/lib/server/rateLimit";
 import { checkLogin } from "@/server/member/accounts";
-import { env, membersOn } from "@/server/member/context";
+import { membersOn, ownEnv } from "@/server/member/context";
 import { currentAccount, withMember } from "@/server/member/request";
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
@@ -21,7 +21,7 @@ export const POST = withMember(async (req: Request) => {
 
   const keys: Record<string, string> = {};
   for (const k of MEMBER_ENV_KEYS) {
-    const value = env(k)?.trim();
+    const value = ownEnv(k)?.trim(); // 공용(회사) 키는 절대 담지 않는다
     if (value) keys[k] = value;
   }
   if (!Object.keys(keys).length) return fail("저장된 키가 없어요. 먼저 키를 넣어 주세요.", 400);

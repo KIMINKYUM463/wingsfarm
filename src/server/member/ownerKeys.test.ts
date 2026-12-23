@@ -1,43 +1,73 @@
-/** 배포 사이트에서 회사(운영자) 키가 남에게 쓰이지 않는지 */
-import { test } from 'node:test';
+/** 배포 사이트에서 회사(운영자) 키 중 무엇이 열리고 무엇이 막히는지 */
+import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENV_GROUPS, MEMBER_ENV_KEYS } from '@/lib/envFile';
+import { ENV_GROUPS, MEMBER_ENV_KEYS, PASSWORD_SITE_GROUPS, SHARED_GROUPS } from '@/lib/envFile';
 
 const OTHERS = ['FIGMA_ACCESS_TOKEN', 'GOOGLE_API_KEY', 'FAL_KEY', 'REPLICATE_API_KEY', 'REPLICATE_TOKEN', 'INSTAGRAM_USER_ID'];
 const ALL = [...MEMBER_ENV_KEYS, ...OTHERS];
-for (const k of ALL) process.env[k] = 'company-key';
+const keysIn = (groups: readonly (keyof typeof ENV_GROUPS)[]) => new Set<string>(groups.flatMap((g) => ENV_GROUPS[g]));
 for (const k of ENV_GROUPS.supabase) delete process.env[k];
 
-const { env, runAsMember } = await import('./context');
+const { env, ownEnv, runAsMember, runAsSystem, sharedReady } = await import('./context');
 const { openaiClient } = await import('@/lib/server/openai');
+const { searchAdCredentials } = await import('@/lib/server/naver');
 const { getGeminiApiKey, getFigmaConfig } = await import('@/server/lever/settings');
 const { geminiApiKey } = await import('@/server/shortform/geminiTts');
 const { replicateToken } = await import('@/server/shortform/aiScene');
 
-async function nothingWorks() {
-  for (const k of ALL) assert.equal(env(k), undefined, k);
+beforeEach(() => {
+  for (const k of ALL) process.env[k] = 'company-key';
+  process.env.VERCEL = '1';
+  process.env.MEMBERS = '1';
+});
+
+async function onlyOpen(open: Set<string>) {
+  for (const k of ALL) assert.equal(env(k), open.has(k) ? 'company-key' : undefined, k);
   assert.equal(openaiClient(), null);
   assert.equal(await getGeminiApiKey(), null);
   assert.ok(!geminiApiKey());
   assert.ok(!replicateToken());
 }
 
-test('배포 사이트 + 회원 방식 꺼짐: 회사 키를 아무도 못 쓴다', async () => {
-  process.env.VERCEL = '1';
+test('회원 방식 꺼짐: 무료 키만 열리고 AI·SNS 키는 막힌다', async () => {
   delete process.env.MEMBERS;
-  await nothingWorks();
+  await onlyOpen(keysIn(PASSWORD_SITE_GROUPS));
   assert.ok(!(await getFigmaConfig()).token);
 });
 
-test('배포 사이트 + 회원 방식: 키를 안 넣은 회원도 회사 키를 못 쓴다', async () => {
-  process.env.VERCEL = '1';
-  process.env.MEMBERS = '1';
-  await runAsMember('nokeys', {}, nothingWorks);
-  runAsMember('own', { OPENAI_API_KEY: 'mine' }, () => assert.equal(env('OPENAI_API_KEY'), 'mine'));
+test('회원 방식: 공용 키만 같이 쓰고 쿠팡·스토어·유튜브·SNS·AI는 자기 키가 있어야 한다', async () => {
+  await runAsMember('nokeys', {}, () => onlyOpen(keysIn(SHARED_GROUPS)));
+  assert.deepEqual(sharedReady(), [...SHARED_GROUPS]);
+  // 로그인 정보가 없으면 공용 키도 주지 않는다
+  for (const k of ALL) assert.equal(env(k), undefined);
+  runAsSystem(() => assert.equal(env('PEXELS_API_KEY'), undefined));
 });
 
-test('내 PC에서 혼자 쓰기: 서버 키가 그대로 쓰인다', () => {
+test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 못 만진다', () => {
+  runAsMember('nokeys', {}, () => {
+    for (const k of ALL) assert.equal(ownEnv(k), undefined, k);
+    assert.ok(searchAdCredentials());
+    assert.equal(searchAdCredentials(ownEnv), null);
+  });
+});
+
+test('자기 키를 다 넣으면 자기 것, 일부만 넣으면 회사 키와 섞지 않는다', () => {
+  runAsMember('part', { NAVER_AD_API_KEY: 'mine' }, () => assert.deepEqual(searchAdCredentials(), { apiKey: 'company-key', secretKey: 'company-key', customerId: 'company-key' }));
+  runAsMember('own', { NAVER_AD_API_KEY: 'a', NAVER_AD_SECRET_KEY: 'b', NAVER_AD_CUSTOMER_ID: 'c', OPENAI_API_KEY: 'mine' }, () => {
+    assert.deepEqual(searchAdCredentials(), { apiKey: 'a', secretKey: 'b', customerId: 'c' });
+    assert.equal(env('OPENAI_API_KEY'), 'mine');
+  });
+});
+
+test('서버에 공용 키가 없으면 회원이 직접 넣는다', () => {
+  delete process.env.KAMIS_CERT_KEY;
+  assert.ok(!sharedReady().includes('kamis'));
+  runAsMember('own', { KAMIS_CERT_KEY: 'k', KAMIS_CERT_ID: 'i' }, () => assert.equal(env('KAMIS_CERT_KEY'), 'k'));
+});
+
+test('내 PC에서 혼자 쓰기: 서버 키가 그대로 쓰이고 화면에서도 빠지지 않는다', () => {
   delete process.env.VERCEL;
   delete process.env.MEMBERS;
-  assert.equal(env('OPENAI_API_KEY'), 'company-key');
+  for (const k of ALL) assert.equal(env(k), 'company-key');
+  assert.deepEqual(sharedReady(), []);
 });

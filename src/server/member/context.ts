@@ -1,11 +1,12 @@
 /**
  * 회원 웹사이트 모드(MEMBERS=1)에서 "지금 누구의 요청인지"를 들고 다닌다.
- * - env('키'): 회원 모드면 그 회원이 넣은 키만, 내 PC에서 혼자 쓰면 서버 환경변수. 회원 모드가 아닌 배포 사이트에서는 항상 없음.
+ * - env('키'): 회원 모드면 그 회원이 넣은 키(무료 공용 키는 서버 것), 내 PC에서 혼자 쓰면 서버 환경변수. 회원 모드가 아닌 배포 사이트에서는 무료 키만.
  * - memberPrefix(): 저장 경로 앞에 붙는 회원별 폴더.
  * 회원을 모르는 채로 부르면 키는 없는 것으로, 저장소는 오류로 처리한다 — 실수로 남의 것이나 운영자 것을 쓰지 않게.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
+import { ENV_GROUPS, PASSWORD_SITE_GROUPS, SHARED_GROUPS } from '@/lib/envFile';
 
 /** id가 null이면 회원 명부를 다루는 시스템 작업 */
 interface MemberContext {
@@ -33,11 +34,24 @@ export function refreshKeys(keys: Record<string, string>) {
 
 export const memberId = () => als.getStore()?.id ?? null;
 
-/** 배포 사이트인데 회원 방식이 꺼져 있으면 누가 쓰는지 알 수 없다 → 운영자(회사) 키를 아무도 못 쓰게 한다 */
+/** 배포 사이트인데 회원 방식이 꺼져 있으면 누가 쓰는지 알 수 없다 → 무료 키(PASSWORD_SITE_GROUPS)만 열고 나머지 운영자(회사) 키는 막는다 */
 export const ownerKeysBlocked = () => Boolean(process.env.VERCEL) && !membersOn();
 
-export const env = (key: string): string | undefined =>
-  membersOn() ? als.getStore()?.keys[key] : ownerKeysBlocked() ? undefined : process.env[key];
+const openKeys = new Set<string>(PASSWORD_SITE_GROUPS.flatMap((g) => ENV_GROUPS[g]));
+const sharedGroupOf = new Map<string, readonly string[]>(SHARED_GROUPS.flatMap((g) => ENV_GROUPS[g].map((k) => [k, ENV_GROUPS[g]] as const)));
+
+/** 회원 모드면 그 회원이 직접 넣은 키만 (공용 키 제외). 화면 표시·내보내기처럼 '내 키'만 다뤄야 할 때 쓴다 */
+export const ownEnv = (key: string): string | undefined =>
+  membersOn() ? als.getStore()?.keys[key] : ownerKeysBlocked() && !openKeys.has(key) ? undefined : process.env[key];
+
+export function env(key: string): string | undefined {
+  const group = membersOn() && als.getStore()?.id ? sharedGroupOf.get(key) : undefined;
+  // 자기 키를 다 넣었으면 그것을, 아니면 묶음째 공용 키를 쓴다 (서로 다른 계정의 키가 섞이지 않게)
+  return group && !group.every((k) => ownEnv(k)?.trim()) ? process.env[key] : ownEnv(key);
+}
+
+/** 사용자가 안 넣어도 되는, 서버가 제공하는 공용 키 묶음 */
+export const sharedReady = () => (membersOn() || ownerKeysBlocked() ? SHARED_GROUPS.filter((g) => ENV_GROUPS[g].every((k) => process.env[k]?.trim())) : []);
 
 /** 회원별 폴더 `members/<id>` (혼자 쓰기·시스템 작업이면 '') */
 export function memberPrefix(): string {

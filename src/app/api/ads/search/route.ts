@@ -1,5 +1,6 @@
 import { adProblem } from "@/lib/searchAd";
 import { createSearchAd, NaverApiError, searchAdCredentials, searchAdGroups } from "@/lib/server/naver";
+import { ownEnv } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ const fail = (err: unknown) =>
 
 /** 파워링크 광고그룹 목록 */
 export const GET = withMember(async () => {
-  const creds = searchAdCredentials();
+  const creds = searchAdCredentials(ownEnv);
   if (!creds) return Response.json({ error: NO_KEY }, { status: 400 });
   try {
     return Response.json({ groups: await searchAdGroups(creds) });
@@ -21,7 +22,7 @@ export const GET = withMember(async () => {
 
 /** { group, headline, description, url } → 소재 하나를 꺼진 상태로 등록 */
 export const POST = withMember(async (req: Request) => {
-  const creds = searchAdCredentials();
+  const creds = searchAdCredentials(ownEnv);
   if (!creds) return Response.json({ error: NO_KEY }, { status: 400 });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const [group, headline, description, url] = ["group", "headline", "description", "url"].map((k) => String(body[k] ?? "").trim());

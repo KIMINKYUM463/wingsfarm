@@ -1,5 +1,5 @@
 import { saveMemberKeys } from "@/server/member/accounts";
-import { env, keysEditable, membersOn } from "@/server/member/context";
+import { keysEditable, membersOn, ownEnv, sharedReady } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
 import { saveGeminiApiKey } from "@/server/lever/settings";
 import { readFile, writeFile } from "node:fs/promises";
@@ -20,6 +20,8 @@ export type HealthResponse = Record<GroupKey, boolean> & {
   serverIp?: string;
   /** 넣은 키를 알아볼 끝 4자리 (고칠 수 있는 사람에게만) */
   hints: Record<string, string>;
+  /** 서버가 무료로 같이 쓰게 해 주는 묶음 — 사용자는 안 넣어도 된다 */
+  shared: GroupKey[];
 };
 
 /** 짧은 값은 끝자리만으로도 많이 드러나므로 넣었다는 표시만 */
@@ -28,15 +30,15 @@ const hint = (value: string) => (value.length >= 16 ? `••••${value.slice
 /** 키 값은 내보내지 않는다. 설정 여부와, 고칠 수 있는 사람에게만 끝 4자리를 알려준다 */
 export const GET = withMember(() => {
   // 저장소·비밀번호 잠금은 서비스 키가 아니라 서버 설정이라 서버에서 바로 읽는다
-  const has = (group: string, keys: readonly string[]) => keys.every((k) => Boolean((SERVER_ONLY_GROUPS.has(group) ? process.env[k] : env(k))?.trim()));
+  const has = (group: string, keys: readonly string[]) => keys.every((k) => Boolean((SERVER_ONLY_GROUPS.has(group) ? process.env[k] : ownEnv(k))?.trim()));
   const status = Object.fromEntries(Object.entries(ENV_GROUPS).map(([group, keys]) => [group, !(membersOn() && SERVER_ONLY_GROUPS.has(group)) && has(group, keys)])) as Record<GroupKey, boolean>;
   const hints: Record<string, string> = {};
   if (keysEditable())
     for (const k of membersOn() ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS) {
-      const value = env(k)?.trim();
+      const value = ownEnv(k)?.trim();
       if (value) hints[k] = hint(value);
     }
-  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
+  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, shared: sharedReady(), members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
   return Response.json(body);
 });
 

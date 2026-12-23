@@ -80,7 +80,12 @@ export function ApiKeys() {
     }
   };
 
-  const items = KEY_ITEMS.filter((i) => !(health?.members && SERVER_ONLY_GROUPS.has(i.key)));
+  // 서버가 같이 쓰게 해 주는 무료 키는 넣을 필요가 없으니 목록에서 뺀다
+  const isShared = (i: KeyItem) => Boolean(health && groupsOf(i).some((g) => health.shared.includes(g)));
+  const free = KEY_ITEMS.filter(isShared);
+  const items = KEY_ITEMS.filter((i) => !(health?.members && SERVER_ONLY_GROUPS.has(i.key)) && (!isShared(i) || i.ownUse)).map((i) =>
+    isShared(i) ? { ...i, use: i.ownUse!, features: Object.fromEntries(Object.keys(i.features).map((f) => [f, false])) } : i,
+  );
   const shown = feature === "all" ? items : items.filter((i) => feature in i.features);
   const connected = health ? shown.filter((i) => isOn(health, i)) : [];
   const missing = health && feature !== "all" ? shown.filter((i) => i.features[feature] && !isOn(health, i)) : [];
@@ -126,7 +131,7 @@ export function ApiKeys() {
         <>
           {!health.editable && (
             <div className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-              <b>아직 키를 넣을 수 없어요.</b> 서버에 있던 회사 키는 아무도 쓰지 못하게 막아 두었어요.
+              <b>아직 키를 넣을 수 없어요.</b> 요금이 들거나 회사 SNS에 연결된 키는 아무도 쓰지 못하게 막아 두었어요.
               <br />
               운영자가 서버에서 회원 방식(MEMBERS)을 켜면 여기에 각자 키를 넣는 칸과 저장 버튼이 나타나요.
             </div>
@@ -141,6 +146,12 @@ export function ApiKeys() {
               ) : (
                 "운영자가 알려 준 서버 IP를 등록하세요."
               )}
+            </p>
+          )}
+
+          {free.length > 0 && (
+            <p className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
+              <b>키 없이 바로 쓸 수 있어요:</b> {free.map((i) => (i.ownUse ? `${i.label} 검색수 조회` : i.label)).join(", ")}
             </p>
           )}
 
