@@ -497,3 +497,50 @@ details summary { cursor: pointer; margin-top: 6px; }
 .pub-vid video { width: 44px; height: 78px; object-fit: cover; border-radius: 6px; background: #222; flex: none; }
 .pub-preview { display: block; width: 100%; max-width: 260px; aspect-ratio: 9 / 16; margin-top: 8px; border-radius: 12px; background: #111; }
 .pub-layout .panel, #pub-box .panel { padding: 16px 18px; }
+
+/* ---------- 첫 화면: 새 프로젝트 버튼 + 저장된 프로젝트 ---------- */
+.proj-new {
+  display: flex; align-items: center; gap: 18px; width: 100%; margin-top: 18px; padding: 22px 26px;
+  border: 0; border-radius: 20px; background: var(--accent); color: var(--accent-ink); text-align: left; cursor: pointer;
+  transition: background .16s ease, box-shadow .16s ease;
+}
+.proj-new:hover { background: #d2e94a; box-shadow: 0 12px 30px rgba(160, 182, 30, .24); }
+.proj-new .plus { display: grid; place-items: center; flex-shrink: 0; width: 50px; height: 50px; border-radius: 14px; background: var(--accent-ink); color: var(--accent); font-size: 22px; }
+.proj-new .txt { flex: 1; min-width: 0; }
+.proj-new .txt b { display: block; font-size: 20px; line-height: 1.35; letter-spacing: -0.03em; }
+.proj-new .txt span { font-size: 14px; opacity: .78; }
+.proj-new .go { flex-shrink: 0; padding: 10px 18px; border-radius: 12px; background: var(--accent-ink); color: #fff; font-size: 14px; font-weight: 700; }
+.projs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 42px; margin-top: 38px; }
+.projs-head h2 { margin: 0; font-size: 20px; }
+.projs-head h2 span { margin-left: 4px; color: var(--ink-3); font-weight: 600; }
+.projs-head input { width: 240px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-size: 14px; }
+.projs-note { margin: 2px 0 16px; }
+.projs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 14px; }
+.projs-empty { grid-column: 1 / -1; padding: 46px 20px; border: 1px dashed var(--line-2); border-radius: 16px; color: var(--ink-2); text-align: center; }
+.proj {
+  display: flex; gap: 16px; padding: 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+  transition: box-shadow .16s ease, border-color .16s ease;
+}
+.proj:hover { box-shadow: var(--shadow); border-color: var(--line-2); }
+.proj:focus-visible, .proj-new:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.proj-cover { display: grid; place-items: center; flex-shrink: 0; width: 92px; min-height: 124px; border-radius: 10px; background: #22252b center 60% / cover no-repeat; color: var(--accent); font-size: 30px; font-weight: 800; }
+.proj-body { display: flex; flex-direction: column; flex: 1; min-width: 0; padding: 3px 4px 2px 0; }
+.proj-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.proj-name { min-width: 0; font-size: 16px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-left { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: var(--bg-2); color: var(--ink-2); font-size: 12px; font-weight: 700; }
+.proj-left.soon { background: var(--red-soft); color: #b32f2f; }
+.proj-kind { color: #6f7580; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proj-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: auto 0 6px; }
+.proj-steps span { padding-top: 5px; border-top: 3px solid var(--line); color: #6f7580; font-size: 12px; font-weight: 600; }
+.proj-steps span.on { border-color: var(--ink); color: var(--ink); }
+.proj-next { align-self: flex-end; font-size: 13px; font-weight: 700; }
+@media (max-width: 560px) {
+  .proj-new { padding: 18px; gap: 14px; }
+  .proj-new .go { display: none; }
+  .projs-head { flex-wrap: wrap; }
+  .projs-head input { width: 100%; }
+  .top { flex-wrap: wrap; padding: 10px 16px; gap: 10px; }
+  .top nav { order: 3; width: 100%; margin-left: 0; overflow-x: auto; scrollbar-width: none; }
+  .top nav a { flex-shrink: 0; white-space: nowrap; }
+}

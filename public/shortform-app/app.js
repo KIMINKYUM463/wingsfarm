@@ -100,7 +100,7 @@ function route() {
   clearInterval(S.previewTimer);
   const modal = $("#modal");
   if (!modal.hidden) { modal.hidden = true; modal.innerHTML = ""; }
-  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : path.startsWith("/publish") ? "publish" : "refs";
+  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : path.startsWith("/publish") ? "publish" : path.startsWith("/refs") ? "refs" : "home";
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === nav));
   if (nav === "make") {
     const M = S.make;
@@ -114,8 +114,71 @@ function route() {
   } else if (nav === "templates") renderTemplates();
   else if (nav === "jobs") renderJobs();
   else if (nav === "publish") renderPublishPage(q.job);
-  else renderRefs();
+  else if (nav === "refs") renderRefs();
+  else renderHome();
   window.scrollTo(0, 0);
+}
+
+/* ---------- 첫 화면: 새 프로젝트 · 저장한 프로젝트 ---------- */
+function projectCard(p) {
+  const s = p.state || {}, f = s.fields || {};
+  const kind = s.tpl === "clone" ? "레퍼런스 복제" : (tplOf(s.tpl) || {}).name || "템플릿 선택 전";
+  const prod = S.boot.products.find((x) => x.folder === s.folder);
+  const cover = prod && prod.photo ? `url('${esc(prod.photo)}')`
+    : s.ref ? `url('${thumb(esc(s.ref))}'),url('https://i.ytimg.com/vi/${esc(s.ref)}/hqdefault.jpg')` : "";
+  const steps = [["상품", !!s.folder], ["문구", !!s.drafted || !!f.title1], ["영상", !!s.job]];
+  const next = steps.find(([, done]) => !done);
+  const left = daysLeft(p);
+  const when = new Date(p.updated_at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return `<button type="button" class="proj" data-proj="${esc(p.id)}">
+    <span class="proj-cover" ${cover ? `style="background-image:${cover}"` : ""}>${cover ? "" : esc(p.name.trim().slice(0, 1))}</span>
+    <span class="proj-body">
+      <span class="proj-meta"><b class="proj-name">${esc(p.name)}</b><span class="proj-left ${left <= 2 ? "soon" : ""}">${left}일 남음</span></span>
+      <span class="proj-kind">${esc(kind)} · ${when}</span>
+      <span class="proj-steps">${steps.map(([label, done]) => `<span class="${done ? "on" : ""}">${label}</span>`).join("")}</span>
+      <span class="proj-next">${next ? `${next[0]} 이어서` : "완성본 고치기"} →</span>
+    </span>
+  </button>`;
+}
+
+async function renderHome() {
+  $("#app").innerHTML = `
+    <h1>숏폼 프로젝트</h1>
+    <button type="button" class="proj-new" id="proj-new">
+      <span class="plus">＋</span>
+      <span class="txt"><b>새 프로젝트 만들기</b><span>상품명만 있으면 시작할 수 있어요</span></span>
+      <span class="go">시작하기 →</span>
+    </button>
+    <div class="projs-head">
+      <h2>저장된 프로젝트 <span id="proj-count"></span></h2>
+      <input type="search" id="proj-q" placeholder="프로젝트 이름 찾기" aria-label="프로젝트 이름 찾기" hidden>
+    </div>
+    <p class="muted projs-note">작업은 자동으로 저장돼요. 마지막 저장 후 7일이 지나면 지워져요.</p>
+    <div class="projs" id="proj-list"><span class="muted">불러오는 중…</span></div>`;
+  const box = $("#proj-list"), q = $("#proj-q");
+  $("#proj-new").onclick = async () => {
+    await saveProject(); // 하던 작업을 저장하고 새로 시작
+    S.make = freshMake();
+    location.hash = "#/make";
+  };
+  try {
+    await projectQueue;
+    S.projects = await api("/api/projects");
+  } catch (e) {
+    box.innerHTML = `<div class="projs-empty">저장한 프로젝트를 불러오지 못했어요. 새로고침해 주세요.</div>`;
+    return;
+  }
+  if (!box.isConnected) return;
+  $("#proj-count").textContent = S.projects.length || "";
+  q.hidden = S.projects.length < 7; // 몇 개 없을 때는 찾기가 필요 없다
+  const draw = () => {
+    const list = S.projects.filter((p) => p.name.includes(q.value.trim()));
+    box.innerHTML = list.length ? list.map(projectCard).join("")
+      : `<div class="projs-empty">${S.projects.length ? "그 이름의 프로젝트가 없어요." : "아직 저장된 프로젝트가 없어요. 위에서 첫 프로젝트를 만들어 보세요."}</div>`;
+    box.querySelectorAll("[data-proj]").forEach((b) => b.onclick = () => openProject(S.projects.find((p) => p.id === b.dataset.proj)));
+  };
+  q.oninput = draw;
+  draw();
 }
 
 /* ---------- 레퍼런스 ---------- */
@@ -347,7 +410,7 @@ function renderTemplates() {
       }).join("")}
     </div>`;
   document.querySelectorAll("[data-reftpl]").forEach((b) => b.addEventListener("click", () => {
-    S.filter = { ...S.filter, tpl: b.dataset.reftpl, cat: "all", hook: "all", src: "all", q: "", limit: 60 }; location.hash = "#/";
+    S.filter = { ...S.filter, tpl: b.dataset.reftpl, cat: "all", hook: "all", src: "all", q: "", limit: 60 }; location.hash = "#/refs";
   }));
 }
 
@@ -436,7 +499,7 @@ async function renderMake() {
               <div class="mini" style="background-image:url('${thumb(ref.id)}'),url('https://i.ytimg.com/vi/${esc(ref.id)}/hqdefault.jpg')"></div>
               <div><b>${esc(ref.title)}</b><span class="muted">${views(ref.views)}회 · ${esc(hookOf(ref.hook).label)} · ${esc(hookOf(ref.hook).formula)}</span></div>
               <button class="btn small" id="ref-view">영상·분석 보기</button>
-            </div>` : `<div class="muted">레퍼런스를 고르면 그 영상의 훅 공식으로 문구 초안을 씁니다. 특정 영상의 구조를 그대로 따르려면 <a href="#/">레퍼런스</a>에서 “이 구조 그대로”를 누르세요.</div>`}
+            </div>` : `<div class="muted">레퍼런스를 고르면 그 영상의 훅 공식으로 문구 초안을 씁니다. 특정 영상의 구조를 그대로 따르려면 <a href="#/refs">레퍼런스</a>에서 “이 구조 그대로”를 누르세요.</div>`}
           ${isClone() && a ? `<div class="clone-sum">${anatomyMini(a)}</div>
             <div style="margin-top:8px"><a class="btn small ghost" href="#/make?tpl=${encodeURIComponent(ref ? ref.template : "고르는법")}&ref=${encodeURIComponent(M.ref)}">대신 일반 템플릿으로 만들기</a></div>`
           : `<div style="margin-top:12px">${structureHtml(t)}</div>
@@ -1032,6 +1095,7 @@ function projectState() {
   state.folder = M.info ? M.info.folder : "";
   return state;
 }
+const daysLeft = (p) => Math.max(1, Math.ceil((Date.parse(p.updated_at) + 7 * 864e5 - Date.now()) / 864e5));
 const projectSig = () => JSON.stringify([S.make.projectName || "", projectState()]);
 
 function openProject(p) {
@@ -1047,11 +1111,10 @@ function openProject(p) {
 function drawProjects() {
   const M = S.make, sel = $("#proj-sel");
   if (!sel) return;
-  const left = (p) => Math.max(1, Math.ceil((Date.parse(p.updated_at) + 7 * 864e5 - Date.now()) / 864e5));
   const list = S.projects || [];
   if (document.activeElement !== sel) {
     sel.innerHTML = `<option value="">저장한 프로젝트 불러오기… (${list.length})</option>` +
-      list.map((p) => `<option value="${esc(p.id)}" ${p.id === M.projectId ? "selected" : ""}>${esc(p.name)} · ${left(p)}일 남음</option>`).join("");
+      list.map((p) => `<option value="${esc(p.id)}" ${p.id === M.projectId ? "selected" : ""}>${esc(p.name)} · ${daysLeft(p)}일 남음</option>`).join("");
   }
 }
 
@@ -1761,7 +1824,7 @@ async function renderJobs() {
   const el = $("#jobs");
   try { S.jobs = await api("/api/jobs"); }
   catch (e) { el.innerHTML = `<div class="empty panel">목록을 불러오지 못했어요: ${esc(e.message)} <button class="btn small" onclick="renderJobs()">다시 시도</button></div>`; return; }
-  if (!S.jobs.length) { el.innerHTML = `<div class="empty panel">아직 만든 영상이 없어요. <a href="#/">레퍼런스</a>에서 시작해 보세요.</div>`; return; }
+  if (!S.jobs.length) { el.innerHTML = `<div class="empty panel">아직 만든 영상이 없어요. <a href="#/refs">레퍼런스</a>에서 시작해 보세요.</div>`; return; }
   el.innerHTML = S.jobs.map((j) => {
     const r = j.result || {};
     const th = r.type === "video" ? `<video src="${r.file}#t=1" preload="metadata" muted></video>` : r.type === "cards" ? `<img src="${r.files[0]}" alt="">` : esc({ queued: "대기", running: "만드는 중", drafting: "문구 쓰는 중", error: "실패" }[j.status] || "");
