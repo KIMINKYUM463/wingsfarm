@@ -1,4 +1,4 @@
-/** 설정 화면 "연결 상태" 카드별 환경변수 — 화면에서 입력·저장할 수 있는 키는 이것뿐 */
+/** "내 API 키" 화면의 서비스별 환경변수 — 화면에서 입력·저장할 수 있는 키는 이것뿐 */
 export const ENV_GROUPS = {
   openai: ["OPENAI_API_KEY"],
   naverDatalab: ["NAVER_CLIENT_ID", "NAVER_CLIENT_SECRET"],

@@ -15,7 +15,7 @@ const pixabayKey = () => env('PIXABAY_API_KEY')?.trim() ?? '';
 
 async function pixabay(params: Record<string, string>): Promise<PixabayVideo[]> {
   const key = pixabayKey();
-  if (!key) throw new ApiError(400, 'Pixabay API 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.');
+  if (!key) throw new ApiError(400, 'Pixabay API 키가 없어요. 내 API 키에서 넣어 주세요.');
   const url = new URL(API);
   url.searchParams.set('key', key);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -24,7 +24,7 @@ async function pixabay(params: Record<string, string>): Promise<PixabayVideo[]> 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
     if (res.status === 401 || res.status === 403 || /api key/i.test(text)) {
-      throw new ApiError(400, 'Pixabay API 키가 올바르지 않아요. 설정 → 연결 상태에서 확인해 주세요.');
+      throw new ApiError(400, 'Pixabay API 키가 올바르지 않아요. 내 API 키에서 확인해 주세요.');
     }
     throw new ApiError(502, `Pixabay 응답 오류 (${res.status})`);
   }

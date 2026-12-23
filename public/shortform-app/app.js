@@ -149,6 +149,7 @@ async function renderHome() {
       <span class="txt"><b>새 프로젝트 만들기</b><span>상품명만 있으면 시작할 수 있어요</span></span>
       <span class="go">시작하기 →</span>
     </button>
+    ${S.boot.keys && !S.boot.keys.openai ? `<p class="key-note">AI 문구와 특징 추천을 쓰려면 OpenAI 키가 필요해요. <a href="/keys?for=shortform" target="_top">키 넣으러 가기</a></p>` : ""}
     <div class="projs-head">
       <h2>저장된 프로젝트 <span id="proj-count"></span></h2>
       <input type="search" id="proj-q" placeholder="프로젝트 이름 찾기" aria-label="프로젝트 이름 찾기" hidden>
@@ -548,7 +549,7 @@ async function renderMake() {
             <div class="right"><button class="btn yellow" id="draft">${M.drafted ? "AI 초안 다시 쓰기" : isClone() ? "Claude가 내 상품으로 다시 쓰기" : "AI 문구 초안 만들기"}</button></div>
           </div>
           ${!M.info ? `<div class="locked-hint">2단계에서 <b>상품 저장</b>을 누르면 열려요.</div>` : ""}
-          ${M.drafted ? `<div class="draft-note">${M.via === "규칙" ? "AI 연결이 안 돼서 규칙 문구만 채웠어요. 직접 고치거나 키(FAL/OpenAI)를 확인한 뒤 다시 눌러 주세요." : M.via === "이전 작업" ? "이전에 만든 영상의 문구예요." : `AI가 쓴 초안이에요${M.via ? ` (${esc(M.via)})` : ""}. 숫자·산지·보관법처럼 사실 확인이 필요한 말은 꼭 확인해 주세요. <b>*별표*</b>로 감싼 단어는 강조색으로 나와요.`}</div>` : `<div class="muted" style="margin-bottom:10px">초안 없이 직접 써도 돼요. <b>*별표*</b>로 감싼 단어는 영상에서 강조색으로 나와요. AI 장면 영상은 FAL_KEY가 필요하고, 문구 초안은 OpenAI 키로도 됩니다.</div>`}
+          ${M.drafted ? `<div class="draft-note">${M.via === "규칙" ? "AI 연결이 안 돼서 규칙 문구만 채웠어요. 직접 고치거나 <a href='/keys?for=shortform' target='_top'>OpenAI 키</a>를 확인한 뒤 다시 눌러 주세요." : M.via === "이전 작업" ? "이전에 만든 영상의 문구예요." : `AI가 쓴 초안이에요${M.via ? ` (${esc(M.via)})` : ""}. 숫자·산지·보관법처럼 사실 확인이 필요한 말은 꼭 확인해 주세요. <b>*별표*</b>로 감싼 단어는 강조색으로 나와요.`}</div>` : `<div class="muted" style="margin-bottom:10px">초안 없이 직접 써도 돼요. <b>*별표*</b>로 감싼 단어는 영상에서 강조색으로 나와요. AI 장면 영상은 FAL_KEY가 필요하고, 문구 초안은 OpenAI 키로도 됩니다.</div>`}
           <div class="grid2" id="fields"></div>
           <div id="lint"></div>
         </section>
@@ -574,7 +575,7 @@ async function renderMake() {
           </div>
           <div class="modes">
             <div class="mode ${M.mode === "smart" ? "on" : ""}" data-mode="smart"><b>똑똑하게 채우기</b><span>가져온 영상이 입력한 키워드의 실물인지 AI가 확인해요. 다른 음식이거나 없으면 상품 사진으로 이미지를 만들어 영상으로 바꿔요.</span></div>
-            <div class="mode ${M.mode === "ai" ? "on" : ""} ${aiAvailable() ? "" : "disabled"}" data-mode="ai"><b>AI 장면 + 사진</b><span>${aiAvailable() ? "장면마다 Replicate/FAL이 상품 사진으로 5초 영상을 만들어요. 같은 장면은 캐시되어 처음만 비용이 들어요." : "REPLICATE_API_TOKEN(또는 FAL_KEY)을 .env.local에 넣으면 켤 수 있어요."}</span></div>
+            <div class="mode ${M.mode === "ai" ? "on" : ""} ${aiAvailable() ? "" : "disabled"}" data-mode="ai"><b>AI 장면 + 사진</b><span>${aiAvailable() ? "장면마다 Replicate/FAL이 상품 사진으로 5초 영상을 만들어요. 같은 장면은 캐시되어 처음만 비용이 들어요." : "<a href='/keys?for=shortform' target='_top'>내 API 키</a>에서 Replicate 키를 넣으면 켤 수 있어요."}</span></div>
             <div class="mode ${M.mode === "photo" ? "on" : ""}" data-mode="photo"><b>사진만 (무료·빠름)</b><span>${isClone() ? "캡처한 장면 초수대로 상품 사진을 영상으로 이어 붙여요." : "올린 사진을 천천히 확대하며 자막·음성을 입혀요. 1분 안팎."}</span></div>
           </div>
           <div class="opts">
@@ -863,7 +864,7 @@ function assetsPanelHtml(info) {
     <div class="assets-row">
       <select id="cc-shot">${ASSET_SHOTS.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join("")}</select>
       <button type="button" class="btn small" id="cc-search-btn" ${ccOk ? "" : "disabled"}>${ccOk ? "CC 검색" : "키 필요"}</button>
-      <span class="muted" id="cc-search-msg">${ccOk ? "" : "설정 → 연결 상태에서 유튜브 검색 키나 SerpAPI 키를 넣어 주세요"}</span>
+      <span class="muted" id="cc-search-msg">${ccOk ? "" : "내 API 키에서 유튜브 영상 찾기 키를 넣어 주세요"}</span>
     </div>
     <div id="cc-search-hits"></div>
   </div>`;
@@ -1584,7 +1585,7 @@ async function renderPublish(j, refill = false) {
   const row = (k, name) => {
     const s = st[k];
     const state = s.connected ? `<span class="status done">연결됨</span>`
-      : !s.ready ? `<span class="muted">키 없음 — 설정 → 연결 상태에서 입력</span>`
+      : !s.ready ? `<span class="muted">키 없음 · <a href="/keys?for=sns" target="_top">키 넣기</a></span>`
       : k === "youtube" ? `<a class="btn small" href="${PUB}youtube/connect" target="_blank" rel="noopener">구글 계정 연결</a>`
       : `<a class="btn small" href="${PUB}tiktok/connect" target="_blank" rel="noopener">틱톡 계정 연결</a>`;
     return `<label class="pub-row"><input type="checkbox" data-pub="${k}" ${s.connected ? "checked" : "disabled"}> <b>${name}</b> ${state}</label>`;

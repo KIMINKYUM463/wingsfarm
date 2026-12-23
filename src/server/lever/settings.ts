@@ -1,5 +1,5 @@
 import { saveMemberKeys } from '@/server/member/accounts';
-import { env, membersOn } from '@/server/member/context';
+import { env, membersOn, ownerKeysBlocked } from '@/server/member/context';
 import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_COPY_MODEL, isCopyModelId, type CopyModelId, type CopyModelInfo } from '@/shared/constants/copyModels';
@@ -36,6 +36,7 @@ export async function getSecret() {
 /** 화면에서 등록한 키 우선, 없으면 .env.local의 GEMINI_API_KEY */
 export async function getGeminiApiKey(): Promise<string | null> {
   if (membersOn()) return env('GEMINI_API_KEY') || null;
+  if (ownerKeysBlocked()) return null; // 예전에 화면에서 넣어 둔 회사 키도 쓰지 않는다
   const { geminiApiKey } = await readSettings();
   return geminiApiKey || env('GEMINI_API_KEY') || null;
 }
@@ -74,6 +75,7 @@ export async function getCopyModelInfo(): Promise<CopyModelInfo> {
 
 /** 화면 등록값 우선, 없으면 FIGMA_ACCESS_TOKEN / FIGMA_FILE_ID 환경 변수 */
 export async function getFigmaConfig(): Promise<Partial<FigmaConfig>> {
+  if (ownerKeysBlocked()) return { token: '', fileKey: '' };
   const { figma } = await readSettings();
   return {
     token: figma?.token || env('FIGMA_ACCESS_TOKEN') || '',

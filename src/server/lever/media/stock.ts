@@ -24,7 +24,7 @@ const SOURCES = Object.keys(PROVIDERS) as ExternalStock[];
 const isExternalStock = (source: StockSource): source is ExternalStock => source === 'pexels' || source === 'pixabay';
 
 const NO_KEY =
-  '무료 영상을 쓰려면 Pexels 또는 Pixabay API 키(무료)가 필요해요. 설정 → 연결 상태에서 넣어 주세요.';
+  '무료 영상을 쓰려면 Pexels 또는 Pixabay API 키(무료)가 필요해요. 내 API 키에서 넣어 주세요.';
 
 /** 같은 검색은 24시간 다시 묻지 않는다 (Pixabay 이용 조건 · 한도 절약) */
 const CACHE_MS = 24 * 60 * 60 * 1000;

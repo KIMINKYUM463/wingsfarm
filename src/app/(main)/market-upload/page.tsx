@@ -719,7 +719,7 @@ export default function MarketUploadPage() {
       {(!st.coupang || !st.naver || !st.images) && (
         <Notice tone="warn" className="mb-5">
           {!st.coupang &&
-            "쿠팡: 설정 → 연결 상태에 쿠팡 윙 Open API 키와 윙 로그인 아이디가 필요해요. "}
+            "쿠팡: 내 API 키에 쿠팡 윙 Open API 키와 윙 로그인 아이디가 필요해요. "}
           {!st.naver && "스마트스토어: 커머스API 키가 필요해요. "}
           {!st.images &&
             "쿠팡에 사진을 넣으려면 Supabase 저장소 또는 스마트스토어 키가 필요해요."}

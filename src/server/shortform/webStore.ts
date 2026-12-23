@@ -3,7 +3,7 @@
  * Vercel에서는 SUPABASE_* 환경변수가 있어야 저장·렌더가 된다.
  */
 import 'server-only';
-import { listFiles, readBinary, readJson, updateJson, writeData, writeJson } from '@/server/lever/store';
+import { listFiles, listFolders, readBinary, readJson, updateJson, writeData, writeJson } from '@/server/lever/store';
 import { publicUrl, saveFile } from '@/server/lever/storage';
 import { findAutoPhoto, type AutoPhotoSource } from '@/server/shortform/autoPhoto';
 
@@ -79,38 +79,36 @@ export function outputPath(fileName: string) {
   return `shortform/output/${fileName}`;
 }
 
-export async function listWebProducts(): Promise<SfProduct[]> {
-  const names = await listFiles(PRODUCTS);
-  const out: SfProduct[] = [];
-  for (const name of names) {
-    const meta = await readJson<Record<string, unknown> | null>(`${PRODUCTS}/${name}/product.json`, null);
-    if (!meta) continue;
-    const photoRel = productPhotoPath(name);
-    const hasPhoto = Boolean(await readBinary(`files/${photoRel}`));
-    out.push({
-      folder: name,
-      name: String(meta.name ?? name),
-      category: meta.category ? String(meta.category) : undefined,
-      origin: meta.origin ? String(meta.origin) : undefined,
-      unit: meta.unit ? String(meta.unit) : undefined,
-      price: meta.price as string | number | undefined,
-      memo: meta.memo ? String(meta.memo) : undefined,
-      en_name: meta.en_name ? String(meta.en_name) : undefined,
-      look: meta.look ? String(meta.look) : undefined,
-      photo: hasPhoto ? publicUrl(photoRel) : null,
-      photos: hasPhoto ? 1 : 0,
-      auto_photo: meta.auto_photo as AutoPhotoSource | undefined,
-      cached: [],
-      updated_at: meta.updated_at ? String(meta.updated_at) : undefined,
-    });
-  }
-  out.sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
-  return out;
+export async function readWebProduct(folder: string): Promise<SfProduct | null> {
+  if (!folder || /^\.+$|[\\/]/.test(folder)) return null;
+  const [meta, files] = await Promise.all([
+    readJson<Record<string, unknown> | null>(productJsonPath(folder), null),
+    listFiles(`${PRODUCTS}/${folder}`),
+  ]);
+  if (!meta) return null;
+  const photoRel = productPhotoPath(folder);
+  const hasPhoto = files.includes('00_studio.jpg');
+  return {
+    folder,
+    name: String(meta.name ?? folder),
+    category: meta.category ? String(meta.category) : undefined,
+    origin: meta.origin ? String(meta.origin) : undefined,
+    unit: meta.unit ? String(meta.unit) : undefined,
+    price: meta.price as string | number | undefined,
+    memo: meta.memo ? String(meta.memo) : undefined,
+    en_name: meta.en_name ? String(meta.en_name) : undefined,
+    look: meta.look ? String(meta.look) : undefined,
+    photo: hasPhoto ? publicUrl(photoRel) : null,
+    photos: hasPhoto ? 1 : 0,
+    auto_photo: meta.auto_photo as AutoPhotoSource | undefined,
+    cached: [],
+    updated_at: meta.updated_at ? String(meta.updated_at) : undefined,
+  };
 }
 
-export async function readWebProduct(folder: string): Promise<SfProduct | null> {
-  const all = await listWebProducts();
-  return all.find((p) => p.folder === folder) ?? null;
+export async function listWebProducts(): Promise<SfProduct[]> {
+  const all = await Promise.all((await listFolders(PRODUCTS)).map(readWebProduct));
+  return all.filter((p) => p !== null).sort((a, b) => String(b.updated_at ?? '').localeCompare(String(a.updated_at ?? '')));
 }
 
 export async function loadProductPhoto(folder: string): Promise<Buffer | null> {

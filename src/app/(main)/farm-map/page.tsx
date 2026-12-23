@@ -46,7 +46,7 @@ function SetupGuide({ sources }: { sources: FarmMapResponse["sources"] }) {
         </li>
         <li>마이페이지 → 개발계정 → 아무 API나 눌러 <b>일반 인증키(Decoding)</b> 복사 (세 API 모두 같은 키)</li>
         <li>
-          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>의 공공데이터포털 칸에 붙여넣고 저장
+          <Link href="/keys" className="text-emerald-700 underline">내 API 키</Link>의 공공데이터포털 칸에 붙여넣고 저장
         </li>
         <li>이 화면을 다시 열면 전국 데이터를 3~5분 동안 받아요 (그 뒤 7일마다 자동 갱신)</li>
       </ol>

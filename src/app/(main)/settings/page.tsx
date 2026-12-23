@@ -1,12 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type ChangeEvent } from "react";
 import type { Sku, Supplier } from "@/types";
 import { Badge, Button, Card, CommitNumber, EmptyState, Field, Modal, NumberInput, PageHeader, Table } from "@/components/ui";
 import { SkuForm, createEmptySku } from "@/components/SkuForm";
 import { SupplierForm } from "@/components/SupplierForm";
 import { AccountCard } from "@/components/Account";
-import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { emptySupplier } from "@/lib/data/defaults";
 import { downloadBlob } from "@/lib/file";
 import { toDateKey, uid, won } from "@/lib/format";
@@ -58,7 +58,9 @@ export default function SettingsPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <AccountCard />
-        <ConnectionStatus />
+        <Card title="API 키" className="lg:col-span-2" actions={<Link href="/keys" className="text-sm font-semibold text-emerald-700 underline">내 API 키 열기</Link>}>
+          <p className="text-sm text-stone-600">OpenAI·Gemini·쿠팡 같은 키는 ‘내 API 키’ 메뉴에서 한 번에 넣고 고쳐요.</p>
+        </Card>
 
         <Card title="채널 수수료 (%)" actions={<span className="text-xs text-stone-400">본인 카테고리·등급 기준으로 수정</span>}>
           <Table>

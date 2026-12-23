@@ -66,6 +66,8 @@ interface Backend {
   /** 폴더째 지우기 */
   removeTree(relPath: string): Promise<void>;
   list(relDir: string): Promise<string[]>;
+  /** 하위 폴더 이름만 (list는 Supabase에서 폴더를 빼고 준다) */
+  listFolders(relDir: string): Promise<string[]>;
 }
 
 const localBackend: Backend = {
@@ -108,6 +110,14 @@ const localBackend: Backend = {
       throw err;
     }
   },
+  async listFolders(relDir) {
+    try {
+      return (await readdir(resolveDataPath(relDir), { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name);
+    } catch (err) {
+      if (isNotFound(err)) return [];
+      throw err;
+    }
+  },
 };
 
 let supabase: SupabaseStorage | null | undefined;
@@ -142,6 +152,7 @@ const getBackend = (): Backend => {
       remove: (relPath) => storage.remove(toKey(relPath)),
       removeTree: (relPath) => storage.removeTree(toKey(relPath)),
       list: (relDir) => storage.list(toKey(relDir)),
+      listFolders: (relDir) => storage.listFolders(toKey(relDir)),
     };
   }
   return process.env.VERCEL ? readOnlyBackend : localBackend;
@@ -175,6 +186,8 @@ export const createData = (relPath: string, data: string) => getBackend().create
 export const removeTree = (relPath: string) => getBackend().removeTree(relPath);
 
 export const listFiles = (relDir: string) => getBackend().list(relDir);
+
+export const listFolders = (relDir: string) => getBackend().listFolders(relDir);
 
 const locks = new Map<string, Promise<unknown>>();
 

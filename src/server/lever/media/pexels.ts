@@ -14,12 +14,12 @@ const pexelsKey = () => env('PEXELS_API_KEY')?.trim() ?? '';
 
 async function pexels<T>(pathname: string, params: Record<string, string> = {}): Promise<T> {
   const key = pexelsKey();
-  if (!key) throw new ApiError(400, 'Pexels API 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.');
+  if (!key) throw new ApiError(400, 'Pexels API 키가 없어요. 내 API 키에서 넣어 주세요.');
   const url = new URL(`${API}${pathname}`);
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   const res = await fetch(url, { headers: { Authorization: key }, cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   if (res.status === 429) throw new ApiError(429, 'Pexels 검색 한도(시간당 200회)를 넘었어요. 잠시 뒤 다시 시도해 주세요.');
-  if (res.status === 401 || res.status === 403) throw new ApiError(400, 'Pexels API 키가 올바르지 않아요. 설정 → 연결 상태에서 확인해 주세요.');
+  if (res.status === 401 || res.status === 403) throw new ApiError(400, 'Pexels API 키가 올바르지 않아요. 내 API 키에서 확인해 주세요.');
   if (!res.ok) throw new ApiError(502, `Pexels 응답 오류 (${res.status})`);
   return (await res.json()) as T;
 }

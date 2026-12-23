@@ -13,14 +13,14 @@
 git clone https://github.com/KIMINKYUM463/wingsfarm.git
 cd wingsfarm
 npm ci             # package-lock.json 그대로 설치 (npm install 도 됨)
-cp .env.example .env.local   # 키는 나중에 설정 → 연결 상태 화면에서 넣어도 됨
+cp .env.example .env.local   # 키는 나중에 내 API 키 화면에서 넣어도 됨
 npm run dev        # http://localhost:3000
 npm test           # 마진 계산·출고 지연 문구 단위 테스트 (Node 24 내장 러너)
 npm run typecheck  # 타입 검사
 npm run lint
 ```
 
-`.env.example`을 `.env.local`로 복사하고 키를 넣은 뒤 서버를 재시작하세요. 연결 여부는 **설정 → 연결 상태** 카드에서 확인할 수 있습니다.
+`.env.example`을 `.env.local`로 복사하고 키를 넣은 뒤 서버를 재시작하세요. 연결 여부는 **내 API 키** 카드에서 확인할 수 있습니다.
 - `OPENAI_API_KEY`: CS·키워드 AI·상품명·마케팅·썸네일·검색태그 (선택: `OPENAI_MODEL`, 이미지용 `OPENAI_IMAGE_MODEL`)
 - 상세페이지 제작은 **Gemini API 키**를 씁니다. 화면의 프로필 메뉴 → API 키 설정에서 등록(권장)하거나 `GEMINI_API_KEY`에 넣으세요. (선택: `GEMINI_TEXT_MODEL`, `GEMINI_IMAGE_MODEL`, 저장 폴더 `LEVER_DATA_DIR`)
 - `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET`: 대시보드 트렌드, 키워드 분석의 추이·고객층 (데이터랩 쇼핑인사이트, 2027-06-30까지 개발자센터 키 사용 가능 → 이후 NAVER API HUB 키로 교체)
@@ -46,13 +46,14 @@ npm run lint
 ### 회원 웹사이트로 운영하기 (여러 사람이 가입해서 각자 키로 사용)
 1. 서버 환경변수에 `MEMBERS=1`과 `APP_SECRET`(32자 이상 임의 문자열)을 넣습니다. `APP_SECRET`은 키 암호화에 쓰므로 **바꾸지 말고 따로 보관**하세요. 바꾸면 회원이 저장한 키를 풀 수 없습니다.
 2. **https 주소**로 여세요. http로는 (localhost 빼고) 로그인되지 않습니다.
-3. 회원은 `/login`에서 이메일로 가입하고, 설정 → 연결 상태에 자기 키를 넣습니다. 서버의 `OPENAI_API_KEY`·`COUPANG_*` 같은 키는 회원에게 쓰이지 않습니다.
+3. 회원은 `/login`에서 이메일로 가입하고, 내 API 키에 자기 키를 넣습니다. 서버의 `OPENAI_API_KEY`·`COUPANG_*` 같은 키는 회원에게 쓰이지 않습니다.
 4. 회원이 쿠팡·스마트스토어 키에 등록할 IP는 **서버의 공인 IP**입니다. `SERVER_IP`에 넣으면 설정 화면에 표시됩니다.
 5. 선택: `SIGNUP_CODE`를 넣으면 코드를 아는 사람만 가입할 수 있습니다.
 
 - 나뉘는 것: API 키, 상세페이지, 주문 기록·예약, 숏폼, SNS 연결, 브라우저 저장 자료. 회원 자료는 `members/<회원>` 폴더, 명부는 `accounts/`에 있습니다(`.data` 또는 Supabase 버킷). 백업은 이 폴더와 `APP_SECRET`을 함께 하세요.
 - 운영자 명령: `npm run member -- list`, `npm run member -- reset 이메일`(임시 비밀번호), `npm run member -- delete 이메일`. 메일 발송 기능은 없어서 비밀번호를 잊은 회원은 운영자가 바꿔 줍니다.
 - 이 PC에서 혼자 쓰던 자료는 회원 계정으로 옮겨지지 않습니다. `MEMBERS`를 비우면 원래대로 보입니다.
+- Vercel에 배포했는데 `MEMBERS`를 켜지 않으면 서버에 넣어 둔 API 키는 아무도 쓰지 못합니다(회사 키 보호). 내 PC에서 혼자 쓸 때는 그대로 쓰입니다.
 - 새 API 라우트는 `withMember(...)`로 감싸고, 회원 키는 `env('이름')`으로 읽으세요(`src/server/member`).
 
 ## 기능
@@ -73,7 +74,8 @@ npm run lint
 | 가격 마진 계산기 | **전체 상품 역마진 점검표**(공급가 즉시 수정·이력·공급가 변동 시뮬레이션·권장가 적용), 단일 상품 실마진, 중량 옵션 권장가 |
 | CS 도우미 | AI 답변(문의 캡처·글 → 유형·감정·증빙·할 일) + **출고 지연 선제 안내** 문구(톡톡·문자·공지) |
 | 운영 체크리스트 | 매일·매주·매월 SOP (출고·CS·시세·제철·정산) |
-| 설정 | 연결 상태(기본·마켓 연동·숏폼 묶음, 화면에서 키 입력), 수수료, 기본 비용, 공급처, 상품(채널별 판매가), JSON 백업/복원 |
+| 내 API 키 | 서비스마다 한 번만 넣는 키 목록 — 기능별로 필요한 키 보기, 넣기·수정·지우기·연결 확인, 메모장 파일로 저장·불러오기(회원 방식) |
+| 설정 | 수수료, 기본 비용, 공급처, 상품(채널별 판매가), JSON 백업/복원 |
 
 "작업 중인 상품"은 상품명·태그·썸네일·마케팅·출고 지연 안내 화면이 함께 씁니다(사이드바에 표시).
 

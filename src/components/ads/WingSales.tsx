@@ -185,7 +185,7 @@ function SetupGuide() {
           업체 입력 방식 <b>자체개발(직접입력)</b>, IP 칸에 이 프로그램이 돌아가는 PC·서버의 <b>공인 IP</b>
         </li>
         <li>
-          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>에 업체코드, Access Key, Secret Key를 넣고 저장
+          <Link href="/keys" className="text-emerald-700 underline">내 API 키</Link>에 업체코드, Access Key, Secret Key를 넣고 저장
         </li>
       </ol>
       <p className="mt-3 text-xs text-stone-400">키는 발급 후 사용까지 최대 하루가 걸릴 수 있고, 180일마다 다시 발급해야 해요.</p>

@@ -277,7 +277,7 @@ export async function handleShortformNode(
             notice: process.env.VERCEL
               ? hasAiSceneProvider()
                 ? '웹 엔진 · Replicate/FAL로 AI 장면·사진만 모드를 쓸 수 있어요.'
-                : '웹 엔진입니다. REPLICATE_API_TOKEN을 넣으면 AI 장면 모드가 켜져요. 사진만 모드는 바로 쓸 수 있어요.'
+                : '웹 엔진입니다. 내 API 키에서 Replicate 키를 넣으면 AI 장면 모드가 켜져요. 사진만 모드는 바로 쓸 수 있어요.'
               : undefined,
           },
         };
@@ -337,7 +337,7 @@ export async function handleShortformNode(
         if (!hasSerpApi()) {
           return {
             ok: false,
-            error: 'SerpAPI 키가 없어요. 설정 → 연결 상태에서 넣어 주세요',
+            error: 'SerpAPI 키가 없어요. 내 API 키에서 넣어 주세요',
             status: 400,
           };
         }
@@ -356,7 +356,7 @@ export async function handleShortformNode(
           return {
             ok: false,
             error:
-              '무료 영상 검색에는 유튜브 검색 키나 SerpAPI 키가 필요해요. 설정 → 연결 상태에서 넣어 주세요.',
+              '무료 영상 검색에는 유튜브 영상 찾기 키가 필요해요. 내 API 키에서 넣어 주세요.',
             status: 400,
           };
         }

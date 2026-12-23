@@ -1,6 +1,7 @@
 import { saveMemberKeys } from "@/server/member/accounts";
-import { env, membersOn } from "@/server/member/context";
+import { env, keysEditable, membersOn } from "@/server/member/context";
 import { withMember } from "@/server/member/request";
+import { saveGeminiApiKey } from "@/server/lever/settings";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { OPENAI_IMAGE_MODEL, OPENAI_MODEL } from "@/lib/server/openai";
@@ -17,27 +18,41 @@ export type HealthResponse = Record<GroupKey, boolean> & {
   members: boolean;
   /** 쿠팡·네이버에 등록할 서버 공인 IP (운영자가 SERVER_IP로 알려 준 경우) */
   serverIp?: string;
+  /** 넣은 키를 알아볼 끝 4자리 (고칠 수 있는 사람에게만) */
+  hints: Record<string, string>;
 };
 
-/** 배포 서버에서는 남이 키를 바꾸지 못하게 막고, 내 PC의 개발 서버(npm run dev)에서만 저장을 허용한다 */
-const canEdit = () => membersOn() || process.env.NODE_ENV === "development" && !process.env.VERCEL;
+/** 짧은 값은 끝자리만으로도 많이 드러나므로 넣었다는 표시만 */
+const hint = (value: string) => (value.length >= 16 ? `••••${value.slice(-4)}` : "••••");
 
-/** 키 값은 절대 내보내지 않고, 설정 여부만 알려준다 */
+/** 키 값은 내보내지 않는다. 설정 여부와, 고칠 수 있는 사람에게만 끝 4자리를 알려준다 */
 export const GET = withMember(() => {
-  const has = (keys: readonly string[]) => keys.every((k) => Boolean(env(k)?.trim()));
-  const status = Object.fromEntries(Object.entries(ENV_GROUPS).map(([group, keys]) => [group, !(membersOn() && SERVER_ONLY_GROUPS.has(group)) && has(keys)])) as Record<GroupKey, boolean>;
-  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: canEdit(), members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
+  // 저장소·비밀번호 잠금은 서비스 키가 아니라 서버 설정이라 서버에서 바로 읽는다
+  const has = (group: string, keys: readonly string[]) => keys.every((k) => Boolean((SERVER_ONLY_GROUPS.has(group) ? process.env[k] : env(k))?.trim()));
+  const status = Object.fromEntries(Object.entries(ENV_GROUPS).map(([group, keys]) => [group, !(membersOn() && SERVER_ONLY_GROUPS.has(group)) && has(group, keys)])) as Record<GroupKey, boolean>;
+  const hints: Record<string, string> = {};
+  if (keysEditable())
+    for (const k of membersOn() ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS) {
+      const value = env(k)?.trim();
+      if (value) hints[k] = hint(value);
+    }
+  const body: HealthResponse = { ...status, textModel: OPENAI_MODEL, imageModel: OPENAI_IMAGE_MODEL, editable: keysEditable(), hints, members: membersOn(), serverIp: (membersOn() && process.env.SERVER_IP?.trim()) || undefined };
   return Response.json(body);
 });
 
-/** { values: { OPENAI_API_KEY: "..." } } → .env.local(회원 웹사이트면 내 회원 정보)에 저장하고 바로 적용. 빈 값은 건너뜀 */
+/** { values: { OPENAI_API_KEY: "..." }, remove: ["PEXELS_API_KEY"] } → .env.local(회원 웹사이트면 내 회원 정보)에 저장하고 바로 적용. 빈 값은 건너뛰고, 지울 키는 remove로 받는다 */
 export const POST = withMember(async (request: Request) => {
-  if (!canEdit()) return Response.json({ error: "배포 서버에서는 화면에서 키를 바꿀 수 없습니다. 환경변수로 설정하세요." }, { status: 403 });
+  if (!keysEditable()) return Response.json({ error: "배포 서버에서는 화면에서 키를 바꿀 수 없습니다. 환경변수로 설정하세요." }, { status: 403 });
 
-  const body = (await request.json().catch(() => null)) as { values?: Record<string, unknown> } | null;
+  const body = (await request.json().catch(() => null)) as { values?: Record<string, unknown>; remove?: unknown } | null;
+  const allowed = membersOn() ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS;
   const values: Record<string, string> = {};
+  for (const key of Array.isArray(body?.remove) ? body.remove : []) {
+    if (typeof key !== "string" || !allowed.has(key)) return Response.json({ error: "지울 수 없는 항목이에요." }, { status: 400 });
+    values[key] = "";
+  }
   for (const [key, raw] of Object.entries(body?.values ?? {})) {
-    if (!(membersOn() ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS).has(key)) return Response.json({ error: `저장할 수 없는 항목: ${key}` }, { status: 400 });
+    if (!allowed.has(key)) return Response.json({ error: `저장할 수 없는 항목: ${key}` }, { status: 400 });
     const value = typeof raw === "string" ? raw.trim() : "";
     if (!value) continue;
     if (/\s/.test(value)) return Response.json({ error: `${key}: 공백·줄바꿈은 넣을 수 없습니다.` }, { status: 400 });
@@ -51,6 +66,9 @@ export const POST = withMember(async (request: Request) => {
     await saveMemberKeys(values);
     return GET();
   }
+
+  // 예전에 상세페이지 화면에서 따로 넣은 Gemini 키가 새 키를 가리지 않게 지운다
+  if ("GEMINI_API_KEY" in values) await saveGeminiApiKey(null);
 
   const root = process.cwd();
   const file = path.join(root, ".env.local");

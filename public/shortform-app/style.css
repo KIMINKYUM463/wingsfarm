@@ -510,6 +510,9 @@ details summary { cursor: pointer; margin-top: 6px; }
 .proj-new .txt b { display: block; font-size: 20px; line-height: 1.35; letter-spacing: -0.03em; }
 .proj-new .txt span { font-size: 14px; opacity: .78; }
 .proj-new .go { flex-shrink: 0; padding: 10px 18px; border-radius: 12px; background: var(--accent-ink); color: #fff; font-size: 14px; font-weight: 700; }
+.key-note { margin: 14px 0 0; padding: 12px 16px; border: 1px solid #efe0a0; border-radius: 12px; background: #fff8d6; color: #6b5a00; font-size: 14px; }
+.key-note a { font-weight: 700; }
+.top .exit + .exit { margin-left: 0; }
 .projs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 42px; margin-top: 38px; }
 .projs-head h2 { margin: 0; font-size: 20px; }
 .projs-head h2 span { margin-left: 4px; color: var(--ink-3); font-weight: 600; }

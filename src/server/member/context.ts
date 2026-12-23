@@ -1,6 +1,6 @@
 /**
  * 회원 웹사이트 모드(MEMBERS=1)에서 "지금 누구의 요청인지"를 들고 다닌다.
- * - env('키'): 회원 모드면 그 회원이 넣은 키만, 아니면(내 PC 혼자 쓰기) 서버 환경변수.
+ * - env('키'): 회원 모드면 그 회원이 넣은 키만, 내 PC에서 혼자 쓰면 서버 환경변수. 회원 모드가 아닌 배포 사이트에서는 항상 없음.
  * - memberPrefix(): 저장 경로 앞에 붙는 회원별 폴더.
  * 회원을 모르는 채로 부르면 키는 없는 것으로, 저장소는 오류로 처리한다 — 실수로 남의 것이나 운영자 것을 쓰지 않게.
  */
@@ -19,6 +19,9 @@ const als = (g.__wingsfarmMember ??= new AsyncLocalStorage<MemberContext>());
 
 export const membersOn = () => process.env.MEMBERS === '1';
 
+/** '내 API 키' 화면에서 키를 바꿀 수 있는지 — 배포 서버에서는 남이 못 바꾸게 막고, 회원 웹사이트와 내 PC 개발 서버만 허용한다 */
+export const keysEditable = () => membersOn() || (process.env.NODE_ENV === 'development' && !process.env.VERCEL);
+
 export const runAsMember = <T>(id: string, keys: Record<string, string>, fn: () => T): T => als.run({ id, keys }, fn);
 export const runAsSystem = <T>(fn: () => T): T => als.run({ id: null, keys: {} }, fn);
 
@@ -30,7 +33,11 @@ export function refreshKeys(keys: Record<string, string>) {
 
 export const memberId = () => als.getStore()?.id ?? null;
 
-export const env = (key: string): string | undefined => (membersOn() ? als.getStore()?.keys[key] : process.env[key]);
+/** 배포 사이트인데 회원 방식이 꺼져 있으면 누가 쓰는지 알 수 없다 → 운영자(회사) 키를 아무도 못 쓰게 한다 */
+export const ownerKeysBlocked = () => Boolean(process.env.VERCEL) && !membersOn();
+
+export const env = (key: string): string | undefined =>
+  membersOn() ? als.getStore()?.keys[key] : ownerKeysBlocked() ? undefined : process.env[key];
 
 /** 회원별 폴더 `members/<id>` (혼자 쓰기·시스템 작업이면 '') */
 export function memberPrefix(): string {

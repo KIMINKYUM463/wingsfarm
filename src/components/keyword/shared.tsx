@@ -100,7 +100,7 @@ const SETUP_GUIDE: Record<KeywordReport["notices"][number]["service"], { title: 
     steps: [
       "네이버 검색광고(searchad.naver.com) 가입 → 광고 집행 없이도 발급 가능",
       "도구 > API 사용 관리 > 네이버 검색광고 API 서비스 신청",
-      "액세스 라이선스·비밀키·CUSTOMER_ID를 설정 → 연결 상태에 넣고 저장",
+      "액세스 라이선스·비밀키·CUSTOMER_ID를 내 API 키에 넣고 저장",
     ],
     link: "https://searchad.naver.com",
   },

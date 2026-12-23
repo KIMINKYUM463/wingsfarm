@@ -32,7 +32,7 @@ export function LoginForm({ members, needsCode }: { members: boolean; needsCode:
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(members ? { action: signUp ? "signup" : "login", email, password, code, agree } : { password }),
       });
-      if (res.ok) return window.location.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
+      if (res.ok) return window.location.replace(signUp && members ? "/keys" : safeNext(new URLSearchParams(window.location.search).get("next")));
       setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "로그인하지 못했어요.");
       setPassword("");
     } catch {

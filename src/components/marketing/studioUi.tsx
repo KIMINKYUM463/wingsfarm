@@ -350,8 +350,8 @@ export function PostError({ error }: { error: string }) {
     <p role="alert" className="mt-2 text-sm text-rose-600">
       {error}
       {/토큰|키|설정/.test(error) && (
-        <Link href="/settings" className="ml-2 font-semibold underline">
-          설정 열기
+        <Link href="/keys" className="ml-2 font-semibold underline">
+          내 API 키 열기
         </Link>
       )}
     </p>

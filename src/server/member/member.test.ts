@@ -64,6 +64,37 @@ test('키: 회원별로만 보이고 운영자 키로 대신하지 않으며 암
   assert.equal(ctx.childEnv().OPENAI_API_KEY, undefined);
 });
 
+test('키 하나를 넣고·바꾸고·지우면 쓰는 곳 모두에 바로 반영된다', async () => {
+  const { openaiClient } = await import('@/lib/server/openai');
+  const { getGeminiApiKey, getApiKeyInfo } = await import('@/server/lever/settings');
+  const { geminiApiKey } = await import('@/server/shortform/geminiTts');
+  const { replicateToken, hasAiSceneProvider } = await import('@/server/shortform/aiScene');
+  await acc.asAccount(b, async () => {
+    for (const v of ['first', 'second', '']) {
+      await acc.saveMemberKeys({ OPENAI_API_KEY: v, GEMINI_API_KEY: v, REPLICATE_API_TOKEN: v });
+      const want = v || undefined;
+      assert.equal(openaiClient()?.apiKey, want);
+      assert.equal((await getGeminiApiKey()) ?? undefined, want);
+      assert.equal(Boolean(await getApiKeyInfo()), Boolean(v));
+      assert.equal(geminiApiKey(), want);
+      assert.equal(replicateToken() || undefined, want);
+      assert.equal(hasAiSceneProvider(), Boolean(v));
+    }
+  });
+});
+
+test('회원 키는 env()로만 읽고, 모든 키가 화면에 있다', async () => {
+  const { ENV_GROUPS, MEMBER_ENV_KEYS } = await import('@/lib/envFile');
+  const { KEY_ITEMS } = await import('@/lib/apiKeys');
+  const direct = new RegExp(`process\\.env(\\.|\\[['"])(${[...MEMBER_ENV_KEYS].join('|')})\\b`);
+  for (const file of readdirSync(path.join(cwd, 'src'), { recursive: true, encoding: 'utf8' })) {
+    if (!/\.tsx?$/.test(file) || /\.test\.ts$/.test(file)) continue;
+    assert.ok(!direct.test(readFileSync(path.join(cwd, 'src', file), 'utf8')), `${file}: 회원 키는 env('이름')으로 읽어야 해요`);
+  }
+  const shown = new Set<string>(KEY_ITEMS.flatMap((i) => [i.key, ...(i.also ?? [])]));
+  assert.deepEqual(Object.keys(ENV_GROUPS).filter((g) => !shown.has(g)), ['serpapi', 'passwordLock']);
+});
+
 test('저장소: 서로의 자료를 못 보고, 폴더 밖으로도 못 나간다', async () => {
   await acc.asAccount(a, () => store.writeJson('projects/p1.json', { who: 'a' }));
   await acc.asAccount(b, async () => {

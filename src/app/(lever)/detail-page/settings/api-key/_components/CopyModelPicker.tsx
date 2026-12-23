@@ -39,7 +39,7 @@ const CopyModelPicker = ({ initialData }: { initialData: CopyModelInfo }) => {
       </div>
 
       {info.model === 'gpt' && !info.openaiReady && (
-        <p className="description text-[#F2860A]">OpenAI 키가 없어 지금은 Gemini가 대신 써요. 설정 → 연결 상태에서 OpenAI 키를 넣어 주세요.</p>
+        <p className="description text-[#F2860A]">OpenAI 키가 없어 지금은 Gemini가 대신 써요. 내 API 키에서 OpenAI 키를 넣어 주세요.</p>
       )}
       {justSaved && <p className="description text-(--color-success)">저장되었습니다. 다음 문구부터 적용돼요.</p>}
     </div>

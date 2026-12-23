@@ -27,8 +27,8 @@ export function CoupangOrderLoader({ onLoad }: { onLoad: (table: LoadedTable) =>
           text: (
             <>
               쿠팡 윙 API 키가 없어요.{" "}
-              <Link href="/settings" className="font-medium underline">
-                설정 → 연결 상태
+              <Link href="/keys" className="font-medium underline">
+                내 API 키
               </Link>
               에서 쿠팡 윙 Open API 키 3개를 넣어 주세요.
             </>

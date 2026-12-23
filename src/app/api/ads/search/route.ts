@@ -4,7 +4,7 @@ import { withMember } from "@/server/member/request";
 
 export const dynamic = "force-dynamic";
 
-const NO_KEY = "설정 → 연결 상태에서 네이버 검색광고 키 3개를 먼저 넣어 주세요.";
+const NO_KEY = "내 API 키에서 네이버 검색광고 키 3개를 먼저 넣어 주세요.";
 const fail = (err: unknown) =>
   Response.json({ error: err instanceof NaverApiError ? err.userMessage : `네이버 검색광고: ${err instanceof Error ? err.message : err}` }, { status: 502 });
 
