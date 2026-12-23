@@ -85,9 +85,7 @@ export function ApiKeys() {
   // 서버가 같이 쓰게 해 주는 무료 키는 넣을 필요가 없으니 목록에서 뺀다
   const isShared = (i: KeyItem) => Boolean(health && groupsOf(i).some((g) => health.shared.includes(g)));
   const free = KEY_ITEMS.filter(isShared);
-  const items = KEY_ITEMS.filter((i) => !(health?.members && SERVER_ONLY_GROUPS.has(i.key)) && (!isShared(i) || i.ownUse)).map((i) =>
-    isShared(i) ? { ...i, use: i.ownUse!, features: Object.fromEntries(Object.keys(i.features).map((f) => [f, false])) } : i,
-  );
+  const items = KEY_ITEMS.filter((i) => !(health?.members && SERVER_ONLY_GROUPS.has(i.key)) && !isShared(i));
   const shown = feature === "all" ? items : items.filter((i) => feature in i.features);
   const connected = health ? shown.filter((i) => isOn(health, i)) : [];
   const missing = health && feature !== "all" ? shown.filter((i) => i.features[feature] && !isOn(health, i)) : [];
@@ -153,7 +151,7 @@ export function ApiKeys() {
 
           {free.length > 0 && (
             <p className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
-              <b>키 없이 바로 쓸 수 있어요:</b> {free.map((i) => (i.ownUse ? `${i.label} 검색수 조회` : i.label)).join(", ")}
+              <b>키 없이 바로 쓸 수 있어요:</b> {free.map((i) => i.label).join(", ")}
             </p>
           )}
 

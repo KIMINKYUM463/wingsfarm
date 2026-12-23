@@ -10,7 +10,7 @@ for (const k of ENV_GROUPS.supabase) delete process.env[k];
 
 const { env, ownEnv, runAsMember, runAsSystem, sharedReady } = await import('./context');
 const { openaiClient } = await import('@/lib/server/openai');
-const { searchAdCredentials } = await import('@/lib/server/naver');
+const { openApiCredentials, searchAdCredentials } = await import('@/lib/server/naver');
 const { getGeminiApiKey, getFigmaConfig } = await import('@/server/lever/settings');
 const { geminiApiKey } = await import('@/server/shortform/geminiTts');
 const { replicateToken } = await import('@/server/shortform/aiScene');
@@ -29,14 +29,13 @@ async function onlyOpen(open: Set<string>) {
   assert.ok(!replicateToken());
 }
 
-test('회원 방식 꺼짐: 공용 키만 열리고 쿠팡·스토어·유튜브·SNS·AI 키는 막힌다', async () => {
+test('회원 방식 꺼짐: 공용 키만 열리고 네이버·쿠팡·스토어·유튜브·SNS·AI 키는 막힌다', async () => {
   delete process.env.MEMBERS;
   await onlyOpen(keysIn(SHARED_GROUPS));
-  assert.equal(searchAdCredentials(ownEnv), null); // 회사 광고 계정은 못 만진다
   assert.ok(!(await getFigmaConfig()).token);
 });
 
-test('회원 방식: 공용 키만 같이 쓰고 쿠팡·스토어·유튜브·Pixabay·SNS·AI는 자기 키가 있어야 한다', async () => {
+test('회원 방식: 공용 키만 같이 쓰고 네이버·쿠팡·스토어·유튜브·Pixabay·SNS·AI는 자기 키가 있어야 한다', async () => {
   await runAsMember('nokeys', {}, () => onlyOpen(keysIn(SHARED_GROUPS)));
   assert.deepEqual(sharedReady(), [...SHARED_GROUPS]);
   // 로그인 정보가 없으면 공용 키도 주지 않는다
@@ -47,13 +46,14 @@ test('회원 방식: 공용 키만 같이 쓰고 쿠팡·스토어·유튜브·P
 test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 못 만진다', () => {
   runAsMember('nokeys', {}, () => {
     for (const k of ALL) assert.equal(ownEnv(k), undefined, k);
-    assert.ok(searchAdCredentials());
-    assert.equal(searchAdCredentials(ownEnv), null);
+    assert.equal(searchAdCredentials(), null);
+    assert.equal(openApiCredentials(), null);
   });
 });
 
 test('자기 키를 다 넣으면 자기 것, 일부만 넣으면 회사 키와 섞지 않는다', () => {
-  runAsMember('part', { NAVER_AD_API_KEY: 'mine' }, () => assert.deepEqual(searchAdCredentials(), { apiKey: 'company-key', secretKey: 'company-key', customerId: 'company-key' }));
+  runAsMember('part', { KAMIS_CERT_KEY: 'mine' }, () => assert.deepEqual([env('KAMIS_CERT_KEY'), env('KAMIS_CERT_ID')], ['company-key', 'company-key']));
+  runAsMember('part2', { NAVER_AD_API_KEY: 'mine' }, () => assert.equal(searchAdCredentials(), null));
   runAsMember('own', { NAVER_AD_API_KEY: 'a', NAVER_AD_SECRET_KEY: 'b', NAVER_AD_CUSTOMER_ID: 'c', OPENAI_API_KEY: 'mine' }, () => {
     assert.deepEqual(searchAdCredentials(), { apiKey: 'a', secretKey: 'b', customerId: 'c' });
     assert.equal(env('OPENAI_API_KEY'), 'mine');

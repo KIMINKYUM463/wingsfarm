@@ -66,9 +66,8 @@ export function openApiCredentials(): OpenApiCredentials | null {
   return id && secret ? { id, secret } : null;
 }
 
-/** 기본은 검색수 조회용(공용 키 포함). 광고 계정을 보거나 고칠 때는 read에 ownEnv를 넘겨 자기 키만 쓴다 */
-export function searchAdCredentials(read = env): SearchAdCredentials | null {
-  const [apiKey, secretKey, customerId] = [read("NAVER_AD_API_KEY"), read("NAVER_AD_SECRET_KEY"), read("NAVER_AD_CUSTOMER_ID")];
+export function searchAdCredentials(): SearchAdCredentials | null {
+  const [apiKey, secretKey, customerId] = [env("NAVER_AD_API_KEY"), env("NAVER_AD_SECRET_KEY"), env("NAVER_AD_CUSTOMER_ID")];
   return apiKey && secretKey && customerId ? { apiKey, secretKey, customerId } : null;
 }
 

@@ -28,8 +28,8 @@ export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat(
 export const SERVER_ONLY_GROUPS = new Set<string>(["supabase", "passwordLock"]);
 export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter(([g]) => !SERVER_ONLY_GROUPS.has(g)).flatMap(([, keys]) => keys));
 
-/** 무료이고 공개 자료만 읽는 서비스 — 서버(회사) 키를 모두가 같이 쓴다. 검색광고는 검색수 조회만 공용이고 광고 등록은 자기 키로만 */
-export const SHARED_GROUPS = ["naverDatalab", "naverAd", "kamis", "farmMap"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
+/** 무료 공개 자료이고 모두가 같은 결과를 봐서(저장해 둔 것을 같이 씀) 사용자가 늘어도 한도에 안 걸리는 서비스 — 서버(회사) 키를 같이 쓴다 */
+export const SHARED_GROUPS = ["kamis", "farmMap"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
 
 /** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
 export function isPublicSupabaseKey(key: string): boolean {

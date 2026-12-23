@@ -2,7 +2,7 @@
  * 내 API 키의 "연결 확인": 넣은 키로 각 서비스에 가볍게(무료·읽기만) 물어본다.
  * 성공하면 보여 줄 한 줄을 돌려주고, 안 되면 이유를 담아 던진다. 키 값은 절대 내보내지 않는다.
  */
-import { env, ownEnv } from '@/server/member/context';
+import { env } from '@/server/member/context';
 import { isPublicSupabaseKey, PUBLIC_SUPABASE_KEY_MESSAGE, type ENV_GROUPS } from '@/lib/envFile';
 import { checkFarmMapKey } from '@/lib/server/farmMap';
 import { getKamisPrices } from '@/lib/server/kamis';
@@ -73,7 +73,7 @@ const CHECKS: Partial<Record<Group, () => Promise<string>>> = {
     return '연결 정상';
   },
   naverAd: async () => {
-    const list = await naver(() => searchAdCampaigns(searchAdCredentials(ownEnv)!));
+    const list = await naver(() => searchAdCampaigns(searchAdCredentials()!));
     return `연결 정상 · 파워링크 캠페인 ${list.length}개`;
   },
   kamis: async () => {
