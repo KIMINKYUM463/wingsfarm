@@ -417,11 +417,18 @@ export default function ThumbnailsPage() {
 
           {plan && (
             <>
-              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
-                <b>만들기 전에 구성을 고칠 수 있어요.</b>
-                <br />
-                제목과 설명을 눌러 고치면 그대로 그려요. 필요 없는 장면은 ✕로 빼세요.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
+                <p>
+                  <b>만들기 전에 구성을 고칠 수 있어요.</b>
+                  <br />
+                  제목과 설명을 눌러 고치면 그대로 그려요. 필요 없는 장면은 ✕로 빼세요.
+                </p>
+                {finished.length > 0 && (
+                  <Button className="shrink-0" onClick={() => void downloadAll()}>
+                    ⬇ 전체 다운로드 ({finished.length}장)
+                  </Button>
+                )}
+              </div>
               {plan.main && (
                 <Card title="메인 썸네일" actions={<span className="text-xs text-stone-400">{plan.productSummary}</span>}>
                   <ShotCard
