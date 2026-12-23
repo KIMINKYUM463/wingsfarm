@@ -175,6 +175,8 @@ export default function ThumbnailsPage() {
 
   const stop = () => {
     abortRef.current = true;
+    // 멈춘 장면이 계속 '생성 중'으로 보이지 않게
+    setResults((prev) => Object.fromEntries(Object.entries(prev).filter(([, r]) => !r.pending)));
     setPhase("ready");
   };
 
@@ -348,11 +350,11 @@ export default function ThumbnailsPage() {
               <TextInput maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="강조하고 싶은 연출" />
             </Field>
 
-            <Button className="w-full py-3" onClick={makePlan} disabled={!source || !product.trim() || total < 1 || phase === "planning" || phase === "generating"}>
+            <Button className="w-full py-3" variant={plan ? "secondary" : "primary"} onClick={makePlan} disabled={!source || !product.trim() || total < 1 || phase === "planning" || phase === "generating"}>
               {phase === "planning" ? "구성 잡는 중…" : `① 썸네일 구성 잡기 (${planLabel(shotOpts)})`}
             </Button>
             {plan && (
-              <Button className="w-full py-3" variant="secondary" onClick={phase === "generating" ? stop : generateAll} disabled={phase === "planning"}>
+              <Button className="w-full py-3" variant={phase === "generating" || finishedCount >= plannedTotal ? "secondary" : "primary"} onClick={phase === "generating" ? stop : generateAll} disabled={phase === "planning"}>
                 {phase === "generating"
                   ? `생성 중 ${progress.done}/${progress.total} · 중단`
                   : `② 이미지 생성하기 (${finishedCount > 0 ? "이어서/다시" : `${plannedTotal}장`})`}
@@ -488,7 +490,13 @@ function ShotCard({
         ) : result?.error ? (
           <div className="grid size-full place-items-center p-3 text-center text-xs text-rose-600">{result.error}</div>
         ) : (
-          <div className="grid size-full place-items-center p-4 text-center text-xs text-stone-400">아직 생성 전</div>
+          <div className="grid size-full place-items-center p-4 text-center text-xs leading-relaxed text-stone-500">
+            <span>
+              아직 생성 전
+              <br />
+              <b>② 버튼</b>을 누르세요
+            </span>
+          </div>
         )}
         <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-bold text-white">{badge}</span>
       </div>
