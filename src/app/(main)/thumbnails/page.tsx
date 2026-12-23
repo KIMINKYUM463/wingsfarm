@@ -1,13 +1,16 @@
 "use client";
 
 import { errorMessage } from "@/lib/http";
-import { useCallback, useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { ThumbnailEditor } from "@/components/thumbnails/ThumbnailEditor";
-import { Button, Card, EmptyState, Field, PageHeader, TextInput } from "@/components/ui";
+import { Button, Card, EmptyState, Field, PageHeader, TextArea, TextInput } from "@/components/ui";
 import { SEASON_ITEMS } from "@/lib/data/season";
 import {
   SUB_COUNTS,
+  THUMB_LIMIT,
+  addSubShot,
   allShots,
+  editShot,
   planLabel,
   totalShotCount,
   type SubCount,
@@ -30,7 +33,8 @@ export default function ThumbnailsPage() {
 
   const product = useAppStore((s) => s.workingProduct);
   const setProduct = useAppStore((s) => s.setWorkingProduct);
-  const archiveIdRef = useRef<string | null>(null);
+  /** 이 구성의 보관함 기록 (첫 이미지를 만들 때 생긴다) */
+  const archiveRef = useRef<Promise<string | null> | null>(null);
   const [note, setNote] = useState("");
   const [includeMain, setIncludeMain] = useState(true);
   const [subCount, setSubCount] = useState<SubCount>(5);
@@ -43,24 +47,33 @@ export default function ThumbnailsPage() {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [editing, setEditing] = useState<{ shotId: string; title: string; image: string } | null>(null);
   const [naming, setNaming] = useState(false);
-  const abortRef = useRef(false);
+  /** 구성을 바꾸거나 중단하면 올라간다 — 늦게 온 옛 이미지가 새 구성에 끼지 않게 */
+  const runRef = useRef(0);
 
   const shotOpts = { includeMain, subCount };
   const total = totalShotCount(shotOpts);
 
-  const addFile = useCallback(async (file: Blob | undefined) => {
-    if (!file || !file.type.startsWith("image/")) return;
-    setError("");
+  /** 구성을 비운다. 고친 내용이 사라지므로 먼저 묻는다 */
+  const clearPlan = () => {
+    if (plan && !window.confirm("지금 구성과 고친 내용이 지워져요. 계속할까요?")) return false;
+    runRef.current++;
+    archiveRef.current = null;
     setPlan(null);
     setResults({});
     setPhase("idle");
+    return true;
+  };
+
+  const addFile = async (file: Blob | undefined) => {
+    if (!file || !file.type.startsWith("image/") || !clearPlan()) return;
+    setError("");
     try {
       // 이미지 생성 API용으로 긴 변 1280 이하로 줄여 전송
       setSource(await toResizedDataUrl(file, 1280, 0.88));
     } catch {
       setError("사진을 불러오지 못했습니다. JPG·PNG로 다시 올려 주세요.");
     }
-  }, []);
+  };
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -91,10 +104,10 @@ export default function ThumbnailsPage() {
   const makePlan = async () => {
     if (!source || !product.trim()) return setError("상품 사진과 상품명을 넣어 주세요.");
     if (total < 1) return setError("메인 또는 서브 썸네일을 하나 이상 선택해 주세요.");
+    if (!clearPlan()) return;
+    const run = runRef.current;
     setPhase("planning");
     setError("");
-    setPlan(null);
-    setResults({});
     try {
       const res = await fetch("/api/thumbnails/plan", {
         method: "POST",
@@ -108,10 +121,12 @@ export default function ThumbnailsPage() {
         }),
       });
       const json = await res.json();
+      if (run !== runRef.current) return;
       if (!res.ok) throw new Error(json.error);
       setPlan(json);
       setPhase("ready");
     } catch (err) {
+      if (run !== runRef.current) return;
       setError(errorMessage(err, "구성에 실패했습니다."));
       setPhase("idle");
     }
@@ -128,76 +143,78 @@ export default function ThumbnailsPage() {
     return { id: json.id, title: json.title, image: json.image };
   };
 
+  const updateShot = (id: string, patch: { title?: string; scene?: string }) =>
+    setPlan((p) => p && { ...p, main: p.main?.id === id ? editShot(p.main, patch) : p.main, subs: p.subs.map((s) => (s.id === id ? editShot(s, patch) : s)) });
+
+  const removeShot = (id: string) => {
+    if (results[id]?.image && !window.confirm("이 장면과 만든 이미지를 뺄까요?")) return;
+    setPlan((p) => p && { ...p, main: p.main?.id === id ? null : p.main, subs: p.subs.filter((s) => s.id !== id) });
+    setResults((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id)));
+  };
+
+  /** 한 장 만들어 화면과 보관함에 넣는다 */
+  const generateShot = async (shot: ThumbnailShot, run = runRef.current) => {
+    const put = (r: ShotResult) => run === runRef.current && setResults((prev) => ({ ...prev, [shot.id]: r }));
+    const empty = { id: shot.id, title: shot.title, image: "" };
+    put({ ...empty, pending: true });
+    archiveRef.current ??= trySaveArchive({ kind: "thumbnail", title: `썸네일 ${plannedTotal}장`, product: product.trim(), text: planText(plan!) });
+    const archive = archiveRef.current;
+    try {
+      const result = await generateOne(shot);
+      if (run !== runRef.current) return;
+      put(result);
+      void tryPatchArchiveImage(await archive, shot.id, result.image);
+    } catch (err) {
+      put({ ...empty, error: errorMessage(err, "생성 실패") });
+    }
+  };
+
   const generateAll = async () => {
     if (!plan || !source) return;
-    abortRef.current = false;
-    const shots = allShots(plan);
+    if (allShots(plan).some((s) => !s.scene.trim())) return setError("설명이 빈 장면이 있어요. 설명을 쓰거나 장면을 빼 주세요.");
+    const redo = !remaining.length;
+    if (redo && !window.confirm(`${plannedTotal}장을 모두 다시 만들까요? 요금이 다시 나가요.`)) return;
+    // 이미 만든 이미지는 그대로 두고 남은 것만 — 요금이 두 번 나가지 않게
+    const shots = redo ? allShots(plan) : remaining;
+    if (redo) archiveRef.current = null;
+    const run = ++runRef.current;
+    setError("");
     setPhase("generating");
     setProgress({ done: 0, total: shots.length });
-    setResults(Object.fromEntries(shots.map((s) => [s.id, { id: s.id, title: s.title, image: "", pending: true }])));
-    archiveIdRef.current = await trySaveArchive({
-      kind: "thumbnail",
-      title: `썸네일 ${shots.length}장`,
-      product: product.trim(),
-      text: planText(plan),
-    });
+    setResults((prev) => ({ ...prev, ...Object.fromEntries(shots.map((s) => [s.id, { id: s.id, title: s.title, image: "", pending: true }])) }));
 
     // 동시에 2장씩 — 한도·타임아웃 완화
     const queue = [...shots];
     let done = 0;
     const workers = [0, 1].map(async () => {
-      while (queue.length && !abortRef.current) {
-        const shot = queue.shift()!;
-        try {
-          const result = await generateOne(shot);
-          if (abortRef.current) return;
-          setResults((prev) => ({ ...prev, [shot.id]: result }));
-          void tryPatchArchiveImage(archiveIdRef.current, shot.id, result.image);
-        } catch (err) {
-          if (abortRef.current) return;
-          setResults((prev) => ({
-            ...prev,
-            [shot.id]: {
-              id: shot.id,
-              title: shot.title,
-              image: "",
-              error: errorMessage(err, "생성 실패"),
-            },
-          }));
-        }
-        done += 1;
-        setProgress({ done, total: shots.length });
+      while (queue.length && run === runRef.current) {
+        await generateShot(queue.shift()!, run);
+        if (run === runRef.current) setProgress({ done: ++done, total: shots.length });
       }
     });
     await Promise.all(workers);
-    if (!abortRef.current) setPhase("ready");
+    if (run === runRef.current) setPhase("ready");
   };
 
   const stop = () => {
-    abortRef.current = true;
+    runRef.current++;
     // 멈춘 장면이 계속 '생성 중'으로 보이지 않게
     setResults((prev) => Object.fromEntries(Object.entries(prev).filter(([, r]) => !r.pending)));
     setPhase("ready");
   };
 
-  const retryOne = async (shot: ThumbnailShot) => {
-    setResults((prev) => ({ ...prev, [shot.id]: { id: shot.id, title: shot.title, image: "", pending: true } }));
-    try {
-      const result = await generateOne(shot);
-      setResults((prev) => ({ ...prev, [shot.id]: result }));
-      void tryPatchArchiveImage(archiveIdRef.current, shot.id, result.image);
-    } catch (err) {
-      setResults((prev) => ({
-        ...prev,
-        [shot.id]: { id: shot.id, title: shot.title, image: "", error: errorMessage(err, "생성 실패") },
-      }));
-    }
-  };
-
   const mainResult = plan?.main ? results[plan.main.id] : undefined;
-  const subResults = plan?.subs.map((s) => results[s.id]) ?? [];
-  const finishedCount = Object.values(results).filter((r) => r?.image).length;
   const plannedTotal = plan ? allShots(plan).length : total;
+  /** 아직 이미지가 없는 장면 */
+  const remaining = plan ? allShots(plan).filter((s) => !results[s.id]?.image) : [];
+  const anyPending = Object.values(results).some((r) => r.pending);
+  const cardProps = (shot: ThumbnailShot) => ({
+    shot,
+    result: results[shot.id],
+    locked: phase === "generating" || !!results[shot.id]?.pending,
+    onEditText: (patch: { title?: string; scene?: string }) => updateShot(shot.id, patch),
+    onRemove: plannedTotal > 1 ? () => removeShot(shot.id) : undefined,
+  });
 
   return (
     <>
@@ -248,12 +265,7 @@ export default function ThumbnailsPage() {
               <Button
                 variant="ghost"
                 className="w-full"
-                onClick={() => {
-                  setSource("");
-                  setPlan(null);
-                  setResults({});
-                  setPhase("idle");
-                }}
+                onClick={() => clearPlan() && setSource("")}
               >
                 사진 다시 고르기
               </Button>
@@ -303,12 +315,7 @@ export default function ThumbnailsPage() {
                   <button
                     key={String(o.v)}
                     type="button"
-                    onClick={() => {
-                      setIncludeMain(o.v);
-                      setPlan(null);
-                      setResults({});
-                      setPhase("idle");
-                    }}
+                    onClick={() => includeMain !== o.v && clearPlan() && setIncludeMain(o.v)}
                     className={`rounded-xl border px-3 py-2.5 text-left transition ${
                       includeMain === o.v ? "border-transparent bg-[#07140f] text-amber-100" : "border-stone-200 bg-white text-stone-700 hover:border-stone-400"
                     }`}
@@ -329,12 +336,7 @@ export default function ThumbnailsPage() {
                   <button
                     key={n}
                     type="button"
-                    onClick={() => {
-                      setSubCount(n);
-                      setPlan(null);
-                      setResults({});
-                      setPhase("idle");
-                    }}
+                    onClick={() => subCount !== n && clearPlan() && setSubCount(n)}
                     className={`min-w-9 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition ${
                       subCount === n ? "bg-emerald-600 text-white shadow-sm" : "bg-stone-100 text-stone-600 hover:bg-stone-200"
                     }`}
@@ -354,10 +356,12 @@ export default function ThumbnailsPage() {
               {phase === "planning" ? "구성 잡는 중…" : `① 썸네일 구성 잡기 (${planLabel(shotOpts)})`}
             </Button>
             {plan && (
-              <Button className="w-full py-3" variant={phase === "generating" || finishedCount >= plannedTotal ? "secondary" : "primary"} onClick={phase === "generating" ? stop : generateAll} disabled={phase === "planning"}>
+              <Button className="w-full py-3" variant={phase === "generating" || !remaining.length ? "secondary" : "primary"} onClick={phase === "generating" ? stop : generateAll} disabled={phase !== "generating" && anyPending}>
                 {phase === "generating"
                   ? `생성 중 ${progress.done}/${progress.total} · 중단`
-                  : `② 이미지 생성하기 (${finishedCount > 0 ? "이어서/다시" : `${plannedTotal}장`})`}
+                  : !remaining.length
+                    ? `② 모두 다시 만들기 (${plannedTotal}장)`
+                    : `② ${remaining.length < plannedTotal ? "남은 이미지 만들기" : "이미지 생성하기"} (${remaining.length}장)`}
               </Button>
             )}
             {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -379,13 +383,17 @@ export default function ThumbnailsPage() {
 
           {plan && (
             <>
+              <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-900">
+                <b>만들기 전에 구성을 고칠 수 있어요.</b>
+                <br />
+                제목과 설명을 눌러 고치면 그대로 그려요. 필요 없는 장면은 ✕로 빼세요.
+              </p>
               {plan.main && (
                 <Card title="메인 썸네일" actions={<span className="text-xs text-stone-400">{plan.productSummary}</span>}>
                   <ShotCard
-                    shot={plan.main}
-                    result={mainResult}
+                    {...cardProps(plan.main)}
+                    onGenerate={() => void generateShot(plan.main!)}
                     badge="MAIN"
-                    onRetry={() => void retryOne(plan.main!)}
                     onDownload={() => mainResult?.image && downloadDataUrl(mainResult.image, `${product || "product"}-main.png`)}
                     onEdit={() =>
                       mainResult?.image && setEditing({ shotId: plan.main!.id, title: plan.main!.title, image: mainResult.image })
@@ -394,7 +402,7 @@ export default function ThumbnailsPage() {
                 </Card>
               )}
 
-              {plan.subs.length > 0 && (
+              {(plan.subs.length > 0 || phase !== "generating") && (
                 <Card
                   title={`서브 썸네일 ${plan.subs.length}장`}
                   actions={
@@ -411,17 +419,25 @@ export default function ThumbnailsPage() {
                     {plan.subs.map((shot, i) => (
                       <ShotCard
                         key={shot.id}
-                        shot={shot}
-                        result={subResults[i]}
+                        {...cardProps(shot)}
+                        onGenerate={() => void generateShot(shot)}
                         badge={`${i + 1}`}
                         compact
-                        onRetry={() => void retryOne(shot)}
                         onDownload={() => results[shot.id]?.image && downloadDataUrl(results[shot.id].image, `${product || "product"}-sub${i + 1}.png`)}
                         onEdit={() =>
                           results[shot.id]?.image && setEditing({ shotId: shot.id, title: shot.title, image: results[shot.id].image })
                         }
                       />
                     ))}
+                    {plan.subs.length < THUMB_LIMIT.sub && phase !== "generating" && (
+                      <button
+                        type="button"
+                        onClick={() => setPlan(addSubShot(plan))}
+                        className="min-h-40 rounded-xl border-2 border-dashed border-stone-300 text-sm font-medium text-stone-500 hover:border-emerald-400 hover:text-emerald-700"
+                      >
+                        ＋ 장면 직접 추가
+                      </button>
+                    )}
                   </div>
                 </Card>
               )}
@@ -445,7 +461,7 @@ export default function ThumbnailsPage() {
                 pending: false,
               },
             }));
-            void tryPatchArchiveImage(archiveIdRef.current, editing.shotId, dataUrl);
+            void archiveRef.current?.then((id) => tryPatchArchiveImage(id, editing.shotId, dataUrl));
             setEditing(null);
           }}
         />
@@ -459,7 +475,10 @@ function ShotCard({
   result,
   badge,
   compact,
-  onRetry,
+  locked,
+  onEditText,
+  onRemove,
+  onGenerate,
   onDownload,
   onEdit,
 }: {
@@ -467,7 +486,11 @@ function ShotCard({
   result?: ShotResult;
   badge: string;
   compact?: boolean;
-  onRetry: () => void;
+  /** 만드는 중에는 고치지 못하게 */
+  locked: boolean;
+  onEditText: (patch: { title?: string; scene?: string }) => void;
+  onRemove?: () => void;
+  onGenerate: () => void;
   onDownload: () => void;
   onEdit: () => void;
 }) {
@@ -499,24 +522,29 @@ function ShotCard({
           </div>
         )}
         <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-[length:calc(10px*var(--font-scale,1))] font-bold text-white">{badge}</span>
+        {onRemove && !locked && (
+          <button type="button" aria-label={`${shot.title || "이 장면"} 빼기`} title="이 장면 빼기" onClick={onRemove} className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-white/90 text-sm text-stone-500 shadow hover:text-rose-600">
+            ✕
+          </button>
+        )}
       </div>
       <div className={`space-y-2 ${compact ? "p-3" : "p-4"}`}>
-        <p className="font-semibold text-stone-900">{shot.title}</p>
-        <p className={`text-stone-600 ${compact ? "line-clamp-3 text-xs" : "text-sm leading-relaxed"}`}>{shot.scene}</p>
+        <TextInput aria-label="장면 제목" maxLength={80} disabled={locked} value={shot.title} onChange={(e) => onEditText({ title: e.target.value })} placeholder="장면 제목" className="font-semibold" />
+        <TextArea aria-label="장면 설명" maxLength={400} rows={compact ? 4 : 5} disabled={locked} value={shot.scene} onChange={(e) => onEditText({ scene: e.target.value })} placeholder="예: 원목 식탁 위 바구니에 사과가 가득 담겨 있어요" className="field-sizing-content" />
         <div className="flex flex-wrap gap-1">
           {result?.image && (
             <>
               <Button variant="secondary" onClick={onEdit}>
-                편집하기
+                이미지 편집
               </Button>
               <Button variant="ghost" onClick={onDownload}>
                 다운로드
               </Button>
             </>
           )}
-          {(result?.error || result?.image) && (
-            <Button variant="ghost" onClick={onRetry}>
-              다시 생성
+          {!result?.pending && (
+            <Button variant={result?.image ? "ghost" : "secondary"} onClick={onGenerate} disabled={locked || !shot.scene.trim()}>
+              {result ? "다시 생성" : "이 장면만 만들기"}
             </Button>
           )}
         </div>

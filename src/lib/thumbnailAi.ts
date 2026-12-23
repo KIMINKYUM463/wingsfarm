@@ -106,6 +106,25 @@ export function normalizeThumbnailPlan(
   return { productSummary: parsed.productSummary, main, subs };
 }
 
+/**
+ * 판매자가 고친 장면. AI가 쓴 영문 prompt는 옛 장면이라, 고친 한글 설명으로 새로 만든다
+ * (이미지 생성은 화면의 설명이 아니라 prompt를 쓴다)
+ */
+export function editShot(shot: ThumbnailShot, patch: Partial<Pick<ThumbnailShot, "title" | "scene">>): ThumbnailShot {
+  const next = { ...shot, ...patch };
+  return {
+    ...next,
+    prompt: `Show the exact same product from the reference photo in this scene, described in Korean by the seller. Follow the description closely: "${next.scene.trim()}". Square 1:1 commercial food photography, natural light.`,
+  };
+}
+
+/** 직접 쓰는 빈 장면 하나를 서브 끝에 */
+export function addSubShot(plan: ThumbnailPlan): ThumbnailPlan {
+  if (plan.subs.length >= THUMB_LIMIT.sub) return plan;
+  const last = Math.max(0, ...plan.subs.map((s) => Number(s.id.slice(3))));
+  return { ...plan, subs: [...plan.subs, { id: `sub${last + 1}`, role: "sub", title: "", scene: "", prompt: "" }] };
+}
+
 export function allShots(plan: ThumbnailPlan): ThumbnailShot[] {
   return [...(plan.main ? [plan.main] : []), ...plan.subs];
 }
