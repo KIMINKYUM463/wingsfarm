@@ -52,7 +52,7 @@ export const MARKETING_FORMAT_META: Record<
     gets: ["검색용 제목·본문·FAQ", "AI 사진(선택)"],
   },
   ads: {
-    title: "검색광고",
+    title: "네이버 검색광고",
     blurb: "쇼핑·파워링크 제목·설명 소재",
     icon: "📢",
     accent: "from-blue-700 via-indigo-600 to-violet-500",
@@ -681,7 +681,7 @@ export function marketingToText(r: MarketingResult) {
     ].join("\n\n");
   }
   return [
-    `[검색광고] ${r.goalNote}`,
+    `[네이버 검색광고] ${r.goalNote}`,
     "",
     "■ 제목",
     ...r.headlines.map((h) => `(${h.chars}자) ${h.text}`),
