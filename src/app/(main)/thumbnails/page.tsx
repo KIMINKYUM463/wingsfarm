@@ -17,7 +17,9 @@ import {
   type ThumbnailPlan,
   type ThumbnailShot,
 } from "@/lib/thumbnailAi";
-import { downloadDataUrl, toResizedDataUrl } from "@/lib/image";
+import { downloadBlob } from "@/lib/file";
+import { toDateKey } from "@/lib/format";
+import { dataUrlExt, downloadDataUrl, toResizedDataUrl } from "@/lib/image";
 import { tryPatchArchiveImage, trySaveArchive } from "@/lib/archive";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -208,6 +210,26 @@ export default function ThumbnailsPage() {
   /** 아직 이미지가 없는 장면 */
   const remaining = plan ? allShots(plan).filter((s) => !results[s.id]?.image) : [];
   const anyPending = Object.values(results).some((r) => r.pending);
+  const finished = plan ? allShots(plan).filter((s) => results[s.id]?.image) : [];
+
+  /** 만든 이미지를 모두 ZIP 하나로 — 파일 이름은 화면의 순서 그대로 */
+  const downloadAll = async () => {
+    if (!plan) return;
+    setError("");
+    try {
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      const add = (folder: string, name: string, image?: string) =>
+        image && zip.file(`${folder}/${name}.${dataUrlExt(image)}`, image.split(",")[1], { base64: true });
+      if (plan.main) add("메인 썸네일", "메인", results[plan.main.id]?.image);
+      plan.subs.forEach((s, i) => add("서브 썸네일", `서브_${String(i + 1).padStart(2, "0")}`, results[s.id]?.image));
+      const name = product.replace(/[<>:"/\\|?*]/g, "").trim() || "상품";
+      downloadBlob(await zip.generateAsync({ type: "blob" }), `${toDateKey(new Date())} ${name} 썸네일.zip`);
+    } catch (err) {
+      setError(errorMessage(err, "다운로드 파일을 만들지 못했어요. 다시 눌러 주세요."));
+    }
+  };
+
   const cardProps = (shot: ThumbnailShot) => ({
     shot,
     result: results[shot.id],
@@ -362,6 +384,18 @@ export default function ThumbnailsPage() {
                   : !remaining.length
                     ? `② 모두 다시 만들기 (${plannedTotal}장)`
                     : `② ${remaining.length < plannedTotal ? "남은 이미지 만들기" : "이미지 생성하기"} (${remaining.length}장)`}
+              </Button>
+            )}
+            {plan && remaining.length > 0 && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm leading-relaxed text-amber-900">
+                ⏳ <b>이미지 생성은 시간이 좀 걸려요.</b>
+                <br />한 장에 약 2분, 5장씩 동시에 만들어요.
+                <br />끝날 때까지 이 화면을 그대로 두세요.
+              </p>
+            )}
+            {finished.length > 0 && (
+              <Button className="w-full py-3" variant={remaining.length ? "secondary" : "primary"} onClick={() => void downloadAll()}>
+                ⬇ 전체 다운로드 ({finished.length}장)
               </Button>
             )}
             {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
