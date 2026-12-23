@@ -22,6 +22,8 @@ export interface AppData {
   csPolicy: string;
   csTone: CsTone;
   recentKeywords: string[];
+  /** 상품명 제조기에서 즐겨찾기한 수식어 (추가한 순서) */
+  favoriteWords: string[];
   /** 운영 체크리스트·로드맵·콘텐츠 캘린더 완료 상태 — key = `${접두어}:${itemId}` */
   opsChecks: Record<string, boolean>;
   /** 상품명·태그·썸네일·마케팅 화면이 함께 쓰는 "작업 중인 상품" */
@@ -48,6 +50,7 @@ interface AppActions {
   setCsSettings: (patch: Partial<Pick<AppData, "csPolicy" | "csTone">>) => void;
   addRecentKeyword: (keyword: string) => void;
   clearRecentKeywords: () => void;
+  toggleFavoriteWord: (word: string) => void;
   toggleOpsCheck: (key: string) => void;
   resetOpsCadence: (periodKey: string, itemIds: string[]) => void;
   addAdFollowup: (followup: AdFollowup) => void;
@@ -66,6 +69,7 @@ const initialData = (): AppData => ({
   csPolicy: DEFAULT_CS_POLICY,
   csTone: "warm",
   recentKeywords: [],
+  favoriteWords: [],
   opsChecks: {},
   workingProduct: "",
   adFollowups: [],
@@ -164,6 +168,9 @@ export const useAppStore = create<AppData & AppActions>()(
 
       clearRecentKeywords: () => set({ recentKeywords: [] }),
 
+      toggleFavoriteWord: (word) =>
+        set((s) => ({ favoriteWords: s.favoriteWords.includes(word) ? s.favoriteWords.filter((w) => w !== word) : [...s.favoriteWords, word] })),
+
       toggleOpsCheck: (key) =>
         set((s) => {
           const opsChecks = { ...s.opsChecks };
@@ -207,6 +214,7 @@ export const pickAppData = (s: AppData): AppData => ({
   csPolicy: s.csPolicy,
   csTone: s.csTone,
   recentKeywords: s.recentKeywords,
+  favoriteWords: s.favoriteWords ?? [],
   opsChecks: s.opsChecks ?? {},
   workingProduct: s.workingProduct ?? "",
   adFollowups: s.adFollowups ?? [],

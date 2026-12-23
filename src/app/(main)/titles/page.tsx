@@ -4,10 +4,11 @@ import { errorMessage } from "@/lib/http";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TitleBuilder, type TitleWord } from "@/components/keyword/TitleBuilder";
+import { FavoriteWords } from "@/components/keyword/FavoriteWords";
 import { keywordHref, useKeywordReport } from "@/components/keyword/shared";
 import { Button, Card, CopyButton, EmptyState, Field, PageHeader, TextInput } from "@/components/ui";
 import { normalizeKeyword } from "@/lib/keyword";
-import { TITLE_LIMIT, TITLE_PRESETS, TITLE_TAGS, parseProductTitle, type TitleIdeas } from "@/lib/titleMaker";
+import { TITLE_LIMIT, TITLE_TAGS, parseProductTitle, type TitleIdeas } from "@/lib/titleMaker";
 import { trySaveArchive } from "@/lib/archive";
 import { useAppStore } from "@/store/useAppStore";
 
@@ -57,9 +58,9 @@ function TitleMakerView({ keyword }: { keyword: string }) {
     setCustomWord("");
   };
 
-  const addPreset = (word: string) => {
+  const togglePreset = (word: string) => {
     setExtraWords((prev) => (prev.some((w) => w.word === word) ? prev : [...prev, { word }]));
-    setPicked((prev) => (prev.includes(word) ? prev : [...prev, word]));
+    setPicked((prev) => (prev.includes(word) ? prev.filter((w) => w !== word) : [...prev, word]));
   };
 
   const generateAi = async () => {
@@ -193,29 +194,7 @@ function TitleMakerView({ keyword }: { keyword: string }) {
               </div>
             </Card>
 
-            <Card title="자주 쓰는 수식어">
-              <div className="space-y-4">
-                {TITLE_PRESETS.map((group) => (
-                  <div key={group.category}>
-                    <p className="mb-1.5 text-xs font-semibold text-stone-500">{group.category}</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {group.words.map((word) => (
-                        <button
-                          key={word}
-                          type="button"
-                          onClick={() => addPreset(word)}
-                          className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                            picked.includes(word) ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-stone-200 text-stone-600 hover:border-emerald-300"
-                          }`}
-                        >
-                          {word}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            <FavoriteWords picked={picked} onPick={togglePreset} />
           </div>
 
           <div className="space-y-6">
