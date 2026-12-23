@@ -156,7 +156,7 @@ async function tryStockVideo(
   log?: (m: string) => Promise<void> | void,
 ): Promise<{ path: string; attribution: string } | null> {
   if (!env('PEXELS_API_KEY') && !env('PIXABAY_API_KEY')) {
-    await log?.('스톡 키(PEXELS/PIXABAY)가 없어 스톡 영상을 건너뛰어요');
+    await log?.('Pixabay 키가 없어 스톡 영상을 건너뛰어요');
     return null;
   }
   const dir = clipDir(productFolder);

@@ -29,12 +29,12 @@ export interface KeyItem {
   ownUse?: string;
 }
 
-// SerpAPI(유튜브 키로 대체)·비밀번호 잠금은 화면에서 뺐다 — 키를 넣어 두면 계속 동작한다
+// SerpAPI(유튜브 키로 대체)·Pexels(새 키 발급 중단, Pixabay로 대체)·비밀번호 잠금은 화면에서 뺐다 — 키를 넣어 두면 계속 동작한다
 export const KEY_ITEMS: KeyItem[] = [
   { key: "openai", label: "OpenAI", use: "대본·상품명·썸네일·마케팅 글·CS 답변 작성에 사용돼요", features: { shortform: true, write: true, detail: false, research: false }, url: "https://platform.openai.com/api-keys", note: "쓴 만큼 요금" },
   { key: "gemini", label: "Gemini", use: "상세페이지 만들기와 숏폼 목소리에 사용돼요", features: { detail: true, shortform: false }, url: "https://aistudio.google.com/apikey" },
   { key: "replicate", label: "Replicate", use: "숏폼 AI 사진·영상 만들기에 사용돼요", features: { shortform: false }, url: "https://replicate.com/account/api-tokens", note: "쓴 만큼 요금" },
-  { key: "pexels", also: ["pixabay"], label: "무료 영상 (Pexels·Pixabay)", use: "무료 영상 찾기에 사용돼요", features: { shortform: false, detail: false }, url: "https://www.pexels.com/api/new/", note: "무료 · 둘 중 하나만 넣어도 돼요" },
+  { key: "pixabay", label: "무료 영상·사진 (Pixabay)", use: "무료 영상·사진 찾기에 사용돼요", features: { shortform: false, detail: false }, url: "https://pixabay.com/api/docs/#api_search_images", note: "무료 · 로그인하면 문서의 key 칸에 내 키가 보여요" },
   { key: "youtubeSearch", label: "유튜브 영상 찾기", use: "다시 써도 되는 유튜브 영상 검색에 사용돼요", features: { shortform: false }, url: "https://console.cloud.google.com/apis/library/youtube.googleapis.com", note: "무료 · 하루 검색 횟수가 정해져 있어 각자 넣어요" },
   { key: "naverDatalab", label: "네이버 데이터랩", use: "검색 트렌드 확인에 사용돼요", features: { research: true }, url: "https://developers.naver.com/apps/#/register", note: "무료" },
   { key: "naverAd", label: "네이버 검색광고", use: "월간 검색수·연관 키워드·태그 추천에 사용돼요", features: { research: true, write: false }, url: "https://searchad.naver.com", ownUse: "내 네이버 광고 계정에 파워링크 광고를 등록할 때만 사용돼요", note: "무료 · 도구 → API 사용 관리" },
@@ -51,8 +51,6 @@ export const KEY_ITEMS: KeyItem[] = [
 
 /** 입력 칸 이름과 예시. 없으면 "API 키" */
 export const FIELD: Record<string, [string, string]> = {
-  PEXELS_API_KEY: ["Pexels 키", "키 붙여넣기"],
-  PIXABAY_API_KEY: ["Pixabay 키", "키 붙여넣기"],
   KAMIS_CERT_KEY: ["인증키", "키 붙여넣기"],
   KAMIS_CERT_ID: ["요청자 아이디", "KAMIS에 신청한 아이디"],
   DATA_GO_KR_KEY: ["일반 인증키 (Decoding)", "키 붙여넣기"],

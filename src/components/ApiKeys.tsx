@@ -12,8 +12,7 @@ type Check = { busy?: boolean; results?: { ok: boolean; message: string }[] };
 
 const groupsOf = (i: KeyItem) => [i.key, ...(i.also ?? [])];
 const envsOf = (i: KeyItem): string[] => groupsOf(i).flatMap((g) => ENV_GROUPS[g] as readonly string[]);
-/** 무료 영상은 Pexels·Pixabay 중 하나만 있어도 연결됨 */
-const isOn = (h: HealthResponse, i: KeyItem) => (i.key === "pexels" ? h.pexels || h.pixabay : h[i.key]);
+const isOn = (h: HealthResponse, i: KeyItem) => h[i.key];
 const nameOf = (env: string) => FIELD[env]?.[0] ?? "API 키";
 
 const post = async (url: string, body: object) => {
@@ -67,7 +66,10 @@ export function ApiKeys() {
       if (file.size > 200_000) throw new Error("키를 저장한 메모장 파일이 아니에요.");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe; // 메모장에서 '유니코드'로 저장한 파일
-      const values = textToKeys(new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes), health.members ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS);
+      // 화면에 칸이 있는 키만 넣는다 (안 보이는 키가 몰래 저장되면 지울 수 없다)
+      const editable = health.members ? MEMBER_ENV_KEYS : EDITABLE_ENV_KEYS;
+      const allowed = new Set(KEY_ITEMS.flatMap(envsOf).filter((k) => editable.has(k)));
+      const values = textToKeys(new TextDecoder(utf16 ? "utf-16le" : "utf-8").decode(bytes), allowed);
       const hit = KEY_ITEMS.filter((i) => envsOf(i).some((env) => values[env]));
       if (!hit.length) throw new Error("파일에서 넣을 수 있는 키를 찾지 못했어요. [메모장으로 저장]으로 만든 파일인지 확인해 주세요.");
       if (!confirm(`파일에 있는 키를 넣을까요?\n${hit.map((i) => i.label).join(", ")}\n\n이미 넣은 키는 파일의 키로 바뀌어요.`)) return;

@@ -92,7 +92,7 @@ test('회원 키는 env()로만 읽고, 모든 키가 화면에 있다', async (
     assert.ok(!direct.test(readFileSync(path.join(cwd, 'src', file), 'utf8')), `${file}: 회원 키는 env('이름')으로 읽어야 해요`);
   }
   const shown = new Set<string>(KEY_ITEMS.flatMap((i) => [i.key, ...(i.also ?? [])]));
-  assert.deepEqual(Object.keys(ENV_GROUPS).filter((g) => !shown.has(g)), ['serpapi', 'passwordLock']);
+  assert.deepEqual(Object.keys(ENV_GROUPS).filter((g) => !shown.has(g)), ['pexels', 'serpapi', 'passwordLock']);
 });
 
 test('저장소: 서로의 자료를 못 보고, 폴더 밖으로도 못 나간다', async () => {

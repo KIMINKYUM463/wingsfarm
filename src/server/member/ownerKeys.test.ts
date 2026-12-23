@@ -36,12 +36,12 @@ test('회원 방식 꺼짐: 공용 키만 열리고 쿠팡·스토어·유튜브
   assert.ok(!(await getFigmaConfig()).token);
 });
 
-test('회원 방식: 공용 키만 같이 쓰고 쿠팡·스토어·유튜브·SNS·AI는 자기 키가 있어야 한다', async () => {
+test('회원 방식: 공용 키만 같이 쓰고 쿠팡·스토어·유튜브·Pixabay·SNS·AI는 자기 키가 있어야 한다', async () => {
   await runAsMember('nokeys', {}, () => onlyOpen(keysIn(SHARED_GROUPS)));
   assert.deepEqual(sharedReady(), [...SHARED_GROUPS]);
   // 로그인 정보가 없으면 공용 키도 주지 않는다
   for (const k of ALL) assert.equal(env(k), undefined);
-  runAsSystem(() => assert.equal(env('PEXELS_API_KEY'), undefined));
+  runAsSystem(() => assert.equal(env('KAMIS_CERT_KEY'), undefined));
 });
 
 test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 못 만진다', () => {
