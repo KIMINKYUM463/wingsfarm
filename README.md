@@ -54,7 +54,7 @@ npm run lint
 - 운영자 명령: `npm run member -- list`, `npm run member -- reset 이메일`(임시 비밀번호), `npm run member -- delete 이메일`. 메일 발송 기능은 없어서 비밀번호를 잊은 회원은 운영자가 바꿔 줍니다.
 - 이 PC에서 혼자 쓰던 자료는 회원 계정으로 옮겨지지 않습니다. `MEMBERS`를 비우면 원래대로 보입니다.
 - 공용 키: 무료이고 공개 자료만 읽는 네이버 데이터랩·검색광고(검색수 조회만)·KAMIS·공공데이터포털·Pexels·Pixabay는 서버 키를 회원 모두가 같이 씁니다. 나머지는 각자 넣습니다(`src/lib/envFile.ts`의 `SHARED_GROUPS`).
-- Vercel에 배포했는데 `MEMBERS`를 켜지 않으면 공용 키와 쿠팡·스마트스토어·유튜브 검색 키만 쓰이고, 요금이 드는 AI 키와 SNS 키는 막힙니다. 내 PC에서 혼자 쓸 때는 그대로 쓰입니다.
+- Vercel에 배포했는데 `MEMBERS`를 켜지 않으면 공용 키만 쓰이고, 나머지 서버 키는 아무도 쓰지 못합니다. 내 PC에서 혼자 쓸 때는 그대로 쓰입니다.
 - 새 API 라우트는 `withMember(...)`로 감싸고, 회원 키는 `env('이름')`으로 읽으세요(`src/server/member`).
 
 ## 기능

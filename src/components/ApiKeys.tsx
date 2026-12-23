@@ -131,7 +131,7 @@ export function ApiKeys() {
         <>
           {!health.editable && (
             <div className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-              <b>아직 키를 넣을 수 없어요.</b> 요금이 들거나 회사 SNS에 연결된 키는 아무도 쓰지 못하게 막아 두었어요.
+              <b>아직 키를 넣을 수 없어요.</b> 아래 서비스의 회사 키는 아무도 쓰지 못하게 막아 두었어요.
               <br />
               운영자가 서버에서 회원 방식(MEMBERS)을 켜면 여기에 각자 키를 넣는 칸과 저장 버튼이 나타나요.
             </div>

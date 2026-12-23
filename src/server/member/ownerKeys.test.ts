@@ -1,7 +1,7 @@
 /** 배포 사이트에서 회사(운영자) 키 중 무엇이 열리고 무엇이 막히는지 */
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENV_GROUPS, MEMBER_ENV_KEYS, PASSWORD_SITE_GROUPS, SHARED_GROUPS } from '@/lib/envFile';
+import { ENV_GROUPS, MEMBER_ENV_KEYS, SHARED_GROUPS } from '@/lib/envFile';
 
 const OTHERS = ['FIGMA_ACCESS_TOKEN', 'GOOGLE_API_KEY', 'FAL_KEY', 'REPLICATE_API_KEY', 'REPLICATE_TOKEN', 'INSTAGRAM_USER_ID'];
 const ALL = [...MEMBER_ENV_KEYS, ...OTHERS];
@@ -29,9 +29,10 @@ async function onlyOpen(open: Set<string>) {
   assert.ok(!replicateToken());
 }
 
-test('회원 방식 꺼짐: 무료 키만 열리고 AI·SNS 키는 막힌다', async () => {
+test('회원 방식 꺼짐: 공용 키만 열리고 쿠팡·스토어·유튜브·SNS·AI 키는 막힌다', async () => {
   delete process.env.MEMBERS;
-  await onlyOpen(keysIn(PASSWORD_SITE_GROUPS));
+  await onlyOpen(keysIn(SHARED_GROUPS));
+  assert.equal(searchAdCredentials(ownEnv), null); // 회사 광고 계정은 못 만진다
   assert.ok(!(await getFigmaConfig()).token);
 });
 

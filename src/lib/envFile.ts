@@ -30,8 +30,6 @@ export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter
 
 /** 무료이고 공개 자료만 읽는 서비스 — 서버(회사) 키를 모두가 같이 쓴다. 검색광고는 검색수 조회만 공용이고 광고 등록은 자기 키로만 */
 export const SHARED_GROUPS = ["naverDatalab", "naverAd", "kamis", "farmMap", "pexels", "pixabay"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
-/** 회원 방식을 켜기 전의 배포 사이트에서 더 열어 두는 무료 키. 요금이 들거나(AI) 회사 SNS에 글이 올라가는 키는 넣지 않는다 */
-export const PASSWORD_SITE_GROUPS = [...SHARED_GROUPS, "coupangWing", "coupangProduct", "naverCommerce", "youtubeSearch"] as const;
 
 /** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
 export function isPublicSupabaseKey(key: string): boolean {
