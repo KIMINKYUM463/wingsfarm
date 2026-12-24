@@ -86,7 +86,7 @@ export function AutoOrderPanel() {
 
   return (
     <div className="space-y-5">
-      {!s.coupang && <Notice tone="warn">쿠팡 윙 Open API 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.</Notice>}
+      {!s.coupang && <Notice tone="warn">쿠팡 윙 Open API 키가 없어요. 내 API 키에서 넣어 주세요.</Notice>}
       {!!s.setup?.length && <Notice tone="warn">Vercel 환경변수에 넣고 다시 배포해 주세요: {s.setup.join(", ")}</Notice>}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 

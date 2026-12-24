@@ -1,4 +1,4 @@
-/** 설정 화면 "연결 상태" 카드별 환경변수 — 화면에서 입력·저장할 수 있는 키는 이것뿐 */
+/** "내 API 키" 화면의 서비스별 환경변수 — 화면에서 입력·저장할 수 있는 키는 이것뿐 */
 export const ENV_GROUPS = {
   openai: ["OPENAI_API_KEY"],
   naverDatalab: ["NAVER_CLIENT_ID", "NAVER_CLIENT_SECRET"],
@@ -27,6 +27,9 @@ export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat(
 /** 회원 웹사이트에서 서버 운영자만 정하는 항목 — 회원은 볼 수도 바꿀 수도 없다 */
 export const SERVER_ONLY_GROUPS = new Set<string>(["supabase", "passwordLock"]);
 export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter(([g]) => !SERVER_ONLY_GROUPS.has(g)).flatMap(([, keys]) => keys));
+
+/** 무료 공개 자료이고 모두가 같은 결과를 봐서(저장해 둔 것을 같이 씀) 사용자가 늘어도 한도에 안 걸리는 서비스 — 서버(회사) 키를 같이 쓴다 */
+export const SHARED_GROUPS = ["kamis", "farmMap"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
 
 /** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
 export function isPublicSupabaseKey(key: string): boolean {

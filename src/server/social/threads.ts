@@ -17,7 +17,7 @@ const tokenCall = (path: string, q: Record<string, string>) => fetch(`${GRAPH}/$
 export async function threadsToken(now = Date.now()): Promise<string> {
   const given = env('THREADS_ACCESS_TOKEN')?.trim();
   const secret = env('THREADS_APP_SECRET')?.trim();
-  if (!given || !secret) throw new Error('쓰레드 토큰이 없어요. 설정 → 연결 상태에서 먼저 넣어 주세요');
+  if (!given || !secret) throw new Error('쓰레드 토큰이 없어요. 내 API 키에서 먼저 넣어 주세요');
   const from = createHash('sha256').update(`${given}|${secret}`).digest('hex');
   let t = load().threads;
   if (t?.from !== from) {

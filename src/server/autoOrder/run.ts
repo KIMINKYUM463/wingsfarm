@@ -149,7 +149,7 @@ async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
 
 const dayAgo = (days: number) => kstNow(new Date(Date.now() - days * 86400_000)).date;
 const needCoupang = () => {
-  if (!wingConfigured()) throw new Error('설정 → 연결 상태에서 쿠팡 윙 Open API 키를 먼저 넣어 주세요.');
+  if (!wingConfigured()) throw new Error('내 API 키에서 쿠팡 윙 Open API 키를 먼저 넣어 주세요.');
 };
 
 /** 최근 7일 결제완료 주문을 모아 상품준비중으로 바꾸고 '새 주문'으로 기록한다 */

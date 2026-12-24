@@ -9,6 +9,7 @@ import {
   type OpenApiCredentials,
   type SearchAdKeyword,
 } from "@/lib/server/naver";
+import { memberKey } from "@/server/member/context";
 import { titleWordsFromRelated, type KeywordReport, type SearchVolume } from "@/lib/keyword";
 
 const CACHE_MS = 6 * 60 * 60 * 1000;
@@ -111,14 +112,17 @@ async function buildReport(keyword: string): Promise<KeywordReport> {
 
 /** 키워드 분석 리포트 (분석 화면과 AI 분석이 같은 캐시를 공유) */
 export async function getKeywordReport(keyword: string): Promise<KeywordReport> {
-  const cached = cache.get(keyword);
-  if (cached && cached.expires > Date.now()) return cached.data;
+  // 일부가 빠진 결과는 "내 키가 없어서"일 수 있으니, 회원·키 상태별로 따로 두고 남과 나누지 않는다
+  const partialKey = `${memberKey(keyword)}|${openApiCredentials() ? 1 : 0}${searchAdCredentials() ? 1 : 0}`;
+  const cached = [keyword, partialKey].map((k) => cache.get(k)).find((c) => c && c.expires > Date.now());
+  if (cached) return cached.data;
 
   const data = await buildReport(keyword);
   // 한 곳도 성공하지 못했으면 키 설정 후 바로 다시 시도할 수 있게 캐시하지 않는다
   if (data.volume || data.trend || data.audience) {
     if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-    cache.set(keyword, { data, expires: Date.now() + (data.notices.length > 0 ? PARTIAL_CACHE_MS : CACHE_MS) });
+    const partial = data.notices.length > 0;
+    cache.set(partial ? partialKey : keyword, { data, expires: Date.now() + (partial ? PARTIAL_CACHE_MS : CACHE_MS) });
   }
   return data;
 }

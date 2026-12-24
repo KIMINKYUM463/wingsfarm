@@ -24,7 +24,7 @@ export function hasSerpApi() {
 
 async function serpGet(params: Record<string, string>) {
   const key = apiKey();
-  if (!key) throw new Error('SerpAPI 키가 없어요. 설정 → 연결 상태에서 넣어 주세요.');
+  if (!key) throw new Error('SerpAPI 키가 없어요. 내 API 키에서 넣어 주세요.');
   const url = new URL('https://serpapi.com/search.json');
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
   url.searchParams.set('api_key', key);

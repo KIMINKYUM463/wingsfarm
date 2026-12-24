@@ -259,7 +259,7 @@ async function tiktokTokenRequest(params: Record<string, string>) {
 
 async function tiktokToken() {
   const t = load().tiktok;
-  if (!t) throw new Error('틱톡 계정이 연결돼 있지 않아요');
+  if (!t || !env('TIKTOK_CLIENT_KEY')) throw new Error('틱톡 계정이 연결돼 있지 않아요');
   if (Date.now() < t.expires_at - 120_000) return t.access_token;
   return tiktokTokenRequest({ grant_type: 'refresh_token', refresh_token: t.refresh_token }).catch((e) => expired('tiktok', e, '틱톡 로그인이 만료됐어요. ‘틱톡 계정 연결’을 다시 눌러 주세요'));
 }

@@ -94,10 +94,10 @@ function SetupGuide() {
   return (
     <Card title="🔌 시세 연결이 필요해요">
       <p className="text-sm text-stone-600">
-        설정의 연결 상태에서 농산물 시세 인증키를 넣으면 이 화면에 전국 도·소매 시세가 나와요. 농림축산식품부·aT가 매일 조사하는 공식 가격이에요.
+        내 API 키에서 농산물 시세 인증키를 넣으면 이 화면에 전국 도·소매 시세가 나와요. 농림축산식품부·aT가 매일 조사하는 공식 가격이에요.
       </p>
-      <Link href="/settings" className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
-        설정으로 가기 →
+      <Link href="/keys" className="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">
+        키 넣으러 가기 →
       </Link>
     </Card>
   );

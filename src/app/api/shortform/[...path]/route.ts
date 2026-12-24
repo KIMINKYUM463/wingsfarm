@@ -10,6 +10,7 @@ const GET_MAP: Record<string, string> = {
   bootstrap: 'bootstrap',
   products: 'products',
   jobs: 'jobs',
+  projects: 'projects',
 };
 
 async function run(method: string, params: Record<string, unknown> = {}) {
@@ -45,6 +46,8 @@ export const GET = withMember(async (_req: Request, ctx: RouteContext<'/api/shor
 
 const POST_MAP: Record<string, string> = {
   product: 'product',
+  traits: 'traits',
+  project_save: 'project_save',
   draft: 'draft',
   render: 'render',
   analyze: 'analyze',

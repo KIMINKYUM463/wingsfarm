@@ -9,29 +9,32 @@ const post = async (body: Record<string, string>) => {
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "처리하지 못했어요.");
 };
 
-/** 로그인한 이메일. 회원 웹사이트가 아니면 null. 로그인이 끊겼으면 로그인 화면으로 */
-function useAccount() {
-  const [email, setEmail] = useState<string | null>(null);
+type Me = { email: string; passwordLogin?: boolean };
+
+/** 로그인한 계정. 회원 웹사이트가 아니면 null. 로그인이 끊겼으면 로그인 화면으로 */
+export function useAccount() {
+  const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     fetch("/api/account")
       .then(async (res) => {
         if (res.status === 401) return window.location.replace("/login");
-        setEmail(((await res.json()) as { email?: string }).email ?? null);
+        const data = (await res.json()) as Partial<Me>;
+        setMe(data.email ? { ...data, email: data.email } : null);
       })
       .catch(() => {});
   }, []);
-  return email;
+  return me;
 }
 
 const logout = () => post({ action: "logout" }).then(() => window.location.replace("/login"), (e: Error) => alert(errorMessage(e, "처리하지 못했어요.")));
 
 export function AccountLine() {
-  const email = useAccount();
-  if (!email) return <div className="mt-auto" />;
+  const me = useAccount();
+  if (!me) return <div className="mt-auto" />;
   return (
     <div className="mt-auto flex items-center justify-between gap-2 border-t border-stone-100 px-3 pt-3 text-sm">
-      <span className="truncate text-stone-600" title={email}>
-        {email}
+      <span className="truncate text-stone-600" title={me.email}>
+        {me.email}
       </span>
       <button type="button" onClick={logout} className="shrink-0 font-semibold text-stone-500 hover:text-stone-900">
         로그아웃
@@ -41,13 +44,13 @@ export function AccountLine() {
 }
 
 export function AccountCard() {
-  const email = useAccount();
+  const me = useAccount();
   const [mode, setMode] = useState<"password" | "delete" | null>(null);
   const [password, setPassword] = useState("");
   const [next, setNext] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!email) return null;
+  if (!me) return null;
 
   const open = (m: typeof mode) => {
     setMode(m);
@@ -74,16 +77,20 @@ export function AccountCard() {
   return (
     <Card title="내 계정" className="lg:col-span-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-auto text-sm font-semibold text-stone-800">{email}</span>
-        <Button variant="secondary" onClick={() => open("password")}>
-          비밀번호 바꾸기
-        </Button>
+        <span className="mr-auto text-sm font-semibold text-stone-800">{me.email}</span>
+        {!me.passwordLogin && (
+          <Button variant="secondary" onClick={() => open("password")}>
+            비밀번호 바꾸기
+          </Button>
+        )}
         <Button variant="secondary" onClick={logout}>
           로그아웃
         </Button>
-        <Button variant="ghost" onClick={() => open("delete")}>
-          탈퇴
-        </Button>
+        {!me.passwordLogin && (
+          <Button variant="ghost" onClick={() => open("delete")}>
+            탈퇴
+          </Button>
+        )}
       </div>
       {mode && (
         <form onSubmit={submit} className="mt-4 grid max-w-md gap-3">

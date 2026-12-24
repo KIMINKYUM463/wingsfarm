@@ -69,7 +69,10 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: "",
-    items: [{ href: "/settings", label: "설정", short: "설정", icon: "⚙️" }],
+    items: [
+      { href: "/keys", label: "내 API 키", short: "API 키", icon: "🔑" },
+      { href: "/settings", label: "설정", short: "설정", icon: "⚙️" },
+    ],
   },
 ];
 

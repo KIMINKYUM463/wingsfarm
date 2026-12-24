@@ -100,7 +100,7 @@ function route() {
   clearInterval(S.previewTimer);
   const modal = $("#modal");
   if (!modal.hidden) { modal.hidden = true; modal.innerHTML = ""; }
-  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : path.startsWith("/publish") ? "publish" : "refs";
+  const nav = path.startsWith("/make") ? "make" : path.startsWith("/templates") ? "templates" : path.startsWith("/jobs") ? "jobs" : path.startsWith("/publish") ? "publish" : path.startsWith("/refs") ? "refs" : "home";
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === nav));
   if (nav === "make") {
     const M = S.make;
@@ -114,8 +114,72 @@ function route() {
   } else if (nav === "templates") renderTemplates();
   else if (nav === "jobs") renderJobs();
   else if (nav === "publish") renderPublishPage(q.job);
-  else renderRefs();
+  else if (nav === "refs") renderRefs();
+  else renderHome();
   window.scrollTo(0, 0);
+}
+
+/* ---------- 첫 화면: 새 프로젝트 · 저장한 프로젝트 ---------- */
+function projectCard(p) {
+  const s = p.state || {}, f = s.fields || {};
+  const kind = s.tpl === "clone" ? "레퍼런스 복제" : (tplOf(s.tpl) || {}).name || "템플릿 선택 전";
+  const prod = S.boot.products.find((x) => x.folder === s.folder);
+  const cover = prod && prod.photo ? `url('${esc(prod.photo)}')`
+    : s.ref ? `url('${thumb(esc(s.ref))}'),url('https://i.ytimg.com/vi/${esc(s.ref)}/hqdefault.jpg')` : "";
+  const steps = [["상품", !!s.folder], ["문구", !!s.drafted || !!f.title1], ["영상", !!s.job]];
+  const next = steps.find(([, done]) => !done);
+  const left = daysLeft(p);
+  const when = new Date(p.updated_at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return `<button type="button" class="proj" data-proj="${esc(p.id)}">
+    <span class="proj-cover" ${cover ? `style="background-image:${cover}"` : ""}>${cover ? "" : esc(p.name.trim().slice(0, 1))}</span>
+    <span class="proj-body">
+      <span class="proj-meta"><b class="proj-name">${esc(p.name)}</b><span class="proj-left ${left <= 2 ? "soon" : ""}">${left}일 남음</span></span>
+      <span class="proj-kind">${esc(kind)} · ${when}</span>
+      <span class="proj-steps">${steps.map(([label, done]) => `<span class="${done ? "on" : ""}">${label}</span>`).join("")}</span>
+      <span class="proj-next">${next ? `${next[0]} 이어서` : "완성본 고치기"} →</span>
+    </span>
+  </button>`;
+}
+
+async function renderHome() {
+  $("#app").innerHTML = `
+    <h1>숏폼 프로젝트</h1>
+    <button type="button" class="proj-new" id="proj-new">
+      <span class="plus">＋</span>
+      <span class="txt"><b>새 프로젝트 만들기</b><span>상품명만 있으면 시작할 수 있어요</span></span>
+      <span class="go">시작하기 →</span>
+    </button>
+    ${S.boot.keys && !S.boot.keys.openai ? `<p class="key-note">AI 문구와 특징 추천을 쓰려면 OpenAI 키가 필요해요. <a href="/keys?for=shortform" target="_top">키 넣으러 가기</a></p>` : ""}
+    <div class="projs-head">
+      <h2>저장된 프로젝트 <span id="proj-count"></span></h2>
+      <input type="search" id="proj-q" placeholder="프로젝트 이름 찾기" aria-label="프로젝트 이름 찾기" hidden>
+    </div>
+    <p class="muted projs-note">작업은 자동으로 저장돼요. 마지막 저장 후 7일이 지나면 지워져요.</p>
+    <div class="projs" id="proj-list"><span class="muted">불러오는 중…</span></div>`;
+  const box = $("#proj-list"), q = $("#proj-q");
+  $("#proj-new").onclick = async () => {
+    await saveProject(); // 하던 작업을 저장하고 새로 시작
+    S.make = freshMake();
+    location.hash = "#/make";
+  };
+  try {
+    await projectQueue;
+    S.projects = await api("/api/projects");
+  } catch (e) {
+    box.innerHTML = `<div class="projs-empty">저장한 프로젝트를 불러오지 못했어요. 새로고침해 주세요.</div>`;
+    return;
+  }
+  if (!box.isConnected) return;
+  $("#proj-count").textContent = S.projects.length || "";
+  q.hidden = S.projects.length < 7; // 몇 개 없을 때는 찾기가 필요 없다
+  const draw = () => {
+    const list = S.projects.filter((p) => p.name.includes(q.value.trim()));
+    box.innerHTML = list.length ? list.map(projectCard).join("")
+      : `<div class="projs-empty">${S.projects.length ? "그 이름의 프로젝트가 없어요." : "아직 저장된 프로젝트가 없어요. 위에서 첫 프로젝트를 만들어 보세요."}</div>`;
+    box.querySelectorAll("[data-proj]").forEach((b) => b.onclick = () => openProject(S.projects.find((p) => p.id === b.dataset.proj)));
+  };
+  q.oninput = draw;
+  draw();
 }
 
 /* ---------- 레퍼런스 ---------- */
@@ -347,7 +411,7 @@ function renderTemplates() {
       }).join("")}
     </div>`;
   document.querySelectorAll("[data-reftpl]").forEach((b) => b.addEventListener("click", () => {
-    S.filter = { ...S.filter, tpl: b.dataset.reftpl, cat: "all", hook: "all", src: "all", q: "", limit: 60 }; location.hash = "#/";
+    S.filter = { ...S.filter, tpl: b.dataset.reftpl, cat: "all", hook: "all", src: "all", q: "", limit: 60 }; location.hash = "#/refs";
   }));
 }
 
@@ -414,7 +478,13 @@ async function renderMake() {
 
   $("#app").innerHTML = `
     <h1>${isClone() ? "레퍼런스 구조 그대로 만들기" : "영상 제작"}</h1>
-    <p class="lead">${isClone() ? "레퍼런스에서 장면이 바뀔 때마다 캡처·초수를 재 둔 구조를 그대로 씁니다. 상품 사진만 넣으면 그 초수·순서에 맞춰 내 상품 영상이 나와요." : "템플릿 고르기 → 상품명과 사진 한 장 → AI 문구 초안 확인 → 영상 만들기."} 문구는 초안이니 사실과 다른 부분은 꼭 고쳐 주세요.</p>
+    <p class="lead">${isClone() ? "레퍼런스에서 장면이 바뀔 때마다 캡처·초수를 재 둔 구조를 그대로 씁니다. 상품명만 넣으면 그 초수·순서에 맞춰 내 상품 영상이 나와요." : "템플릿 고르기 → 상품명 입력 → AI 문구 초안 확인 → 영상 만들기."} 문구는 초안이니 사실과 다른 부분은 꼭 고쳐 주세요.</p>
+    <div class="panel" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;padding:12px 16px">
+      <b>프로젝트</b>
+      <select id="proj-sel" style="width:auto;max-width:240px"><option value="">저장한 프로젝트 불러오기…</option></select>
+      <input type="text" id="proj-name" value="${esc(M.projectName || "")}" placeholder="프로젝트 이름" maxlength="60" style="width:220px">
+      <span class="muted" id="proj-msg" style="flex-basis:100%">입력하면 자동 저장돼요. 마지막 저장 후 7일이 지나면 지워져요.</span>
+    </div>
     <div class="make">
       <div class="steps">
         <section class="panel step">
@@ -430,7 +500,7 @@ async function renderMake() {
               <div class="mini" style="background-image:url('${thumb(ref.id)}'),url('https://i.ytimg.com/vi/${esc(ref.id)}/hqdefault.jpg')"></div>
               <div><b>${esc(ref.title)}</b><span class="muted">${views(ref.views)}회 · ${esc(hookOf(ref.hook).label)} · ${esc(hookOf(ref.hook).formula)}</span></div>
               <button class="btn small" id="ref-view">영상·분석 보기</button>
-            </div>` : `<div class="muted">레퍼런스를 고르면 그 영상의 훅 공식으로 문구 초안을 씁니다. 특정 영상의 구조를 그대로 따르려면 <a href="#/">레퍼런스</a>에서 “이 구조 그대로”를 누르세요.</div>`}
+            </div>` : `<div class="muted">레퍼런스를 고르면 그 영상의 훅 공식으로 문구 초안을 씁니다. 특정 영상의 구조를 그대로 따르려면 <a href="#/refs">레퍼런스</a>에서 “이 구조 그대로”를 누르세요.</div>`}
           ${isClone() && a ? `<div class="clone-sum">${anatomyMini(a)}</div>
             <div style="margin-top:8px"><a class="btn small ghost" href="#/make?tpl=${encodeURIComponent(ref ? ref.template : "고르는법")}&ref=${encodeURIComponent(M.ref)}">대신 일반 템플릿으로 만들기</a></div>`
           : `<div style="margin-top:12px">${structureHtml(t)}</div>
@@ -445,29 +515,32 @@ async function renderMake() {
             </select>` : ""}</div>
           </div>
           <div class="grid2">
-            <div class="field full">
-              <label>상품 사진 한 장</label>
-              <label class="drop" id="drop">
-                <div class="ph" id="ph" style="${photoUrl() ? `background-image:url('${photoUrl()}')` : ""}">${photoUrl() ? "" : "＋"}</div>
-                <div><b>사진을 끌어다 놓거나 눌러서 고르세요</b><div class="muted">상품이 잘 보이는 사진 한 장. AI 장면이 이 사진의 생김새를 따라 만들어지고, 다 만든 뒤 실물과 같은지 점검해요.</div></div>
-                <input type="file" id="photo" accept="image/*" hidden>
-              </label>
-            </div>
             <div class="field"><label>상품명 *</label><input type="text" id="p-name" value="${esc(M.product.name)}" placeholder="예: 제주 노지감귤"></div>
-            <div class="field"><label>분류</label><select id="p-cat"><option value="">사진 보고 자동</option>${CATS.map((c) => `<option ${M.product.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+            <div class="field"><label>분류</label><select id="p-cat"><option value="">자동</option>${CATS.map((c) => `<option ${M.product.category === c ? "selected" : ""}>${c}</option>`).join("")}</select></div>
             <div class="field"><label>산지 <span class="cnt">선택</span></label><input type="text" id="p-origin" value="${esc(M.product.origin)}" placeholder="예: 제주 서귀포"></div>
             <div class="field"><label>구성 <span class="cnt">선택</span></label><input type="text" id="p-unit" value="${esc(M.product.unit)}" placeholder="예: 5kg 한 박스 (40~50과)"></div>
             <div class="field"><label>판매가 (원) <span class="cnt">선택</span></label><input type="number" id="p-price" value="${esc(M.product.price)}" placeholder="19900"></div>
-            <div class="field full"><label>판매자 메모 <span class="cnt">AI가 참고하는 사실 정보</span></label><textarea id="p-memo" placeholder="예: 껍질이 얇고 당도가 높은 편. 주문 다음 날 수확해서 보냄. 한 박스 약 45개.">${esc(M.product.memo)}</textarea></div>
+            <div class="field full"><label>판매자 메모 <span class="cnt">AI가 참고하는 사실 정보</span></label><textarea id="p-memo" placeholder="예: 껍질이 얇고 당도가 높은 편. 주문 다음 날 수확해서 보냄. 한 박스 약 45개.">${esc(M.product.memo)}</textarea>
+              <div style="margin-top:8px"><button type="button" class="btn small" id="trait-btn">✨ 품목 특징 추천받기</button> <span class="muted" id="trait-msg">누른 특징만 메모에 들어가요.</span></div>
+              <div class="chips" id="trait-chips" style="margin-top:8px"></div></div>
+            <details class="field full" ${photoUrl() ? "open" : ""}>
+              <summary style="cursor:pointer;font-weight:700">＋ 직접 사진 넣기 <span class="muted">· 선택 (안 넣으면 자동)</span></summary>
+              <label class="drop" id="drop" style="margin-top:8px">
+                <div class="ph" id="ph" style="${photoUrl() ? `background-image:url('${photoUrl()}')` : ""}">${photoUrl() ? "" : "＋"}</div>
+                <div><b>사진을 끌어다 놓거나 눌러서 고르세요</b><div class="muted">실제 상품 사진을 넣으면 영상이 실물과 더 똑같아져요.</div></div>
+                <input type="file" id="photo" accept="image/*" hidden>
+              </label>
+            </details>
           </div>
           <div style="display:flex;gap:10px;align-items:center;margin-top:14px">
-            <button class="btn primary" id="save-prod">${M.info ? "상품 정보 다시 저장" : "상품 저장 · 사진 분석"}</button>
+            <button class="btn primary" id="save-prod">${M.info ? "상품 정보 다시 저장" : "상품 저장"}</button>
             <span class="muted" id="save-msg"></span>
           </div>
-          ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
+          ${M.info ? `<div class="ident">✓ <b>${esc(M.info.name)}</b> · ${esc(M.info.category)}${M.info.en_name ? ` · AI용 설명: <i>${esc(M.info.en_name)}</i>` : ""}${M.info.look ? `<br>${esc(M.info.look)}` : ""}${M.info.traits ? `<br><b>AI가 채운 품목 특징</b> · ${esc(M.info.traits)}<br><span class="muted">틀린 내용이 있으면 판매자 메모에 바르게 적어 주세요.</span>` : ""}${M.info.cached.length ? `<br>이미 만든 AI 장면 ${M.info.cached.length}개는 다시 쓰고 비용이 들지 않아요.` : ""}</div>
           ${assetsPanelHtml(M.info)}
           ${S.boot.engine === "web" ? "" : `<div class="plan-cta"><div><b>한 편씩 말고, 일주일치를 한 번에</b><div class="muted">Claude가 분석해 둔 레퍼런스 중 이 상품에 맞는 5편을 골라 요일별로 기획하고 모두 만들어요.</div></div>
             <button class="btn yellow" id="plan-btn">✨ 일주일치 기획하기</button></div>`}
+          ${M.info.auto_photo ? `<div class="lint" style="margin-top:8px"><b>사진을 자동으로 채웠어요 · ${M.info.auto_photo === "reuse" ? "예전에 올린 같은 품목 사진" : M.info.auto_photo === "web" ? "인터넷 무료 사진" : "AI가 그린 사진"}</b><div>실제 파는 상품과 다르면 위 칸에 직접 찍은 사진을 올리고 다시 저장해 주세요.</div></div>` : ""}
           ${M.info.real_photo === false ? `<div class="lint" style="margin-top:8px"><b>⚠ 올린 이미지가 실제 사진이 아니라 그림(일러스트)으로 보여요.</b><div>AI 장면이 실물과 달라질 수 있어요. 휴대폰으로 찍은 실제 상품 사진을 올리면 훨씬 정확해요.</div></div>` : ""}` : ""}
         </section>
 
@@ -475,8 +548,8 @@ async function renderMake() {
           <div class="step-head"><span class="step-num">3</span><h2>${isClone() ? "장면별 문장" : "문구"}</h2>
             <div class="right"><button class="btn yellow" id="draft">${M.drafted ? "AI 초안 다시 쓰기" : isClone() ? "Claude가 내 상품으로 다시 쓰기" : "AI 문구 초안 만들기"}</button></div>
           </div>
-          ${!M.info ? `<div class="locked-hint">2단계에서 <b>상품 저장 · 사진 분석</b>을 누르면 열려요.</div>` : ""}
-          ${M.drafted ? `<div class="draft-note">${M.via === "규칙" ? "AI 연결이 안 돼서 규칙 문구만 채웠어요. 직접 고치거나 키(FAL/OpenAI)를 확인한 뒤 다시 눌러 주세요." : M.via === "이전 작업" ? "이전에 만든 영상의 문구예요." : `AI가 쓴 초안이에요${M.via ? ` (${esc(M.via)})` : ""}. 숫자·산지·보관법처럼 사실 확인이 필요한 말은 꼭 확인해 주세요. <b>*별표*</b>로 감싼 단어는 강조색으로 나와요.`}</div>` : `<div class="muted" style="margin-bottom:10px">초안 없이 직접 써도 돼요. <b>*별표*</b>로 감싼 단어는 영상에서 강조색으로 나와요. AI 장면 영상은 FAL_KEY가 필요하고, 문구 초안은 OpenAI 키로도 됩니다.</div>`}
+          ${!M.info ? `<div class="locked-hint">2단계에서 <b>상품 저장</b>을 누르면 열려요.</div>` : ""}
+          ${M.drafted ? `<div class="draft-note">${M.via === "규칙" ? "AI 연결이 안 돼서 규칙 문구만 채웠어요. 직접 고치거나 <a href='/keys?for=shortform' target='_top'>OpenAI 키</a>를 확인한 뒤 다시 눌러 주세요." : M.via === "이전 작업" ? "이전에 만든 영상의 문구예요." : `AI가 쓴 초안이에요${M.via ? ` (${esc(M.via)})` : ""}. 숫자·산지·보관법처럼 사실 확인이 필요한 말은 꼭 확인해 주세요. <b>*별표*</b>로 감싼 단어는 강조색으로 나와요.`}</div>` : `<div class="muted" style="margin-bottom:10px">초안 없이 직접 써도 돼요. <b>*별표*</b>로 감싼 단어는 영상에서 강조색으로 나와요. AI 장면 영상은 FAL_KEY가 필요하고, 문구 초안은 OpenAI 키로도 됩니다.</div>`}
           <div class="grid2" id="fields"></div>
           <div id="lint"></div>
         </section>
@@ -502,7 +575,7 @@ async function renderMake() {
           </div>
           <div class="modes">
             <div class="mode ${M.mode === "smart" ? "on" : ""}" data-mode="smart"><b>똑똑하게 채우기</b><span>가져온 영상이 입력한 키워드의 실물인지 AI가 확인해요. 다른 음식이거나 없으면 상품 사진으로 이미지를 만들어 영상으로 바꿔요.</span></div>
-            <div class="mode ${M.mode === "ai" ? "on" : ""} ${aiAvailable() ? "" : "disabled"}" data-mode="ai"><b>AI 장면 + 사진</b><span>${aiAvailable() ? "장면마다 Replicate/FAL이 상품 사진으로 5초 영상을 만들어요. 같은 장면은 캐시되어 처음만 비용이 들어요." : "REPLICATE_API_TOKEN(또는 FAL_KEY)을 .env.local에 넣으면 켤 수 있어요."}</span></div>
+            <div class="mode ${M.mode === "ai" ? "on" : ""} ${aiAvailable() ? "" : "disabled"}" data-mode="ai"><b>AI 장면 + 사진</b><span>${aiAvailable() ? "장면마다 Replicate/FAL이 상품 사진으로 5초 영상을 만들어요. 같은 장면은 캐시되어 처음만 비용이 들어요." : "<a href='/keys?for=shortform' target='_top'>내 API 키</a>에서 Replicate 키를 넣으면 켤 수 있어요."}</span></div>
             <div class="mode ${M.mode === "photo" ? "on" : ""}" data-mode="photo"><b>사진만 (무료·빠름)</b><span>${isClone() ? "캡처한 장면 초수대로 상품 사진을 영상으로 이어 붙여요." : "올린 사진을 천천히 확대하며 자막·음성을 입혀요. 1분 안팎."}</span></div>
           </div>
           <div class="opts">
@@ -791,7 +864,7 @@ function assetsPanelHtml(info) {
     <div class="assets-row">
       <select id="cc-shot">${ASSET_SHOTS.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join("")}</select>
       <button type="button" class="btn small" id="cc-search-btn" ${ccOk ? "" : "disabled"}>${ccOk ? "CC 검색" : "키 필요"}</button>
-      <span class="muted" id="cc-search-msg">${ccOk ? "" : "설정 → 연결 상태에서 유튜브 검색 키나 SerpAPI 키를 넣어 주세요"}</span>
+      <span class="muted" id="cc-search-msg">${ccOk ? "" : "내 API 키에서 유튜브 영상 찾기 키를 넣어 주세요"}</span>
     </div>
     <div id="cc-search-hits"></div>
   </div>`;
@@ -858,7 +931,7 @@ function bindMake() {
   if (ps) ps.onchange = () => {
     const p = S.boot.products.find((x) => x.folder === ps.value);
     // 다른 상품으로 바꾸면 이전 상품의 문구·결과·대화는 비운다
-    M.job = null; M.chat = []; M.drafted = false;
+    M.job = null; M.chat = []; M.drafted = false; M.projectId = null; M.projectName = "";
     M.fields = isClone() ? {} : {};
     if (!p) { M.info = null; M.product = freshMake().product; renderMake(); return; }
     M.info = p;
@@ -876,6 +949,8 @@ function bindMake() {
   bindP("#p-name", "name"); bindP("#p-origin", "origin"); bindP("#p-unit", "unit"); bindP("#p-price", "price"); bindP("#p-memo", "memo");
   $("#p-cat").onchange = (e) => { M.product.category = e.target.value; };
   $("#save-prod").onclick = saveProduct;
+  bindTraits();
+  bindProjects();
   bindAssetUpload();
   $("#draft").onclick = makeDraft;
   document.querySelectorAll(".mode").forEach((el) => el.addEventListener("click", () => {
@@ -1010,11 +1085,134 @@ function loadPhoto(file) {
   img.src = url;
 }
 
+/* ---------- 프로젝트: 작성 중인 작업 저장·불러오기 ---------- */
+// scene(미리보기 장면)은 타이머가 계속 바꾸므로 담지 않는다
+const PROJECT_KEYS = ["tpl", "ref", "mode", "product", "fields", "drafted", "via", "opts", "chat", "job"];
+
+function projectState() {
+  const M = S.make;
+  const state = JSON.parse(JSON.stringify(Object.fromEntries(PROJECT_KEYS.map((k) => [k, M[k]]))));
+  state.product.photoData = null; // 올리기 전 사진은 크기 때문에 담지 않는다. "상품 저장"한 사진은 folder 로 이어진다
+  state.folder = M.info ? M.info.folder : "";
+  return state;
+}
+const daysLeft = (p) => Math.max(1, Math.ceil((Date.parse(p.updated_at) + 7 * 864e5 - Date.now()) / 864e5));
+const projectSig = () => JSON.stringify([S.make.projectName || "", projectState()]);
+
+function openProject(p) {
+  const M = Object.assign(freshMake(), JSON.parse(JSON.stringify(p.state)));
+  M.info = S.boot.products.find((x) => x.folder === p.state.folder) || null;
+  M.projectId = p.id; M.projectName = p.name;
+  S.make = M;
+  const hash = `#/make?tpl=${encodeURIComponent(M.tpl || "")}&ref=${encodeURIComponent(M.ref || "")}`;
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+/* 화면의 프로젝트 줄만 다시 그린다. 전체를 다시 그리면 입력 중인 칸의 커서가 튄다 */
+function drawProjects() {
+  const M = S.make, sel = $("#proj-sel");
+  if (!sel) return;
+  const list = S.projects || [];
+  if (document.activeElement !== sel) {
+    sel.innerHTML = `<option value="">저장한 프로젝트 불러오기… (${list.length})</option>` +
+      list.map((p) => `<option value="${esc(p.id)}" ${p.id === M.projectId ? "selected" : ""}>${esc(p.name)} · ${daysLeft(p)}일 남음</option>`).join("");
+  }
+}
+
+/* 저장은 한 번에 하나씩. manual 이 아니면 바뀐 게 있을 때만 */
+let projectQueue = Promise.resolve();
+function saveProject({ manual = false } = {}) {
+  const M = S.make;
+  projectQueue = projectQueue.then(async () => {
+    if (M !== S.make) return;
+    const typed = (M.projectName || "").trim(), title = typed || M.product.name.trim();
+    if (!title) { if (manual) toast("프로젝트 이름이나 상품명을 입력해 주세요", true); return; }
+    const sig = projectSig();
+    if (!manual && sig === M.savedSig) return;
+    try {
+      const saved = await api("/api/project_save", { id: M.projectId, name: title, state: projectState() });
+      M.projectId = saved.id; M.savedSig = sig;
+      S.projects = await api("/api/projects");
+      drawProjects();
+      const msg = $("#proj-msg");
+      if (msg) msg.textContent = `${manual ? "저장했어요" : "자동 저장했어요"} · ${new Date().toLocaleTimeString("ko-KR")} · 마지막 저장 후 7일이 지나면 지워져요.`;
+      if (manual) toast(M.product.photoData ? "저장했어요. 올린 사진은 \"상품 저장\"을 눌러야 남아요" : "프로젝트를 저장했어요");
+    } catch (e) {
+      const msg = $("#proj-msg");
+      if (msg) msg.textContent = `저장하지 못했어요: ${e.message}`;
+      if (manual) toast(e.message, true);
+    }
+  });
+  return projectQueue;
+}
+function autoSave() { if (S.boot && S.make.savedSig !== undefined) saveProject(); }
+setInterval(autoSave, 3000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") autoSave(); });
+
+function bindProjects() {
+  const M = S.make, sel = $("#proj-sel"), name = $("#proj-name");
+  // 화면을 연 것만으로는 저장하지 않는다. 여기서부터 바뀐 것만 자동 저장
+  if (M.savedSig === undefined) M.savedSig = projectSig();
+  drawProjects();
+  if (!S.projects) api("/api/projects").then((list) => { S.projects = list; drawProjects(); }).catch(() => toast("저장한 프로젝트를 불러오지 못했어요", true));
+  sel.onchange = async () => {
+    const id = sel.value;
+    sel.blur();
+    await saveProject(); // 지금 작업을 저장하고 옮겨 간다
+    const p = (S.projects || []).find((x) => x.id === id);
+    if (p) openProject(p);
+  };
+  name.oninput = () => { M.projectName = name.value; };
+  // 단계마다 저장 버튼 하나씩(상품 단계는 "상품 저장"이 대신한다). 어느 것을 눌러도 작업 전체가 저장된다
+  document.querySelectorAll(".steps > section.step").forEach((step) => {
+    if (step.querySelector("#save-prod")) return;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;justify-content:flex-end;margin-top:14px";
+    row.innerHTML = `<button type="button" class="btn small step-save">저장</button>`;
+    row.firstChild.onclick = () => saveProject({ manual: true });
+    step.appendChild(row);
+  });
+}
+
+/* 추천 특징: 누르면 메모에 한 줄 넣고, 다시 누르면 뺀다. 자동으로 넣지 않는다. */
+function bindTraits() {
+  const M = S.make, btn = $("#trait-btn"), box = $("#trait-chips"), msg = $("#trait-msg");
+  const lines = () => M.product.memo.split("\n").map((l) => l.trim()).filter(Boolean);
+  const draw = () => {
+    const list = M.traits && M.traits.name === M.product.name.trim() ? M.traits.list : [];
+    box.innerHTML = list.map((t) => `<button type="button" class="chip ${lines().includes(t) ? "on" : ""}">${esc(t)}</button>`).join("");
+    [...box.children].forEach((chip, i) => chip.onclick = () => {
+      const t = list[i], now = lines();
+      M.product.memo = (now.includes(t) ? now.filter((l) => l !== t) : [...now, t]).join("\n");
+      $("#p-memo").value = M.product.memo;
+      draw();
+    });
+  };
+  const ask = async () => {
+    const name = M.product.name.trim();
+    if (!name) return toast("상품명을 먼저 입력해 주세요", true);
+    btn.disabled = true; msg.textContent = "추천 특징을 찾는 중…";
+    try {
+      const d = await api("/api/traits", { name });
+      M.traits = { name, list: d.traits };
+      if (!M.product.category && d.category) { M.product.category = d.category; $("#p-cat").value = d.category; }
+      msg.textContent = "맞는 것만 눌러 주세요. 누른 특징만 메모에 들어가요.";
+      draw();
+    } catch (e) {
+      msg.textContent = "추천을 가져오지 못했어요. OpenAI 키를 확인해 주세요.";
+    }
+    btn.disabled = false;
+  };
+  btn.onclick = ask;
+  $("#p-name").addEventListener("change", () => { if (M.product.name.trim()) ask(); });
+  $("#p-memo").addEventListener("input", draw);
+  draw();
+}
+
 async function saveProduct() {
   const M = S.make, btn = $("#save-prod");
   if (!M.product.name.trim()) return toast("상품명을 입력해 주세요", true);
-  if (!M.product.photoData && !(M.info && M.info.photo)) return toast("사진을 한 장 올려 주세요", true);
-  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> 사진 분석 중…`;
+  btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${M.product.photoData || (M.info && M.info.photo) ? "상품 저장 중…" : "사진 자동으로 구하는 중… (최대 1~2분)"}`;
   try {
     const body = { name: M.product.name, category: M.product.category, origin: M.product.origin, unit: M.product.unit, price: M.product.price, memo: M.product.memo };
     if (M.product.photoData) body.photo = M.product.photoData;
@@ -1025,9 +1223,10 @@ async function saveProduct() {
     M.product.category = M.info.category || M.product.category;
     S.boot.products = await api("/api/products");
     toast("상품을 저장했어요");
-    renderMake();
+    await renderMake();
+    saveProject();
   } catch (e) {
-    toast(e.message, true); btn.disabled = false; btn.textContent = "상품 저장 · 사진 분석";
+    toast(e.message, true); btn.disabled = false; btn.textContent = "상품 저장";
   }
 }
 
@@ -1386,7 +1585,7 @@ async function renderPublish(j, refill = false) {
   const row = (k, name) => {
     const s = st[k];
     const state = s.connected ? `<span class="status done">연결됨</span>`
-      : !s.ready ? `<span class="muted">키 없음 — 설정 → 연결 상태에서 입력</span>`
+      : !s.ready ? `<span class="muted">키 없음 · <a href="/keys?for=sns" target="_top">키 넣기</a></span>`
       : k === "youtube" ? `<a class="btn small" href="${PUB}youtube/connect" target="_blank" rel="noopener">구글 계정 연결</a>`
       : `<a class="btn small" href="${PUB}tiktok/connect" target="_blank" rel="noopener">틱톡 계정 연결</a>`;
     return `<label class="pub-row"><input type="checkbox" data-pub="${k}" ${s.connected ? "checked" : "disabled"}> <b>${name}</b> ${state}</label>`;
@@ -1626,7 +1825,7 @@ async function renderJobs() {
   const el = $("#jobs");
   try { S.jobs = await api("/api/jobs"); }
   catch (e) { el.innerHTML = `<div class="empty panel">목록을 불러오지 못했어요: ${esc(e.message)} <button class="btn small" onclick="renderJobs()">다시 시도</button></div>`; return; }
-  if (!S.jobs.length) { el.innerHTML = `<div class="empty panel">아직 만든 영상이 없어요. <a href="#/">레퍼런스</a>에서 시작해 보세요.</div>`; return; }
+  if (!S.jobs.length) { el.innerHTML = `<div class="empty panel">아직 만든 영상이 없어요. <a href="#/refs">레퍼런스</a>에서 시작해 보세요.</div>`; return; }
   el.innerHTML = S.jobs.map((j) => {
     const r = j.result || {};
     const th = r.type === "video" ? `<video src="${r.file}#t=1" preload="metadata" muted></video>` : r.type === "cards" ? `<img src="${r.files[0]}" alt="">` : esc({ queued: "대기", running: "만드는 중", drafting: "문구 쓰는 중", error: "실패" }[j.status] || "");

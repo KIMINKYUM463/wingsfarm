@@ -1,4 +1,7 @@
-import { membersOn } from "@/server/member/context";
+import { membersOn, passwordLogin } from "@/server/member/context";
+import { whichPassword } from "@/server/member/accounts";
+import { enterPlace } from "@/server/member/request";
+import { clientIp, tooMany } from "@/lib/server/rateLimit";
 import { cookies } from "next/headers";
 import { AUTH_COOKIE, AUTH_MAX_AGE, appPassword, isValidPassword, sessionToken } from "@/lib/server/appAuth";
 
@@ -7,6 +10,17 @@ const FAIL_DELAY_MS = 800;
 
 /** POST /api/login { password } → 맞으면 로그인 쿠키 설정 */
 export async function POST(req: Request) {
+  if (passwordLogin()) {
+    if (tooMany(`login-ip:${clientIp(req)}`, 30, 10 * 60_000)) return Response.json({ error: "시도가 너무 많아요. 10분 뒤 다시 해 주세요." }, { status: 429 });
+    const { password: typed } = ((await req.json().catch(() => null)) ?? {}) as { password?: unknown };
+    const who = typeof typed === "string" ? await whichPassword(typed.trim()) : null;
+    if (!who) {
+      await new Promise((r) => setTimeout(r, FAIL_DELAY_MS));
+      return Response.json({ error: "비밀번호가 맞지 않아요." }, { status: 401 });
+    }
+    await enterPlace(who);
+    return Response.json({ ok: true });
+  }
   if (membersOn()) return Response.json({ error: "이메일로 로그인해 주세요." }, { status: 400 });
   const password = appPassword();
   if (!password) return Response.json({ ok: true });

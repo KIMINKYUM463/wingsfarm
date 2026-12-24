@@ -474,7 +474,7 @@ function ConnectNaverNotice() {
           에서 애플리케이션 등록 → 사용 API에 <b>데이터랩(쇼핑인사이트)</b> 선택
         </li>
         <li>
-          <Link href="/settings" className="text-emerald-700 underline">설정 → 연결 상태</Link>에 Client ID와 Client Secret을 넣고 저장
+          <Link href="/keys" className="text-emerald-700 underline">내 API 키</Link>에 Client ID와 Client Secret을 넣고 저장
         </li>
       </ol>
     </section>

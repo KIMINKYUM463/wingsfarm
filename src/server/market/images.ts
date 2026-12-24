@@ -16,14 +16,14 @@ export const BUCKET = 'market-images';
 
 export async function publicImages(files: ImageFile[]): Promise<PublicImages> {
   if (naverConfigured()) return { urls: await naverUploadImages(files), remove: null };
-  if (!supabaseConfig()) throw new Error('쿠팡은 인터넷에서 열리는 이미지 주소가 필요해요. 설정 → 연결 상태에 Supabase 저장소 또는 스마트스토어 키를 넣어 주세요.');
+  if (!supabaseConfig()) throw new Error('쿠팡은 인터넷에서 열리는 이미지 주소가 필요해요. 내 API 키에 Supabase 저장소 또는 스마트스토어 키를 넣어 주세요.');
   return tempFiles(files);
 }
 
 /** Supabase 공개 버킷에 잠깐 올린다. 다 쓰면 remove() */
 export async function tempFiles(files: ImageFile[]): Promise<TempFiles> {
   const cfg = supabaseConfig();
-  if (!cfg) throw new Error('인스타그램은 인터넷에서 열리는 파일 주소가 필요해요. 설정 → 연결 상태에 Supabase 저장소를 넣어 주세요.');
+  if (!cfg) throw new Error('인스타그램은 인터넷에서 열리는 파일 주소가 필요해요. 내 API 키에 Supabase 저장소를 넣어 주세요.');
   if (isPublicSupabaseKey(cfg.key)) throw new Error(`이미지 저장소: ${PUBLIC_SUPABASE_KEY_MESSAGE}`);
   const base = `${cfg.url}/storage/v1`;
   const auth = { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` };

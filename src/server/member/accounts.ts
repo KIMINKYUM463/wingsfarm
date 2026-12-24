@@ -3,11 +3,11 @@
  * 비밀번호는 scrypt 해시로, API 키는 APP_SECRET으로 암호화해(AES-256-GCM) 저장한다.
  */
 import 'server-only';
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createData, listFiles, readJson, removeTree, updateJson } from '@/server/lever/store';
-import { dataDir, memberId, refreshKeys, runAsMember, runAsSystem } from './context';
-import { deriveKey, readSession } from './session';
+import { dataDir, memberId, passwordLogin, refreshKeys, runAsMember, runAsSystem } from './context';
+import { ADMIN_HASH, deriveKey, readSession } from './session';
 
 export interface Account {
   id: string;
@@ -17,6 +17,10 @@ export interface Account {
   version: string;
   createdAt: string;
   keys?: string;
+  /** 관리자 확인 표시. ADMIN_PASSWORD를 바꾸거나 지우면 저절로 무효가 된다 */
+  admin?: string;
+  /** 관리자 비밀번호를 틀린 시각들 */
+  adminWrong?: number[];
 }
 
 export class AccountError extends Error {}
@@ -102,7 +106,94 @@ export async function saveMemberKeys(patch: Record<string, string>) {
   refreshKeys(keys);
 }
 
-export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn);
+/* ---------- 관리자 (회사 키를 쓰는 계정) ---------- */
+const adminPassword = () => {
+  const p = process.env.ADMIN_PASSWORD?.trim() ?? '';
+  return p.length >= 4 ? p : '';
+};
+/** 이보다 짧으면 알아맞히기 쉬우므로, 처음 켠 계정 하나만 관리자가 될 수 있다 */
+const LONG_ENOUGH = 10;
+const MAX_WRONG = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const adminTag = (id: string, password: string) => createHmac('sha256', deriveKey('admin')).update(`${id}|${password}`).digest();
+
+export function isAdminAccount(a: Account): boolean {
+  if (passwordLogin()) return a.id === ADMIN_ID;
+  const password = adminPassword();
+  const tag = Buffer.from(a.admin ?? '', 'hex');
+  return Boolean(password) && tag.length === 32 && timingSafeEqual(tag, adminTag(a.id, password));
+}
+
+/** 짧은 비밀번호의 자리를 맡는다. 비밀번호마다 한 자리라 번호를 바꾸면 새로 정해진다 */
+async function claimAdmin(id: string, password: string): Promise<boolean> {
+  const file = `admin/${adminTag('owner', password).toString('hex')}.json`;
+  const claim = () => createData(file, JSON.stringify({ id }));
+  return runAsSystem(async () => {
+    if (await claim()) return true;
+    const owner = (await readJson<{ id?: string } | null>(file, null))?.id;
+    if (owner === id) return true;
+    if (owner && (await readJson<Account | null>(fileOf(owner), null))) return false;
+    await removeTree(file); // 탈퇴한 계정이 맡고 있던 자리
+    return claim();
+  });
+}
+
+/** 관리자 비밀번호가 맞으면 관리자로 표시한다. null이면 일반 회원으로 되돌린다. 하루에 5번 틀리면 그 계정은 하루 동안 잠긴다 */
+export async function setAdmin(id: string, password: string | null): Promise<boolean> {
+  if (password === null) {
+    await patchAccount(id, ({ admin: _old, ...rest }) => rest);
+    return true;
+  }
+  const right = adminPassword();
+  const ok = Boolean(right) && timingSafeEqual(adminTag(id, password.trim().slice(0, 200)), adminTag(id, right));
+  // 맞았는지 알려 주기 전에 시도부터 기록한다 (동시에 여러 번 넣어도 셈에서 빠지지 않게)
+  await patchAccount(id, (a) => {
+    const wrong = (a.adminWrong ?? []).filter((t) => Date.now() - t < DAY_MS);
+    if (wrong.length >= MAX_WRONG) throw new AccountError('여러 번 틀려서 잠겼어요. 하루 뒤에 다시 해 주세요.');
+    return { ...a, adminWrong: ok ? [] : [...wrong, Date.now()] };
+  });
+  if (!ok) return false;
+  if (right.length < LONG_ENOUGH && !(await claimAdmin(id, right))) throw new AccountError('이미 다른 계정이 관리자로 쓰고 있어요.');
+  await patchAccount(id, (a) => ({ ...a, admin: adminTag(id, right).toString('hex') }));
+  return true;
+}
+
+/* ---------- 비밀번호 로그인 방식 (가입 없음) ---------- */
+/** 관리자는 어느 기기에서 들어와도 같은 자리를 쓴다 */
+export const ADMIN_ID = createHash('sha256').update('wingsfarm-admin').digest('hex').slice(0, 32);
+
+const digest = (text: string) => createHash('sha256').update(text).digest();
+const same = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
+/** 사이트 비밀번호면 'user', 관리자 비밀번호면 'admin', 둘 다 아니면 null */
+export async function whichPassword(input: string, hash = ADMIN_HASH): Promise<'user' | 'admin' | null> {
+  const site = process.env.APP_PASSWORD?.trim();
+  if (!site || !input || input.length > 200) return null;
+  if (same(input, site)) return 'user';
+  const custom = process.env.ADMIN_PASSWORD?.trim();
+  if (custom) return same(input, custom) ? 'admin' : null;
+  const [salt, value] = hash.split(':');
+  const actual = await new Promise<Buffer>((resolve, reject) =>
+    scrypt(`${input}|${site}`, salt, 32, { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
+  );
+  return timingSafeEqual(actual, Buffer.from(value, 'hex')) ? 'admin' : null;
+}
+
+/** 로그인한 사람이 지금 비밀번호를 아는지 다시 확인 (비밀번호 로그인 방식이면 들어올 때 쓴 비밀번호) */
+export const confirmPassword = async (me: Account, password: string): Promise<boolean> =>
+  passwordLogin() ? (await whichPassword(password.trim())) === (isAdminAccount(me) ? 'admin' : 'user') : Boolean(await checkLogin(me.email, password));
+
+/** 그 자리를 연다. 없으면 만든다 (id가 null이면 새 자리) */
+export async function openPlace(id: string | null): Promise<Account> {
+  const found = id && (await readAccount(id));
+  if (found) return found;
+  const next = id ?? randomBytes(16).toString('hex');
+  const account: Account = { id: next, email: '', salt: '', hash: '', version: randomBytes(8).toString('hex'), createdAt: new Date().toISOString() };
+  // 동시에 두 번 들어와 이미 만들어졌으면 그것을 쓴다
+  return (await runAsSystem(() => createData(fileOf(next), JSON.stringify(account)))) ? account : (await readAccount(next))!;
+}
+
+export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn, isAdminAccount(a), passwordLogin() && a.id === ADMIN_ID);
 
 export async function listAccounts(): Promise<Account[]> {
   const names = await runAsSystem(() => listFiles('accounts'));

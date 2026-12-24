@@ -1,6 +1,6 @@
 import { clientIp, tooMany } from "@/lib/server/rateLimit";
-import { AccountError, checkLogin, deleteAccount, setPassword, signUp } from "@/server/member/accounts";
-import { membersOn } from "@/server/member/context";
+import { AccountError, checkLogin, deleteAccount, isAdminAccount, setPassword, signUp } from "@/server/member/accounts";
+import { membersOn, passwordLogin } from "@/server/member/context";
 import { clearSession, currentAccount, startSession } from "@/server/member/request";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
@@ -10,6 +10,7 @@ const TEN_MIN = 10 * 60_000;
 export async function GET() {
   if (!membersOn()) return Response.json({ members: false });
   const me = await currentAccount();
+  if (me && passwordLogin()) return Response.json({ members: true, passwordLogin: true, email: isAdminAccount(me) ? "관리자" : "내 작업 공간" });
   return me ? Response.json({ members: true, email: me.email }) : fail("로그인이 필요합니다.", 401);
 }
 
@@ -17,6 +18,7 @@ export async function GET() {
 export async function POST(req: Request) {
   if (!membersOn()) return fail("회원 기능이 꺼져 있어요.", 404);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  if (passwordLogin() && body.action !== "logout") return fail("비밀번호로만 들어올 수 있어요.", 404);
   const text = (key: string) => (typeof body[key] === "string" ? (body[key] as string) : "");
   const email = text("email").trim().toLowerCase().slice(0, 200);
   const password = text("password");

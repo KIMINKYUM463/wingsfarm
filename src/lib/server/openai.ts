@@ -14,13 +14,13 @@ export function openaiClient() {
 }
 
 export const missingKeyResponse = () =>
-  errorResponse("OpenAI 키가 없어요. 설정 → 연결 상태에서 OpenAI 키를 넣어 주세요.", 503);
+  errorResponse("OpenAI 키가 없어요. 내 API 키에서 OpenAI 키를 넣어 주세요.", 503);
 
 export function openaiErrorResponse(err: unknown, tag: string, fallback: string) {
   if (err instanceof OpenAI.APIError) {
     const message =
       err.status === 401
-        ? "OpenAI 키가 맞지 않아요. 설정 → 연결 상태에서 키를 확인해 주세요."
+        ? "OpenAI 키가 맞지 않아요. 내 API 키에서 키를 확인해 주세요."
         : err.code === "insufficient_quota"
           ? "OpenAI 잔액이 부족해요. OpenAI 홈페이지의 Billing에서 충전한 뒤 다시 시도해 주세요."
           : err.status === 429

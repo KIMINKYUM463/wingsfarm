@@ -341,7 +341,7 @@ function HeroMotionModal({
             </button>
           </div>
           <p className="text-xs text-gray-500">
-            AI 영상은 맨 위 사진이 아니라 Pexels·Pixabay에서 상품과 맞는 무료 사진을 찾아 만들어요.
+            AI 영상은 맨 위 사진이 아니라 Pixabay에서 상품과 맞는 무료 사진을 찾아 만들어요.
             {!canCreate ? ' 줌·이동은 맨 위 사진이 필요해요.' : ''}
           </p>
         </div>

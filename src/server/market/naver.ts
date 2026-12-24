@@ -19,10 +19,10 @@ const tokens = new Map<string, { value: string; until: number }>();
 
 export async function accessToken(fresh = false) {
   const id = env('NAVER_COMMERCE_CLIENT_ID')!.trim();
-  const key = memberKey(id);
+  const secret = env('NAVER_COMMERCE_CLIENT_SECRET')!.trim();
+  const key = memberKey(`${id}|${secret}`); // 시크릿을 바꾸면 예전 토큰을 쓰지 않는다
   const token = tokens.get(key);
   if (!fresh && token && token.until > Date.now()) return token.value;
-  const secret = env('NAVER_COMMERCE_CLIENT_SECRET')!.trim();
   const timestamp = String(Date.now());
   let sign: string;
   try {

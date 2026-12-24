@@ -39,7 +39,7 @@ export async function writeCopyWithOpenAI(prompt: string, images: InlineImage[] 
       throw new ApiError(
         400,
         err.status === 401
-          ? 'OpenAI API 키가 올바르지 않아요. 설정 → 연결 상태에서 확인해 주세요.'
+          ? 'OpenAI API 키가 올바르지 않아요. 내 API 키에서 확인해 주세요.'
           : `OpenAI 키로 ${OPENAI_COPY_MODEL} 모델을 쓸 수 없어요. 키 권한이나 OPENAI_COPY_MODEL 값을 확인해 주세요.`,
       );
     }

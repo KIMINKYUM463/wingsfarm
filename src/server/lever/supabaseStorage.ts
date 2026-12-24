@@ -130,6 +130,9 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
   /** 폴더 바로 아래 파일 이름 목록 (하위 폴더 제외) */
   const list = async (relDir: string) => (await entries(relDir)).filter((item) => !item.folder).map((item) => item.name);
 
+  /** 폴더 바로 아래 하위 폴더 이름 목록 */
+  const listFolders = async (relDir: string) => (await entries(relDir)).filter((item) => item.folder).map((item) => item.name);
+
   async function entries(relDir: string): Promise<{ name: string; folder: boolean }[]> {
     const names: { name: string; folder: boolean }[] = [];
     for (let offset = 0; ; offset += LIST_PAGE) {
@@ -185,7 +188,7 @@ export function createSupabaseStorage(config: SupabaseConfig, fetchImpl: typeof 
     return { token: new URL(signedUrl).searchParams.get('token') ?? '', signedUrl };
   }
 
-  return { read, write, create, remove, removeTree, list, listAll, signedUploadUrl };
+  return { read, write, create, remove, removeTree, list, listFolders, listAll, signedUploadUrl };
 }
 
 export type SupabaseStorage = ReturnType<typeof createSupabaseStorage>;

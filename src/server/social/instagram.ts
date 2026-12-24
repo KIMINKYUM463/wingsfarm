@@ -45,12 +45,12 @@ async function findAccount(given: string, now: number): Promise<InstagramAccount
   const ig = page?.instagram_business_account;
   if (ig) return { from, host: FB, token: page!.access_token || given, id: ig.id, username: ig.username ?? '', at: now };
   if (pages.length) throw new Error('페이스북 페이지에 연결된 인스타그램 비즈니스·크리에이터 계정이 없어요. 인스타 앱에서 프로페셔널 계정으로 바꾸고 페이지에 연결해 주세요');
-  throw new Error('인스타그램 토큰이 만료됐거나 잘못됐어요. 토큰을 새로 받아 설정 → 연결 상태에 넣어 주세요');
+  throw new Error('인스타그램 토큰이 만료됐거나 잘못됐어요. 토큰을 새로 받아 내 API 키에 넣어 주세요');
 }
 
 export async function instagramAccount(now = Date.now()): Promise<InstagramAccount> {
   const given = env('INSTAGRAM_ACCESS_TOKEN')?.trim();
-  if (!given) throw new Error('인스타그램 토큰이 없어요. 설정 → 연결 상태에서 먼저 넣어 주세요');
+  if (!given) throw new Error('인스타그램 토큰이 없어요. 내 API 키에서 먼저 넣어 주세요');
   let a = load().instagram;
   if (a?.from !== fingerprint()) a = await findAccount(given, now);
   else if (a.host === IG && now - a.at > 7 * DAY && now - (a.tried ?? 0) > DAY) {
@@ -87,7 +87,7 @@ async function call(a: InstagramAccount, path: string, what: string, post?: Reco
   } catch (e) {
     if (!(e instanceof ApiError) || String(e.code) !== '190') throw e;
     update((s) => delete s.instagram);
-    throw new Error('인스타그램 토큰이 만료됐거나 잘못됐어요. 토큰을 새로 받아 설정 → 연결 상태에 넣어 주세요');
+    throw new Error('인스타그램 토큰이 만료됐거나 잘못됐어요. 토큰을 새로 받아 내 API 키에 넣어 주세요');
   }
 }
 

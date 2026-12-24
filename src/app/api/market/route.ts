@@ -80,8 +80,8 @@ export const POST = withMember(async (req: Request) => {
     const [main, extra, detail] = await Promise.all([filesOf(form, "main"), filesOf(form, "extra").then((x) => x.slice(0, 9)), filesOf(form, "detail")]);
     if (!main.length) return Response.json({ error: "대표 이미지(썸네일)를 넣어 주세요." }, { status: 400 });
     if (!detail.length) return Response.json({ error: "상세페이지 이미지를 넣어 주세요." }, { status: 400 });
-    if (wantCoupang && !coupangProductConfigured()) return Response.json({ error: "설정 → 연결 상태에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요." }, { status: 400 });
-    if (wantNaver && !naverConfigured()) return Response.json({ error: "설정 → 연결 상태에서 스마트스토어(네이버 커머스API) 키를 넣어 주세요." }, { status: 400 });
+    if (wantCoupang && !coupangProductConfigured()) return Response.json({ error: "내 API 키에서 쿠팡 윙 Open API 키와 윙 로그인 아이디를 넣어 주세요." }, { status: 400 });
+    if (wantNaver && !naverConfigured()) return Response.json({ error: "내 API 키에서 스마트스토어(네이버 커머스API) 키를 넣어 주세요." }, { status: 400 });
 
     const pics = await publicImages([main[0], ...detail, ...extra]);
     const [mainUrl, ...rest] = pics.urls;

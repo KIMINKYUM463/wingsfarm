@@ -14,12 +14,15 @@ const SERVICE_LABEL: Record<NaverService, string> = {
 };
 
 export class NaverApiError extends Error {
-  constructor(
-    readonly service: NaverService,
-    readonly status: number,
-    readonly body: string,
-  ) {
+  readonly service: NaverService;
+  readonly status: number;
+  readonly body: string;
+
+  constructor(service: NaverService, status: number, body: string) {
     super(`네이버 ${SERVICE_LABEL[service]} API ${status}: ${body}`);
+    this.service = service;
+    this.status = status;
+    this.body = body;
   }
 
   get userMessage() {
