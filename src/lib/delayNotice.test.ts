@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildDelayNotices, koreanDate, type DelayNoticeInput } from "./delayNotice.ts";
+import { buildDelayNotices, DELAY_STYLES, koreanDate, type DelayNoticeInput } from "./delayNotice.ts";
 
 const input: DelayNoticeInput = {
   storeName: "윙스팜",
@@ -39,5 +39,16 @@ describe("buildDelayNotices", () => {
 
   it("빈 줄이 연속으로 생기지 않는다", () => {
     for (const n of buildDelayNotices(input)) assert.ok(!n.text.includes("\n\n\n"));
+  });
+
+  it("말투마다 문구가 다르고, 어느 말투든 상품·날짜·보상이 들어간다", () => {
+    const texts = DELAY_STYLES.map((s) => buildDelayNotices({ ...input, style: s.id, compensation: "extra", extraItem: "감귤 500g" }));
+    assert.equal(new Set(texts.map((t) => t[0].text)).size, DELAY_STYLES.length);
+    for (const t of texts)
+      for (const n of t) {
+        assert.ok(n.text.includes("제주 감귤 5kg") && n.text.includes("10월 31일(토)"), n.text);
+        assert.ok(!n.text.includes("\n\n\n") && !n.text.startsWith("\n"), n.text);
+      }
+    for (const t of texts) assert.ok(t[0].text.includes("감귤 500g") && t[2].text.includes("감귤 500g"));
   });
 });

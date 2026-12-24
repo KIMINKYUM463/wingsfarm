@@ -1,7 +1,7 @@
 /**
  * 반자동 발주·송장 — 화면과 서버가 함께 쓰는 모양과 계산 (호출·저장은 server/autoOrder).
  * 어드민플러스는 공식 API 말고는 자동 접근을 금지하므로, 그쪽 작업(엑셀 올리기·결제·송장 엑셀 받기)만 사람이 한다.
- * 쿠팡 주문 모으기(상품준비중)·쿠팡 송장 입력은 자동. 어드민플러스는 쿠팡 주문 엑셀을 그대로 읽는다.
+ * 쿠팡 주문 모으기(상품준비중)·발주 엑셀 만들기·쿠팡 송장 입력은 자동.
  */
 import { COUPANG_COURIER_CODES, type WingOrderSheet } from "./coupangWing.ts";
 
@@ -34,6 +34,10 @@ export interface Job {
   message?: string;
   /** 목록에서 숨김. 기록까지 지우면 송장 엑셀을 올릴 때 쿠팡에서 다시 불러와 나타난다 */
   hidden?: boolean;
+  /** 발주 엑셀로 받은 때. 같은 주문을 두 번 발주하지 않게 다음 엑셀에서 뺀다 */
+  sentAt?: string;
+  /** 턴업에 발주한 주문 번호 — 운영자가 모아 어드민플러스에 넣고 송장도 넣어 준다 */
+  b2b?: string;
   at: string;
   updated: string;
 }
@@ -43,6 +47,11 @@ export const STATE_TEXT: Record<JobState, string> = {
   invoiced: "쿠팡 송장 입력 완료",
   check: "확인 필요",
 };
+
+export const stateText = (j: Job) => (j.state === "new" ? (j.b2b ? "턴업에 발주함 · 운송장 대기" : j.sentAt ? "엑셀 받음 · 운송장 대기" : "상품준비중 · 발주 전") : STATE_TEXT[j.state]);
+
+/** 아직 발주 엑셀로 받지 않은 주문 */
+export const needsSheet = (j: Job) => j.state === "new" && !j.sentAt && !j.b2b && !j.hidden;
 
 /** 화면에 보일 주문 — 숨겼어도 송장 입력에 문제가 생기면 다시 보인다 */
 export const isShown = (j: Job) => !j.hidden || j.state === "check";
@@ -81,6 +90,44 @@ export function jobsFromSheets(sheets: WingOrderSheet[], now: string): Job[] {
     if (items.length) out.set(box, { box, orderId: String(s.orderId), items, state: "new", at: now, updated: now });
   }
   return [...out.values()];
+}
+
+/** 어드민플러스 엑셀 주문 입력의 머리글 이름 그대로 */
+export const ADMINPLUS_HEADERS = ["거래처 주문번호", "주문상품", "주문옵션", "주문수량", "주문자", "수령인", "수령인 연락처1", "수령인 연락처2", "수령인 우편번호", "수령인 주소1", "수령인 주소2", "배송 메세지"];
+
+/**
+ * 발주 엑셀 행 (상품 한 줄 = 한 행, 묶음배송번호가 같으면 한 주문). 받는 분 정보가 들었으니 저장하지 말 것.
+ * names: 쿠팡 옵션 id → [거래처 상품명, 옵션명] (턴업 발주처럼 거래처 상품으로 바꿔 넣을 때)
+ */
+export function adminplusRows(sheets: WingOrderSheet[], boxes: Set<string>, names: Record<string, [string, string]> = {}): string[][] {
+  const rows: string[][] = [ADMINPLUS_HEADERS];
+  const done = new Set<string>();
+  for (const s of sheets) {
+    const box = String(s.shipmentBoxId ?? s.orderId);
+    if (!boxes.has(box) || done.has(box)) continue;
+    done.add(box);
+    const r = s.receiver ?? {};
+    for (const it of s.orderItems ?? []) {
+      const qty = liveQty(it);
+      if (!qty) continue;
+      const named = names[String(it.vendorItemId ?? "")];
+      rows.push([
+        box,
+        named?.[0] ?? (it.sellerProductName || it.vendorItemName || ""),
+        named?.[1] ?? (it.sellerProductItemName || ""),
+        String(qty),
+        s.orderer?.name ?? r.name ?? "",
+        r.name ?? "",
+        r.safeNumber || r.receiverNumber || "",
+        r.safeNumber && r.receiverNumber && r.receiverNumber !== r.safeNumber ? r.receiverNumber : "",
+        r.postCode ?? "",
+        r.addr1 ?? "",
+        r.addr2 ?? "",
+        s.parcelPrintMessage ?? "",
+      ]);
+    }
+  }
+  return rows;
 }
 
 /** box: 엑셀의 주문번호(묶음배송번호·쿠팡 주문번호 어느 쪽이든, 없으면 ""). name·phone: 주문번호로 못 찾을 때 받는 분으로 찾기 */

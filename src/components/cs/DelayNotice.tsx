@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Card, CopyButton, Field, NumberInput, Select, TextInput } from "@/components/ui";
-import { COMPENSATIONS, DELAY_REASONS, DELAY_TODOS, buildDelayNotices, type Compensation, type DelayReason } from "@/lib/delayNotice";
+import { Button, Card, CopyButton, Field, NumberInput, Select, TextArea, TextInput } from "@/components/ui";
+import { COMPENSATIONS, DELAY_REASONS, DELAY_STYLES, DELAY_TODOS, buildDelayNotices, type Compensation, type DelayReason, type DelayStyle } from "@/lib/delayNotice";
 import { toDateKey } from "@/lib/format";
 import { useStoreName } from "@/lib/useStoreName";
 import { useAppStore } from "@/store/useAppStore";
@@ -22,11 +22,17 @@ export function DelayNotice() {
   const [compensation, setCompensation] = useState<Compensation>("none");
   const [couponAmount, setCouponAmount] = useState(1000);
   const [extraItem, setExtraItem] = useState("");
+  const [style, setStyle] = useState<DelayStyle>("polite");
+  /** 고친 문구. 왼쪽 조건이 바뀌면(sig가 달라지면) 새로 만든 문구로 돌아간다 */
+  const [edits, setEdits] = useState<{ sig: string; text: Record<string, string> }>({ sig: "", text: {} });
 
-  const notices = useMemo(
-    () => buildDelayNotices({ storeName, product, reason, newDate, compensation, couponAmount, extraItem }),
-    [storeName, product, reason, newDate, compensation, couponAmount, extraItem],
-  );
+  const input = { storeName, product, reason, newDate, compensation, couponAmount, extraItem, style };
+  const sig = JSON.stringify(input);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sig가 input 전체를 담는다
+  const notices = useMemo(() => buildDelayNotices(input), [sig]);
+  const edited = edits.sig === sig ? edits.text : {};
+  const setText = (channel: string, text: string) => setEdits({ sig, text: { ...edited, [channel]: text } });
+  const reset = (channel: string) => setEdits({ sig, text: Object.fromEntries(Object.entries(edited).filter(([k]) => k !== channel)) });
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
@@ -61,6 +67,23 @@ export function DelayNotice() {
           <Field label="새 출고 예정일">
             <TextInput type="date" value={newDate} min={inDays(0)} onChange={(e) => setNewDate(e.target.value)} />
           </Field>
+          <div>
+            <p className="mb-1 text-xs font-medium text-stone-600">말투</p>
+            <div className="flex flex-wrap gap-1.5">
+              {DELAY_STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={style === s.id}
+                  onClick={() => setStyle(s.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${style === s.id ? "bg-emerald-600 text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200"}`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-stone-500">{DELAY_STYLES.find((s) => s.id === style)?.desc}</p>
+          </div>
           <Field label="보상">
             <Select value={compensation} onChange={(e) => setCompensation(e.target.value as Compensation)}>
               {COMPENSATIONS.map((c) => (
@@ -84,11 +107,33 @@ export function DelayNotice() {
       </Card>
 
       <div className="space-y-4">
-        {notices.map((n) => (
-          <Card key={n.channel} title={<span className="flex items-center gap-2">{n.label} <span className="text-xs font-normal text-stone-400">{n.title}</span></span>} actions={<CopyButton text={n.text} />}>
-            <pre className="whitespace-pre-wrap rounded-xl bg-stone-50 p-4 font-sans text-sm leading-relaxed text-stone-700">{n.text}</pre>
-          </Card>
-        ))}
+        <p className="text-xs text-stone-500">
+          문구를 눌러 바로 고칠 수 있어요.
+          <br />
+          왼쪽 내용이나 말투를 바꾸면 문구가 새로 만들어져요.
+        </p>
+        {notices.map((n) => {
+          const text = edited[n.channel] ?? n.text;
+          const chars = n.channel === "sms" ? `짧은 문자 (${[...text].length}자)` : n.title;
+          return (
+            <Card
+              key={n.channel}
+              title={<span className="flex items-center gap-2">{n.label} <span className="text-xs font-normal text-stone-400">{chars}</span></span>}
+              actions={
+                <div className="flex gap-2">
+                  {n.channel in edited && (
+                    <Button variant="ghost" onClick={() => reset(n.channel)}>
+                      원래 문구로
+                    </Button>
+                  )}
+                  <CopyButton text={text} />
+                </div>
+              }
+            >
+              <TextArea aria-label={`${n.label} 문구`} className="field-sizing-content min-h-24 bg-stone-50 p-4 text-stone-700" value={text} onChange={(e) => setText(n.channel, e.target.value)} />
+            </Card>
+          );
+        })}
         <Card title="보낸 뒤 할 일">
           <ul className="space-y-1.5 text-sm text-stone-600">
             {DELAY_TODOS.map((t) => (

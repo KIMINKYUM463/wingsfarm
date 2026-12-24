@@ -12,7 +12,7 @@ const HOST = 'https://api-gateway.coupang.com';
 
 export const coupangProductConfigured = () => wingConfigured() && Boolean(env('COUPANG_WING_USER_ID')?.trim());
 
-async function wing<T>(method: 'GET' | 'POST', path: string, query = '', body?: unknown): Promise<T> {
+export async function wing<T>(method: 'GET' | 'POST', path: string, query = '', body?: unknown): Promise<T> {
   const res = await fetch(`${HOST}${path}${query ? `?${query}` : ''}`, {
     method,
     headers: {

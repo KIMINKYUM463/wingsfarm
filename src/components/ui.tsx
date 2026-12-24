@@ -213,6 +213,18 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
+/** 켜짐/꺼짐이 한눈에 보이는 스위치 */
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="inline-flex items-center gap-3">
+      <span className={`relative h-7 w-12 rounded-full transition-colors ${on ? "bg-emerald-500" : "bg-stone-300"}`}>
+        <span className={`absolute top-1 size-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+      </span>
+      <span className={`text-sm font-semibold ${on ? "text-emerald-700" : "text-stone-500"}`}>{on ? "켜짐" : "꺼짐"}</span>
+    </button>
+  );
+}
+
 export function Badge({ tone = "default", children }: { tone?: "default" | "good" | "warn" | "loss" | "info"; children: ReactNode }) {
   const toneClass = {
     default: "bg-stone-100 text-stone-600",

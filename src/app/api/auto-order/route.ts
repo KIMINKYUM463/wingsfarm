@@ -1,5 +1,5 @@
 import { withMember } from "@/server/member/request";
-import { autoStatus, applyTrackings, hideJob, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
+import { autoStatus, applyTrackings, hideJob, orderSheet, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -16,7 +16,7 @@ export const GET = withMember(async () => {
 const TIME = /^\d\d:\d\d$/;
 const BOX = /^\d{1,20}$/;
 
-/** POST { action } — settings · collect · tracking(rows) · reset · hide */
+/** POST { action } — settings · collect · sheet(box?) · tracking(rows) · reset · hide */
 export const POST = withMember(async (req: Request) => {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
@@ -31,6 +31,11 @@ export const POST = withMember(async (req: Request) => {
       }
       case "collect":
         return Response.json({ result: await runCollect(), ...(await autoStatus()) });
+      case "sheet": {
+        // 받는 분 정보가 든 행 — 화면이 바로 엑셀로 만들고, 서버에는 남기지 않는다
+        const box = body.box === undefined ? undefined : [String(body.box)];
+        return Response.json({ sheet: await orderSheet(box), ...(await autoStatus()) }, { headers: { "Cache-Control": "no-store" } });
+      }
       case "tracking": {
         const rows = (Array.isArray(body.rows) ? body.rows : [])
           .slice(0, 5000)

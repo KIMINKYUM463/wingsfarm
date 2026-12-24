@@ -30,9 +30,9 @@ export function localStore(file: string): StoreBackend {
   };
 }
 
-export function remoteStore(storage: Pick<SupabaseStorage, 'read' | 'write' | 'create' | 'remove'>, now = Date.now, dir = ''): StoreBackend {
-  const NAME = `${dir}auto-order.json`;
-  const LOCK = `${dir}auto-order.lock`;
+export function remoteStore(storage: Pick<SupabaseStorage, 'read' | 'write' | 'create' | 'remove'>, now = Date.now, dir = '', base = 'auto-order'): StoreBackend {
+  const NAME = `${dir}${base}.json`;
+  const LOCK = `${dir}${base}.lock`;
   return {
     read: async () => (await storage.read(NAME))?.toString('utf8') ?? null,
     write: (text) => storage.write(NAME, text),

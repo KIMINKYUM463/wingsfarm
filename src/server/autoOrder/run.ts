@@ -1,13 +1,13 @@
 /**
  * 반자동 발주·송장 실행기.
- * 자동: 쿠팡 결제완료 주문 모으기 → 상품준비중 처리 → (사람이 올린) 송장 엑셀로 쿠팡 송장 입력.
- * 사람: 윙 주문 엑셀을 어드민플러스에 올리기·예치금 결제·송장 엑셀 받기 (어드민플러스가 비공식 자동 접근을 금지).
+ * 자동: 쿠팡 결제완료 주문 모으기 → 상품준비중 처리 → 발주 엑셀 만들기 → (사람이 올린) 송장 엑셀로 쿠팡 송장 입력.
+ * 사람: 발주 엑셀을 어드민플러스에 올리기·예치금 결제·송장 엑셀 받기 (어드민플러스가 비공식 자동 접근을 금지).
  * 설정·진행 기록은 store.ts가 저장한다(PC: .data/auto-order.json, Vercel: Supabase) — 받는 분 정보는 저장하지 않는다.
  * 예약: PC·일반 서버는 1분마다 도는 러너(src/instrumentation.ts), Vercel은 vercel.json의 Cron이 /api/auto-order/cron을 부른다.
  * 꺼져 있던 동안의 예약은 다음에 돌 때 한 번 돌린다.
  */
 import path from 'node:path';
-import { courierCode, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
+import { adminplusRows, courierCode, needsSheet, phoneKey, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, kstNow, type AutoSettings, type Job, type TrackingRow } from '../../lib/autoOrder.ts';
 import { createSupabaseStorage, supabaseConfig } from '../lever/supabaseStorage.ts';
 import { forEachMember } from '@/server/member/accounts';
 import { dataDir, memberKey, memberPrefix, membersOn } from '@/server/member/context';
@@ -97,7 +97,7 @@ export async function autoStatus() {
   return {
     coupang: wingConfigured(),
     settings: s.settings,
-    counts: { new: count('new'), check: count('check') },
+    counts: { new: count('new'), unsent: jobs.filter(needsSheet).length, check: count('check') },
     jobs: jobs.slice(0, 300),
     log: s.log.slice(-80).reverse(),
     running: state().running,
@@ -172,6 +172,30 @@ export const runCollect = (trigger = '버튼') =>
   exclusive('주문 모으기', async () => {
     needCoupang();
     return { added: await collect(trigger) };
+  });
+
+/**
+ * 어드민플러스에 올릴 발주 엑셀 행. 아직 안 받은 주문(또는 boxes로 고른 주문)을 쿠팡에서 다시 읽어 받는 분을 채운다.
+ * 행은 화면에서 xlsx로 만들고 서버에는 저장하지 않는다.
+ */
+export const orderSheet = (boxes?: string[], names?: Record<string, [string, string]>) =>
+  exclusive('발주 엑셀', async () => {
+    needCoupang();
+    const jobs = Object.values((await load()).jobs);
+    const want = new Set((boxes ? jobs.filter((j) => j.state === 'new' && boxes.includes(j.box)) : jobs.filter(needsSheet)).map((j) => j.box));
+    if (!want.size) return { rows: [] as string[][], count: 0, missing: 0 };
+    const rows = adminplusRows(await getWingSheets(dayAgo(30), kstNow().date, ['ACCEPT', 'INSTRUCT']), want, names);
+    const found = new Set(rows.slice(1).map((r) => r[0]));
+    const at = new Date().toISOString();
+    await update((s) => {
+      for (const b of want) {
+        if (!s.jobs[b]) continue;
+        Object.assign(s.jobs[b], found.has(b) ? { sentAt: at, updated: at } : { state: 'check', message: '쿠팡에서 주문을 찾지 못했어요. 취소됐거나 이미 출고된 주문인지 확인해 주세요.', updated: at });
+      }
+    });
+    const missing = want.size - found.size;
+    await note(`발주 엑셀 ${found.size}건 받음${missing ? ` · 못 찾은 주문 ${missing}건` : ''}`);
+    return { rows, count: found.size, missing };
   });
 
 /** 어드민플러스 송장 엑셀에서 읽은 운송장 → 쿠팡 송장 입력 */
@@ -253,6 +277,13 @@ export const applyTrackings = (rows: TrackingRow[]) =>
 export function resetJob(box: string, state: 'new' | 'invoiced') {
   return edit((s) => {
     if (s.jobs[box]) Object.assign(s.jobs[box], { state, message: undefined, updated: new Date().toISOString() });
+  });
+}
+
+/** 턴업 발주 번호를 붙이거나(id) 뗀다(취소) */
+export function markB2b(boxes: string[], id?: string) {
+  return edit((s) => {
+    for (const b of boxes) if (s.jobs[b]) Object.assign(s.jobs[b], { b2b: id, updated: new Date().toISOString() });
   });
 }
 

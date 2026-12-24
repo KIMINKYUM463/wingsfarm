@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { courierCode, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
+import { adminplusRows, courierCode, needsSheet, pickJob, DEFAULT_SETTINGS, dueSlots, isShown, jobsFromSheets, parseTrackingSheet } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
 const sheet = (box: string, vendorItemId: string, shipping = 1, cancel = 0): WingOrderSheet => ({
@@ -17,6 +17,21 @@ test("jobsFromSheets: 묶음배송 하나로, 전부 취소된 건 빼고, 받�
   assert.equal(jobs.length, 1);
   assert.deepEqual(jobs[0].items, [{ vendorItemId: "111", name: "사과 / 5kg", qty: 2 }]);
   assert.ok(!JSON.stringify(jobs).includes("홍길동"));
+});
+
+test("adminplusRows: 고른 묶음배송만, 취소된 상품은 빼고, 거래처 주문번호 = 묶음배송번호", () => {
+  const rows = adminplusRows([sheet("B1", "111", 3), sheet("B1", "111", 3), sheet("B2", "222"), sheet("B3", "333", 1, 1)], new Set(["B1", "B3"]));
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0][0], "거래처 주문번호");
+  assert.deepEqual(rows[1], ["B1", "사과", "5kg", "3", "주문자", "홍길동", "0502-1234-5678", "", "06236", "서울 강남구", "1층", ""]);
+});
+
+test("needsSheet: 이미 엑셀로 받았거나 숨긴 주문은 다시 발주하지 않는다", () => {
+  const [j] = jobsFromSheets([sheet("B1", "111")], "now");
+  assert.ok(needsSheet(j));
+  assert.ok(!needsSheet({ ...j, sentAt: "now" }));
+  assert.ok(!needsSheet({ ...j, hidden: true }));
+  assert.ok(!needsSheet({ ...j, state: "invoiced" }));
 });
 
 test("parseTrackingSheet: 머리글 찾기 · 빈 운송장·중복 건너뜀 · 주문번호 열 없으면 안내", () => {
