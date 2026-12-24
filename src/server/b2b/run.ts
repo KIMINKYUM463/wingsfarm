@@ -18,6 +18,8 @@ type Store = {
   settings: { bank: string };
   /** 회원 → 쿠팡 옵션 id → 턴업 옵션 열쇠 */
   links: Record<string, Record<string, string>>;
+  /** 회원 → 입금자명 */
+  payers: Record<string, string>;
   orders: Record<string, B2bOrder>;
   log: { at: string; text: string }[];
 };
@@ -32,7 +34,7 @@ const open = () =>
       : localStore(path.join(process.cwd(), '.data', 'b2b.json')));
 
 function parse(text: string | null): Store {
-  const empty: Store = { settings: { bank: '' }, links: {}, orders: {}, log: [] };
+  const empty: Store = { settings: { bank: '' }, links: {}, payers: {}, orders: {}, log: [] };
   try {
     return text ? { ...empty, ...(JSON.parse(text) as Partial<Store>) } : empty;
   } catch {
@@ -89,10 +91,13 @@ export async function b2bMine() {
   const id = me();
   return {
     bank: s.settings.bank,
+    payer: s.payers[id] ?? '',
     links: s.links[id] ?? {},
     orders: Object.values(s.orders).filter((o) => o.member === id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 200),
   };
 }
+
+export const savePayer = (name: string) => edit((s) => void (s.payers[me()] = name.trim().slice(0, 30)));
 
 export const saveLink = (vendorItemId: string, key: string) =>
   edit((s) => {
@@ -102,10 +107,13 @@ export const saveLink = (vendorItemId: string, key: string) =>
   });
 
 /** 아직 발주 안 한 쿠팡 주문 중 턴업 상품이 모두 연결된 것을 발주(입금 대기)로 */
-export async function submitB2b(email: string) {
+export async function submitB2b() {
   if (!wingConfigured()) throw new Error('설정 → 연결 상태에서 쿠팡 윙 Open API 키를 먼저 넣어 주세요.');
   const id = me();
-  const links = (await read()).links[id] ?? {};
+  const saved = await read();
+  const payer = saved.payers[id] ?? '';
+  if (!payer) throw new Error('입금자명을 먼저 적어 주세요.');
+  const links = saved.links[id] ?? {};
   const jobs = (await autoStatus()).jobs.filter((j) => j.state === 'new' && !j.sentAt && !j.b2b && !j.hidden);
   const ready = jobs.filter((j) => j.items.every((it) => findOption(links[it.vendorItemId])));
   if (!ready.length) return { count: 0, total: 0, unlinked: jobs.length };
@@ -125,11 +133,11 @@ export async function submitB2b(email: string) {
       });
       const goods = items.reduce((n, it) => n + it.price * it.qty, 0);
       const shipping = shippingFee(items, island.get(j.box)!);
-      const order: B2bOrder = { id: `TF-${at.slice(2, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex')}`, member: id, email, box: j.box, orderId: j.orderId, items, goods, shipping, total: goods + shipping, status: 'wait', at, updated: at };
+      const order: B2bOrder = { id: `TF-${at.slice(2, 10).replace(/-/g, '')}-${randomBytes(3).toString('hex')}`, member: id, payer, box: j.box, orderId: j.orderId, items, goods, shipping, total: goods + shipping, status: 'wait', at, updated: at };
       s.orders[order.id] = order;
       out.push(order);
     }
-    if (out.length) note(s, `${email} 발주 ${out.length}건 · ${out.reduce((n, o) => n + o.total, 0).toLocaleString('ko-KR')}원`);
+    if (out.length) note(s, `${payer} 발주 ${out.length}건 · ${out.reduce((n, o) => n + o.total, 0).toLocaleString('ko-KR')}원`);
     return out;
   });
   for (const o of made) await markB2b([o.box], o.id);
@@ -175,7 +183,7 @@ export async function cancelOrder(orderId: string) {
     const x = s.orders[orderId];
     if (!x || (x.status !== 'wait' && x.status !== 'paid')) throw new Error('어드민플러스에 넣기 전 발주만 취소할 수 있어요.');
     Object.assign(x, { status: 'cancel', updated: now() });
-    note(s, `${x.email} 발주 ${x.id} 취소`);
+    note(s, `${x.payer} 발주 ${x.id} 취소`);
     return x;
   });
   await asMemberId(o.member, () => markB2b([o.box])).catch(() => {});
@@ -198,9 +206,9 @@ export async function b2bSheet() {
       rows.push(...sheet.rows.slice(1));
       for (const o of list) if (found.has(o.box)) sent.push(o.id);
       const missing = list.length - list.filter((o) => found.has(o.box)).length;
-      if (missing) errors.push(`${list[0].email}: 쿠팡에서 찾지 못한 주문 ${missing}건`);
+      if (missing) errors.push(`${list[0].payer}: 쿠팡에서 찾지 못한 주문 ${missing}건`);
     } catch (err) {
-      errors.push(`${list[0].email}: ${err instanceof Error ? err.message : String(err)}`);
+      errors.push(`${list[0].payer}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   if (sent.length || errors.length)
@@ -239,7 +247,7 @@ export async function b2bTracking(rows: TrackingRow[]) {
       }
     } catch (err) {
       result.failed += list.length;
-      result.errors.push(`${byBox.get(list[0].box)!.email}: ${err instanceof Error ? err.message : String(err)}`);
+      result.errors.push(`${byBox.get(list[0].box)!.payer}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   await edit((s) => {

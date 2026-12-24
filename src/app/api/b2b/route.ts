@@ -1,24 +1,19 @@
-import { withMember, currentAccount } from "@/server/member/request";
-import { membersOn } from "@/server/member/context";
-import { b2bAll, b2bMine, b2bSheet, b2bTracking, cancelMine, cancelOrder, markPaid, saveBank, saveLink, submitB2b } from "@/server/b2b/run";
+import { withMember } from "@/server/member/request";
+import { isAdmin, membersOn } from "@/server/member/context";
+import { b2bAll, b2bMine, b2bSheet, b2bTracking, cancelMine, cancelOrder, markPaid, saveBank, saveLink, savePayer, submitB2b } from "@/server/b2b/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-/** 혼자 쓰기면 나 = 운영자. 회원 웹사이트면 OPERATOR_EMAILS에 적힌 이메일만 */
-async function who() {
-  if (!membersOn()) return { email: "나", operator: true };
-  const email = (await currentAccount())?.email ?? "";
-  const ops = (process.env.OPERATOR_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return { email, operator: !!email && ops.includes(email) };
-}
+/** 혼자 쓰기면 나 = 운영자. 회원 방식이면 관리자로 들어온 사람만 */
+const isOperator = () => !membersOn() || isAdmin();
 
 const status = async (operator: boolean) => ({ operator, ...(await b2bMine()), ...(operator && { admin: await b2bAll() }) });
 
 /** GET /api/b2b → 내 턴업 발주 (운영자면 전체도) */
 export const GET = withMember(async () => {
   try {
-    return Response.json(await status((await who()).operator));
+    return Response.json(await status(isOperator()));
   } catch (err) {
     return Response.json({ error: err instanceof Error ? err.message : String(err) }, { status: 502 });
   }
@@ -28,10 +23,10 @@ const ID = /^TF-\d{6}-[0-9a-f]{6}$/;
 const BOX = /^\d{1,20}$/;
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(String).filter((x) => ID.test(x)).slice(0, 1000) : []);
 
-/** POST { action } — 수강생: link · submit · cancel / 운영자: bank · paid · unpaid · opcancel · sheet · tracking */
+/** POST { action } — 수강생: payer · link · submit · cancel / 운영자: bank · paid · unpaid · opcancel · sheet · tracking */
 export const POST = withMember(async (req: Request) => {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  const { email, operator } = await who();
+  const operator = isOperator();
   try {
     let extra: Record<string, unknown> = {};
     switch (body.action) {
@@ -39,8 +34,11 @@ export const POST = withMember(async (req: Request) => {
         if (!/^\d{1,20}$/.test(String(body.vendorItemId))) throw new Error("쿠팡 옵션이 올바르지 않아요.");
         await saveLink(String(body.vendorItemId), String(body.option ?? ""));
         break;
+      case "payer":
+        await savePayer(String(body.payer ?? ""));
+        break;
       case "submit":
-        extra = { result: await submitB2b(email) };
+        extra = { result: await submitB2b() };
         break;
       case "cancel":
         await cancelMine(String(body.id));

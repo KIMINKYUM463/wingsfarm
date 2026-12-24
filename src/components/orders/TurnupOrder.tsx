@@ -2,13 +2,14 @@
 
 import { errorMessage } from "@/lib/http";
 import { useCallback, useEffect, useState } from "react";
-import { Badge, Button, Notice, Select } from "@/components/ui";
+import { Badge, Button, Notice, Select, TextInput } from "@/components/ui";
 import type { Job } from "@/lib/autoOrder";
 import { B2B_OPTIONS, B2B_STATUS_TEXT, findOption, shippingFee, suggestOption, won, type B2bOrder, type B2bStatus } from "@/lib/b2b/order";
 
 export type B2bStatusRes = {
   operator: boolean;
   bank: string;
+  payer: string;
   links: Record<string, string>;
   orders: B2bOrder[];
   admin?: { bank: string; orders: B2bOrder[]; counts: Record<"wait" | "paid" | "sent", number>; log: { at: string; text: string }[] };
@@ -48,6 +49,7 @@ export function OptionSelect({ value, onChange, disabled }: { value: string; onC
 export function TurnupOrder({ jobs, reload, disabled }: { jobs: Job[]; reload: () => void; disabled?: boolean }) {
   const [d, setD] = useState<B2bStatusRes | null>(null);
   const [busy, setBusy] = useState(false);
+  const [payer, setPayer] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "good" | "loss"; text: string } | null>(null);
 
   const run = useCallback(async (body: Record<string, unknown>) => {
@@ -85,6 +87,7 @@ export function TurnupOrder({ jobs, reload, disabled }: { jobs: Job[]; reload: (
   const waiting = d.orders.filter((o) => o.status === "wait");
 
   const submit = async () => {
+    if (!d.payer) return setMsg({ tone: "loss", text: "입금자명을 먼저 적고 저장해 주세요." });
     if (!confirm(`턴업에 ${ready.length}건을 발주할까요?\n\n약 ${won(total)} (제주·도서산간은 배송비가 더 붙어요)\n발주 뒤 안내된 계좌로 입금하면 턴업이 출고해요.`)) return;
     for (const it of items) {
       const key = pick(it.vendorItemId, it.name);
@@ -100,6 +103,14 @@ export function TurnupOrder({ jobs, reload, disabled }: { jobs: Job[]; reload: (
   return (
     <div className="space-y-3">
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium text-stone-700">입금자명</span>
+        <TextInput value={payer ?? d.payer} onChange={(e) => setPayer(e.target.value)} placeholder="입금할 때 쓰는 이름" className="max-w-48" />
+        <Button variant="secondary" disabled={busy || payer === null || !payer.trim()} onClick={() => run({ action: "payer", payer }).then(() => setPayer(null))}>
+          저장
+        </Button>
+        {!d.payer && <span className="text-xs text-rose-600">처음 한 번만 적으면 돼요. 턴업이 이 이름으로 입금을 확인해요.</span>}
+      </div>
       {jobs.length ? (
         <ul className="space-y-2">
           {jobs.map((j) =>

@@ -51,7 +51,7 @@ export function TurnupAdmin() {
   const open = a.orders.filter((o) => o.status !== "done" && o.status !== "cancel");
   const waitBy = Map.groupBy(
     open.filter((o) => o.status === "wait"),
-    (o) => o.email,
+    (o) => o.payer,
   );
   const paidTotal = open.filter((o) => o.status === "paid").reduce((n, o) => n + o.total, 0);
 
@@ -83,7 +83,7 @@ export function TurnupAdmin() {
   const row = (o: B2bOrder) => (
     <tr key={o.id} className="border-t border-stone-100 align-top">
       <td className="whitespace-nowrap py-2 pr-3 text-stone-500">{when(o.at)}</td>
-      <td className="pr-3">{o.email}</td>
+      <td className="pr-3">{o.payer}</td>
       <td className="min-w-64 pr-3">
         {o.items.map((it) => `${it.optionName} ×${it.qty}`).join(", ")}
         {o.message && <p className="text-xs text-rose-600">{o.message}</p>}
@@ -104,7 +104,7 @@ export function TurnupAdmin() {
           </button>
         )}
         {(o.status === "wait" || o.status === "paid") && (
-          <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => confirm(`${o.email}의 발주를 취소할까요?\n입금을 받았다면 따로 돌려줘야 해요.`) && run({ action: "opcancel", id: o.id })}>
+          <button type="button" disabled={!!busy} className="text-stone-500 underline" onClick={() => confirm(`${o.payer}의 발주를 취소할까요?\n입금을 받았다면 따로 돌려줘야 해요.`) && run({ action: "opcancel", id: o.id })}>
             취소
           </button>
         )}
@@ -133,9 +133,9 @@ export function TurnupAdmin() {
             <b>1. 입금 확인</b> <span className="text-stone-500">· 입금 대기 {a.counts.wait}건</span>
             {waitBy.size ? (
               <ul className="mt-2 space-y-1">
-                {[...waitBy].map(([email, list]) => (
-                  <li key={email} className="flex flex-wrap items-center gap-2">
-                    <span>{email}</span>
+                {[...waitBy].map(([payer, list]) => (
+                  <li key={payer} className="flex flex-wrap items-center gap-2">
+                    <span>{payer}</span>
                     <b>{won(list.reduce((n, o) => n + o.total, 0))}</b>
                     <span className="text-stone-500">({list.length}건)</span>
                     <Button variant="secondary" disabled={!!busy} onClick={() => run({ action: "paid", ids: list.map((o) => o.id) })}>
@@ -192,7 +192,7 @@ export function TurnupAdmin() {
               <thead className="text-left text-xs text-stone-500">
                 <tr>
                   <th className="py-2 pr-3">발주한 때</th>
-                  <th className="pr-3">수강생</th>
+                  <th className="pr-3">입금자</th>
                   <th className="pr-3">상품</th>
                   <th className="pr-3 text-right">금액</th>
                   <th className="pr-3">상태</th>

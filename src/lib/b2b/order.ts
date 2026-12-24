@@ -39,7 +39,8 @@ export interface B2bOrder {
   id: string;
   /** 회원 id (혼자 쓰기면 "") */
   member: string;
-  email: string;
+  /** 입금자명 — 운영자가 입금을 맞춰 본다 */
+  payer: string;
   /** 쿠팡 묶음배송번호 = 어드민플러스 거래처 주문번호 */
   box: string;
   orderId: string;
