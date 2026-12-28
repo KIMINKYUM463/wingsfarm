@@ -43,10 +43,26 @@ const nextZoom = (current: number, direction: 1 | -1) =>
 /** 헤더 "미리보기" 버튼 — 누르면 페이지를 위아래로 이어 붙인 미리보기 창이 뜬다 */
 export function PagePreviewButton() {
   const [open, setOpen] = useState(false);
+  const [previewOnly, setPreviewOnly] = useState(false);
+  const frames = useActiveFrames();
+  const getStage = useStageRefStore((state) => state.getStage);
+  // ?preview=1 (윙스팜AI 자동화 쿠팡 등록 화면의 팝업): 페이지가 다 그려지면 미리보기를 바로 띄우고, 닫으면 팝업도 닫는다
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('preview') !== '1') return;
+    setPreviewOnly(true);
+    const t = setInterval(() => {
+      if (frames.length && frames.every((f) => getStage(f.id))) { clearInterval(t); setOpen(true); }
+    }, 300);
+    return () => clearInterval(t);
+  }, [frames, getStage]);
+  const close = () => {
+    setOpen(false);
+    if (previewOnly && window.parent !== window) window.parent.postMessage('wingsfarm:close-preview', window.location.origin);
+  };
   return (
     <>
       <IconButton icon="visibility" text="미리보기" textClassName="p" className="btn-outline" onClick={() => setOpen(true)} />
-      {open && <PagePreviewModal onClose={() => setOpen(false)} />}
+      {open && <PagePreviewModal onClose={close} />}
     </>
   );
 }

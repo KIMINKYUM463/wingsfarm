@@ -11,7 +11,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className="h-full antialiased">
+    <html lang="ko" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        {/* 자동화 화면의 팝업(iframe) 안에서는 사이드바·모바일 메뉴를 숨긴다 */}
+        <script dangerouslySetInnerHTML={{ __html: "if(window.self!==window.top)document.documentElement.classList.add('in-frame')" }} />
+      </head>
       <body className="flex min-h-full bg-stone-50 text-stone-800">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">

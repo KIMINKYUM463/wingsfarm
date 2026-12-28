@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   // 같은 사무실 네트워크의 다른 PC에서 개발 서버(http://내PC-IP:3000)에 접속할 수 있게 사설 IP 대역을 허용
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   // 네이티브 바이너리는 번들하지 않고 node_modules에서 그대로 불러온다 (ffmpeg 경로 계산·canvas 네이티브 바인딩)
-  serverExternalPackages: ["ffmpeg-static", "@napi-rs/canvas"],
+  // 발주 데모(public/b2b-app)는 화면 주소가 많은 SPA → 새로고침해도 index.html 로
+  async rewrites() {
+    return { beforeFiles: [], afterFiles: [], fallback: [{ source: "/b2b-app/:path*", destination: "/b2b-app/index.html" }] };
+  },
+  serverExternalPackages: ["ffmpeg-static", "@napi-rs/canvas", "ffprobe-static", "@google/genai", "ali-oss"],
   // 큰 패키지는 쓰는 모듈만 불러 컴파일 범위를 줄인다
   experimental: {
     optimizePackageImports: ["@deck.gl/core", "@deck.gl/layers", "@deck.gl/react", "@dnd-kit/core", "@dnd-kit/sortable"],
