@@ -32,11 +32,11 @@ const acc = await import('./accounts');
 const ctx = await import('./context');
 const store = await import('@/server/lever/store');
 
-test('MEMBERS가 없으면 이메일 가입이 기본이고, 가입 코드는 사이트 비밀번호', () => {
+test('MEMBERS가 없으면 이메일 가입이 기본 (사이트 비밀번호 문을 지난 뒤라 가입 코드는 따로 묻지 않음)', () => {
   assert.equal(ctx.autoSignup(), true);
   assert.equal(ctx.passwordLogin(), false);
   assert.equal(ctx.membersOn(), true);
-  assert.equal(ctx.signupCode(), 'site password');
+  assert.equal(ctx.signupCode(), '');
   process.env.SIGNUP_CODE = 'own code';
   assert.equal(ctx.signupCode(), 'own code');
   delete process.env.SIGNUP_CODE;
@@ -74,4 +74,19 @@ test('관리자 비밀번호(ADMIN_HASH)로 관리자가 되면 회사 키·예�
   assert.deepEqual(await acc.asAccount(me, () => store.readJson('projects/old.json', null)), { who: 'old' });
   delete process.env.ADMIN_PASSWORD;
   assert.equal(acc.isAdminAccount(me), false, 'ADMIN_PASSWORD를 지우면 그 표시는 풀린다');
+});
+
+test('사이트 비밀번호 → 이메일 로그인 순서로만 들어온다', async () => {
+  const { proxy } = await import('../../proxy');
+  const { NextRequest } = await import('next/server');
+  const { AUTH_COOKIE, sessionToken } = await import('@/lib/server/appAuth');
+  const session = await import('./session');
+  const gate = `${AUTH_COOKIE}=${sessionToken('site password')}`;
+  const member = `${session.MEMBER_COOKIE}=${session.createSession('c'.repeat(32), 'd'.repeat(16))}`;
+  const go = async (cookie?: string) => proxy(new NextRequest('https://wingsfarm.test/orders', { headers: cookie ? { cookie } : {} }));
+  const where = (r: Response) => r.headers.get('location') ?? (r.headers.get('x-middleware-next') ? 'next' : String(r.status));
+  assert.match(where(await go()), /\/login\?next=%2Forders$/, '아무것도 없으면 로그인 화면(비밀번호)');
+  assert.match(where(await go(gate)), /\/login/, '비밀번호만 넣었으면 이메일 로그인 화면');
+  assert.match(where(await go(member)), /\/login/, '사이트 비밀번호 없이 회원 쿠키만으로는 못 들어온다');
+  assert.equal(where(await go(`${gate}; ${member}`)), 'next');
 });

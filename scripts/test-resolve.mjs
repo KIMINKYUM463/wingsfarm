@@ -8,6 +8,7 @@ const src = pathToFileURL(fileURLToPath(new URL('../src/', import.meta.url))).hr
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'server-only') return { url: 'data:text/javascript,', shortCircuit: true }; // Next가 빌드 때만 쓰는 표시
+    if (specifier === 'next/server') specifier = 'next/server.js'; // 패키지에 exports가 없어 확장자를 붙여야 찾는다
     if (specifier.startsWith('@/')) specifier = src + specifier.slice(2);
     const relative = specifier.startsWith('.') || specifier.startsWith('file:');
     if (relative && !/\.[cm]?[jt]sx?$|\.json$/.test(specifier)) {

@@ -26,7 +26,7 @@ const als = (g.__wingsfarmMember ??= new AsyncLocalStorage<MemberContext>());
 const deployReady = () => Boolean(process.env.VERCEL) && ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'APP_PASSWORD'].every((k) => process.env[k]?.trim());
 
 /**
- * 배포 사이트 기본: 이메일 가입 (가입 코드 = 사이트 비밀번호, 관리자 비밀번호로 관리자). MEMBERS=0이면 끈다.
+ * 배포 사이트 기본: 사이트 비밀번호를 먼저 넣고, 그다음 이메일로 가입·로그인 (관리자 비밀번호로 관리자). MEMBERS=0이면 끈다.
  * MEMBERS=password면 예전 방식 — 가입 없이 사이트 비밀번호로 들어와 브라우저마다 자리가 생긴다.
  */
 export const autoSignup = () => !process.env.MEMBERS?.trim() && deployReady();
@@ -34,8 +34,8 @@ export const passwordLogin = () => process.env.MEMBERS?.trim() === 'password' &&
 
 export const membersOn = () => process.env.MEMBERS === '1' || autoSignup() || passwordLogin();
 
-/** 가입 코드: SIGNUP_CODE, 없으면 기본 가입 방식에서는 사이트 비밀번호 (수강생만 가입) */
-export const signupCode = () => process.env.SIGNUP_CODE?.trim() || (autoSignup() ? process.env.APP_PASSWORD!.trim() : '');
+/** 가입 코드 (선택). 기본 가입 방식은 사이트 비밀번호 문을 먼저 지나야 하므로 따로 묻지 않는다 */
+export const signupCode = () => process.env.SIGNUP_CODE?.trim() || '';
 
 /** '내 API 키' 화면에서 키를 바꿀 수 있는지 — 배포 서버에서는 남이 못 바꾸게 막고, 회원 웹사이트와 내 PC 개발 서버만 허용한다 */
 export const keysEditable = () => membersOn() || (process.env.NODE_ENV === 'development' && !process.env.VERCEL);

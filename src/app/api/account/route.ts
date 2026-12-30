@@ -3,6 +3,7 @@ import { AccountError, adoptPlaceKeys, checkLogin, deleteAccount, isAdminAccount
 import { autoSignup, membersOn, passwordLogin, signupCode } from "@/server/member/context";
 import { PLACE_COOKIE, readPlace } from "@/server/member/session";
 import { cookies } from "next/headers";
+import { AUTH_COOKIE, appPassword, isValidSession } from "@/lib/server/appAuth";
 import { clearSession, currentAccount, startSession } from "@/server/member/request";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
   const email = text("email").trim().toLowerCase().slice(0, 200);
   const password = text("password");
   const slow = () => fail("시도가 너무 많아요. 10분 뒤 다시 해 주세요.", 429);
+  // 기본 가입 방식: 사이트 비밀번호를 먼저 넣은 브라우저만 가입·로그인할 수 있다
+  if (autoSignup() && body.action !== "logout" && !isValidSession((await cookies()).get(AUTH_COOKIE)?.value, appPassword())) return fail("사이트 비밀번호를 먼저 넣어 주세요.", 401);
 
   try {
     switch (body.action) {

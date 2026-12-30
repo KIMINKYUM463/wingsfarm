@@ -45,7 +45,7 @@ npm run lint
   4. 예약은 정한 시각이 지나고 10분 안에 돕니다. PC와 Vercel의 진행 기록은 따로 저장되므로 예약은 **한쪽에서만** 켜세요.
 
 ### 회원 웹사이트로 운영하기 (여러 사람이 가입해서 각자 키로 사용)
-**Vercel에서는 수강생이 각자 이메일로 가입합니다.** `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`·`APP_PASSWORD`가 있으면 저절로 켜집니다(`MEMBERS=0`이면 끔). `/login`의 회원가입에서 **가입 코드 = 사이트 비밀번호(`APP_PASSWORD`)**라 수강생만 가입할 수 있고(`SIGNUP_CODE`를 넣으면 그것), 각자 내 API 키에 자기 키를 넣어 씁니다. 관리자는 가입한 뒤 설정 화면의 관리자 켜기에서 관리자 비밀번호(`ADMIN_PASSWORD`, 없으면 `src/server/member/session.ts`의 `ADMIN_HASH`)를 넣으면 회사(서버) 키와 예전에 함께 쓰던 자료를 씁니다. 키 암호화에는 `APP_SECRET`이 없으면 `SUPABASE_SERVICE_ROLE_KEY`를 쓰므로 이 키를 바꾸면 각자 키를 다시 넣어야 합니다. 예전처럼 가입 없이 사이트 비밀번호로만 들어오게 하려면 `MEMBERS=password`. 그 방식으로 브라우저에 저장해 둔 키는 그 브라우저에서 가입할 때 새 계정으로 옮겨집니다. 아래는 내 서버에서 `MEMBERS=1`로 직접 켜는 방법입니다.
+**Vercel에서는 수강생이 각자 이메일로 가입합니다.** `SUPABASE_URL`·`SUPABASE_SERVICE_ROLE_KEY`·`APP_PASSWORD`가 있으면 저절로 켜집니다(`MEMBERS=0`이면 끔). 접속하면 **먼저 사이트 비밀번호(`APP_PASSWORD`)**를 넣고, 그다음 나오는 **이메일 로그인·회원가입** 창에서 각자 계정으로 들어와 내 API 키에 자기 키를 넣어 씁니다(가입 코드를 따로 받으려면 `SIGNUP_CODE`). 관리자는 가입한 뒤 설정 화면의 관리자 켜기에서 관리자 비밀번호(`ADMIN_PASSWORD`, 없으면 `src/server/member/session.ts`의 `ADMIN_HASH`)를 넣으면 회사(서버) 키와 예전에 함께 쓰던 자료를 씁니다. 키 암호화에는 `APP_SECRET`이 없으면 `SUPABASE_SERVICE_ROLE_KEY`를 쓰므로 이 키를 바꾸면 각자 키를 다시 넣어야 합니다. 예전처럼 가입 없이 사이트 비밀번호로만 들어오게 하려면 `MEMBERS=password`. 그 방식으로 브라우저에 저장해 둔 키는 그 브라우저에서 가입할 때 새 계정으로 옮겨집니다. 아래는 내 서버에서 `MEMBERS=1`로 직접 켜는 방법입니다.
 
 1. 서버 환경변수에 `MEMBERS=1`과 `APP_SECRET`(32자 이상 임의 문자열)을 넣습니다. `APP_SECRET`은 키 암호화에 쓰므로 **바꾸지 말고 따로 보관**하세요. 바꾸면 회원이 저장한 키를 풀 수 없습니다.
 2. **https 주소**로 여세요. http로는 (localhost 빼고) 로그인되지 않습니다.

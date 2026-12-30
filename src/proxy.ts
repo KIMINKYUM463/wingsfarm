@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { env, membersOn } from "@/server/member/context";
+import { autoSignup, env, membersOn } from "@/server/member/context";
 import { asAccount, openSession } from "@/server/member/accounts";
 import { appSecret, MEMBER_COOKIE, readSession } from "@/server/member/session";
 import { AUTH_COOKIE, appPassword, isValidSession, needsPassword } from "@/lib/server/appAuth";
@@ -26,8 +26,10 @@ export function proxy(request: NextRequest) {
     if (needsPassword(pathname)) return NextResponse.json({ error: "Vercel 환경변수에 APP_PASSWORD를 넣고 다시 배포해야 쓸 수 있어요. 비밀번호 없이는 누구나 주문을 볼 수 있어서 막아 두었어요." }, { status: 403 });
     return route(request);
   }
+  // 기본 가입 방식: 사이트 비밀번호 문을 먼저 지나야 한다 (그다음 이메일 로그인)
+  const gate = !autoSignup() || isValidSession(request.cookies.get(AUTH_COOKIE)?.value, password);
   // 여기서는 서명만 보고, 비밀번호 변경·탈퇴로 끊긴 로그인은 각 API가 다시 확인한다
-  if (members ? readSession(request.cookies.get(MEMBER_COOKIE)?.value) : isValidSession(request.cookies.get(AUTH_COOKIE)?.value, password)) return route(request);
+  if (gate && (members ? readSession(request.cookies.get(MEMBER_COOKIE)?.value) : isValidSession(request.cookies.get(AUTH_COOKIE)?.value, password))) return route(request);
 
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "로그인이 필요합니다." }, { status: 401 });
 
