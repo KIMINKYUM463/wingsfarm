@@ -1,13 +1,19 @@
 /** 요청을 보낸 회원의 키·저장소로 작업을 돌린다. 회원 모드가 아니면 그대로 실행 */
 import 'server-only';
 import { cookies } from 'next/headers';
-import { ADMIN_ID, asAccount, openPlace, openSession, type Account } from './accounts';
+import { ADMIN_ID, asAccount, isPending, openPlace, openSession, type Account } from './accounts';
 import { membersOn, passwordLogin } from './context';
 import { createPlace, createSession, MEMBER_COOKIE, PLACE_COOKIE, PLACE_SEC, readPlace, SESSION_SEC, UID_COOKIE } from './session';
 
 export class NotSignedIn extends Error {
   constructor() {
     super('로그인이 필요합니다.');
+  }
+}
+
+export class NotApproved extends Error {
+  constructor() {
+    super('관리자 승인을 기다리고 있어요. 승인되면 쓸 수 있어요.');
   }
 }
 
@@ -41,6 +47,7 @@ export async function asMember<T>(fn: () => T | Promise<T>): Promise<T> {
   if (!membersOn()) return fn();
   const account = await currentAccount();
   if (!account) throw new NotSignedIn();
+  if (isPending(account)) throw new NotApproved();
   return asAccount(account, fn);
 }
 
@@ -52,6 +59,7 @@ export const withMember =
       return await asMember(() => handler(...args));
     } catch (err) {
       if (err instanceof NotSignedIn) return Response.json({ error: err.message }, { status: 401 });
+      if (err instanceof NotApproved) return Response.json({ error: err.message, pending: true }, { status: 403 });
       throw err;
     }
   };

@@ -1,5 +1,5 @@
 import { clientIp, tooMany } from "@/lib/server/rateLimit";
-import { AccountError, adoptPlaceKeys, checkLogin, deleteAccount, isAdminAccount, setPassword, signUp } from "@/server/member/accounts";
+import { AccountError, adoptPlaceKeys, checkLogin, deleteAccount, isAdminAccount, isPending, setPassword, signUp } from "@/server/member/accounts";
 import { autoSignup, membersOn, passwordLogin, signupCode } from "@/server/member/context";
 import { PLACE_COOKIE, readPlace } from "@/server/member/session";
 import { cookies } from "next/headers";
@@ -14,7 +14,7 @@ export async function GET() {
   if (!membersOn()) return Response.json({ members: false });
   const me = await currentAccount();
   if (me && passwordLogin()) return Response.json({ members: true, passwordLogin: true, email: isAdminAccount(me) ? "관리자" : "내 작업 공간" });
-  return me ? Response.json({ members: true, email: me.email }) : fail("로그인이 필요합니다.", 401);
+  return me ? Response.json({ members: true, email: me.email, ...(isPending(me) ? { pending: true } : {}) }) : fail("로그인이 필요합니다.", 401);
 }
 
 /** POST { action: signup | login | logout | password | delete } */

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { MobileNav, Sidebar } from "@/components/Sidebar";
 import { ClientOnly } from "@/components/ClientOnly";
+import { ApprovalGate } from "@/components/ApprovalGate";
 import { BRAND, BRAND_TAGLINE } from "@/lib/brand";
 
 export const metadata: Metadata = {
@@ -21,7 +22,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex min-w-0 flex-1 flex-col">
           <MobileNav />
           <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 md:px-8 md:py-8">
-            <ClientOnly>{children}</ClientOnly>
+            <ClientOnly>
+              <ApprovalGate>{children}</ApprovalGate>
+            </ClientOnly>
           </main>
         </div>
       </body>

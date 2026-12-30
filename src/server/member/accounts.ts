@@ -21,6 +21,8 @@ export interface Account {
   admin?: string;
   /** 관리자 비밀번호를 틀린 시각들 */
   adminWrong?: number[];
+  /** 가입 후 관리자 승인을 기다리는 중 (없으면 승인된 것: 이 기능 전에 가입한 회원) */
+  pending?: boolean;
 }
 
 export class AccountError extends Error {}
@@ -69,7 +71,8 @@ export async function signUp(email: string, password: string): Promise<Account> 
   const clean = email.trim().toLowerCase();
   if (clean.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new AccountError('이메일 주소를 확인해 주세요.');
   const id = accountId(clean);
-  const account: Account = { id, email: clean, ...(await newPassword(password)), createdAt: new Date().toISOString() };
+  // 배포 사이트(기본 가입 방식)에서는 관리자가 승인해야 쓸 수 있다
+  const account: Account = { id, email: clean, ...(await newPassword(password)), createdAt: new Date().toISOString(), ...(autoSignup() ? { pending: true } : {}) };
   // 같은 이메일로 동시에 가입해도 한 명만 만들어진다
   if (!(await runAsSystem(() => createData(fileOf(id), JSON.stringify(account))))) throw new AccountError('이미 가입한 이메일이에요.');
   return account;
@@ -105,6 +108,12 @@ export async function saveMemberKeys(patch: Record<string, string>) {
   });
   refreshKeys(keys);
 }
+
+/** 승인을 기다리는 회원인지 (관리자는 기다리지 않는다) */
+export const isPending = (a: Account) => a.pending === true && !isAdminAccount(a);
+
+/** 관리자: 가입 승인 */
+export const approveAccount = (id: string) => patchAccount(id, ({ pending: _p, ...rest }) => rest);
 
 /* ---------- 관리자 (회사 키를 쓰는 계정) ---------- */
 const adminPassword = () => {
@@ -229,7 +238,7 @@ export async function deleteAccount(id: string) {
 export async function forEachMember(fn: () => Promise<unknown>) {
   // ponytail: 5명씩 순서대로. 회원이 수백 명이 되면 작업 대기열로 나눈다
   // 기본 가입 방식에서는 가입한 계정만 (예전 비밀번호 방식의 자리는 건너뛴다)
-  const accounts = (await listAccounts()).filter((a) => !autoSignup() || a.email);
+  const accounts = (await listAccounts()).filter((a) => (!autoSignup() || a.email) && !isPending(a));
   for (let i = 0; i < accounts.length; i += 5) {
     await Promise.all(
       accounts.slice(i, i + 5).map(async (a) => {

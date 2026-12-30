@@ -92,3 +92,16 @@ test('사이트 비밀번호 → 이메일 로그인 순서로만 들어온다',
   assert.match(where(await go(`${oldAuth}; ${member}`)), /\/login/, '예전 방식 쿠키(wf-auth)로는 비밀번호를 건너뛰지 못한다');
   assert.equal(where(await go(`${gate}; ${member}`)), 'next');
 });
+
+test('새로 가입하면 승인 대기, 관리자가 승인해야 풀리고 예전 회원·관리자는 기다리지 않는다', async () => {
+  const fresh = await acc.signUp('new@test.com', 'password-new1');
+  assert.equal(acc.isPending(fresh), true);
+  assert.equal(acc.isPending({ ...fresh, pending: undefined }), false, '이 기능 전에 가입한 회원');
+  process.env.ADMIN_PASSWORD = 'boss password long';
+  assert.equal(await acc.setAdmin(fresh.id, 'boss password long'), true);
+  assert.equal(acc.isPending((await acc.listAccounts()).find((x) => x.id === fresh.id)!), false, '관리자는 기다리지 않는다');
+  delete process.env.ADMIN_PASSWORD;
+  const other = await acc.signUp('wait@test.com', 'password-wait');
+  await acc.approveAccount(other.id);
+  assert.equal(acc.isPending((await acc.listAccounts()).find((x) => x.id === other.id)!), false);
+});
