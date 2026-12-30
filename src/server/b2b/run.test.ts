@@ -102,7 +102,7 @@ test('모으기 → 상품 연결 → 턴업 발주 → 송장 등록 → 쿠팡
   assert.equal(coupang.get('1001')!.status, 'INSTRUCT', '모으면 상품준비중');
 
   // 연결 전에는 발주하지 않고 '미연결'로 센다
-  assert.deepEqual(await m.submitTurnup(), { count: 0, unlinked: 1, failed: 0, errors: [] });
+  assert.deepEqual(await m.submitTurnup(), { count: 0, unlinked: 1, self: 0, failed: 0, errors: [] });
   assert.equal(portal.orders.length, 0);
   assert.match((await job('1001'))!.message ?? '', /상품을 골라/, '진행 상황에 안내');
 
@@ -143,7 +143,7 @@ test('포털이 거절하면 이유를 남기고, 고쳐지면 다음 번에 다
   assert.equal(r.failed, 1);
   const j = (await job('1002'))!;
   assert.equal(j.b2b, undefined);
-  assert.match(j.message ?? '', /^턴업팜 발주 실패: 전화번호는 010-0000-0000 형식이어야 합니다\. \(쿠팡 안심번호/, '받는 분 이름은 남기지 않고 할 일을 알려 준다');
+  assert.match(j.message ?? '', /^턴업팜 발주 실패: 전화번호는 010-0000-0000 형식이어야 합니다\.$/, '받는 분 이름은 남기지 않는다');
 
   portal.phone = /^(01[016789]|050\d)-\d{3,4}-\d{4}$/; // 포털 수정 후
   assert.equal((await m.submitTurnup()).count, 1);
@@ -169,6 +169,23 @@ test('포털에서 취소하면 확인 필요로 돌리고 다시 발주하지 �
   assert.equal((await m.submitTurnup()).count, 1);
   assert.equal(portal.orders.length, before + 1);
   assert.equal((await job('1002'))!.b2b, portal.orders.at(-1)!.id);
+});
+
+test('직접 소싱 상품은 턴업팜에 발주하지 않고, 턴업 상품을 고르면 다시 발주한다', async () => {
+  coupang.set('1003', { box: '1003', status: 'ACCEPT', name: '무우', option: '3kg', qty: 1, phone: '010-1111-2222' });
+  await ao.runCollect('시험');
+  await m.saveSelf('무우 / 3kg', true);
+  const before = portal.orders.length;
+  const r = await m.submitTurnup();
+  assert.equal(r.self, 1);
+  assert.equal(portal.orders.length, before);
+  assert.match((await job('1003'))!.message ?? '', /직접 소싱/);
+  const st = await m.turnupStatus();
+  assert.ok(st.configured && st.self.includes('무우3kg'));
+
+  await m.saveSelf('무우 / 3kg', false);
+  await m.saveLink('무우 / 3kg', '2379');
+  assert.equal((await m.submitTurnup()).count, 1);
 });
 
 test('세션이 끊기면 다시 로그인한다', async () => {

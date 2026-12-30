@@ -1,5 +1,5 @@
 import { withMember } from "@/server/member/request";
-import { saveLink, submitTurnup, syncTurnupTracking, turnupStatus } from "@/server/b2b/run";
+import { saveLink, saveSelf, submitTurnup, syncTurnupTracking, turnupStatus } from "@/server/b2b/run";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -25,7 +25,12 @@ export const POST = withMember(async (req: Request) => {
         const name = String(body.name ?? "").slice(0, 300);
         const option = String(body.option ?? "");
         if (!name || !option) throw new Error("연결할 상품을 골라 주세요.");
-        await saveLink(name, option);
+        // "self" = 직접 소싱 (턴업팜 발주 안 함). 턴업 상품을 고르면 직접 소싱 표시는 푼다
+        if (option === "self") await saveSelf(name, true);
+        else {
+          await saveLink(name, option);
+          await saveSelf(name, false);
+        }
         break;
       }
       case "submit":

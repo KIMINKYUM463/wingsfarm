@@ -12,6 +12,8 @@ export interface AutoSettings {
   orderTimes: string[];
   /** 모은 주문을 턴업팜에 자동 발주 (턴업 상품이 모두 연결된 주문만) */
   turnupOn?: boolean;
+  /** 턴업팜에 발주하지 않는 직접 소싱 상품 (aliasOf 이름) */
+  turnupSelf?: string[];
 }
 
 export const DEFAULT_SETTINGS: AutoSettings = { orderOn: false, orderTimes: ["08:00"] };

@@ -9,8 +9,8 @@ import { aliasOf, optionFor, orderTotal, type TurnupMapping, type TurnupOption, 
 
 type Status =
   | { configured: false; url: string; error?: string }
-  | { configured: true; url: string; user: string; deposit: number; options: TurnupOption[]; mappings: TurnupMapping[]; orders: PortalOrder[]; error?: string };
-type Res = Status & { error?: string; result?: { count?: number; unlinked?: number; failed?: number; errors?: string[]; uploaded?: number } };
+  | { configured: true; url: string; user: string; deposit: number; options: TurnupOption[]; mappings: TurnupMapping[]; orders: PortalOrder[]; self?: string[]; error?: string };
+type Res = Status & { error?: string; result?: { count?: number; unlinked?: number; self?: number; failed?: number; errors?: string[]; uploaded?: number } };
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -60,7 +60,8 @@ export function TurnupOrder({ jobs, reload, disabled, auto, setAuto }: { jobs: J
     );
 
   const items = [...new Map(jobs.flatMap((j) => j.items).map((it) => [aliasOf(it.name), it])).values()];
-  const linked = (name: string) => optionFor(name, d.options, d.mappings);
+  const isSelf = (name: string) => (d.self ?? []).includes(aliasOf(name));
+  const linked = (name: string) => (isSelf(name) ? undefined : optionFor(name, d.options, d.mappings));
   const ready = jobs.filter((j) => j.items.every((it) => linked(it.name)));
   const goods = ready.reduce((n, j) => n + j.items.reduce((m, it) => m + (linked(it.name)?.price ?? 0) * it.qty, 0), 0);
   const unpaid = d.orders.filter((o) => o.status === "결제대기" || o.status === "예치금미입금");
@@ -70,14 +71,15 @@ export function TurnupOrder({ jobs, reload, disabled, auto, setAuto }: { jobs: J
     const j = await run({ action: "submit" });
     const r = j?.result;
     if (r) {
-      setMsg({ tone: r.failed ? "loss" : "good", text: `턴업팜에 ${r.count}건을 발주했어요.${r.unlinked ? ` 상품을 못 고른 ${r.unlinked}건은 남겨 뒀어요.` : ""}${r.failed ? ` 실패 ${r.failed}건: ${r.errors?.join(" / ")}` : ""}` });
+      setMsg({ tone: r.failed ? "loss" : "good", text: `턴업팜에 ${r.count}건을 발주했어요.${r.unlinked ? ` 상품을 못 고른 ${r.unlinked}건은 남겨 뒀어요.` : ""}${r.self ? ` 직접 소싱 상품이 든 ${r.self}건은 발주하지 않았어요.` : ""}${r.failed ? ` 실패 ${r.failed}건: ${r.errors?.join(" / ")}` : ""}` });
       reload();
     }
   };
 
   const link = async (name: string, option: string) => {
     const j = await run({ action: "link", name, option });
-    if (j && !j.error) setMsg({ tone: "good", text: auto ? "연결했어요. 자동 발주가 켜져 있어 20분 안에 턴업팜에 발주돼요. 지금 하려면 아래 발주하기를 눌러 주세요." : "연결했어요. 아래 발주하기를 누르면 턴업팜에 발주돼요." });
+    if (j && !j.error && option === "self") setMsg({ tone: "good", text: "직접 소싱 상품으로 표시했어요. 이 상품이 든 주문은 턴업팜에 발주하지 않아요." });
+    else if (j && !j.error) setMsg({ tone: "good", text: auto ? "연결했어요. 자동 발주가 켜져 있어 20분 안에 턴업팜에 발주돼요. 지금 하려면 아래 발주하기를 눌러 주세요." : "연결했어요. 아래 발주하기를 누르면 턴업팜에 발주돼요." });
   };
 
   const tracking = async () => {
@@ -109,8 +111,9 @@ export function TurnupOrder({ jobs, reload, disabled, auto, setAuto }: { jobs: J
             return (
               <li key={it.vendorItemId + it.name} className="grid gap-2 rounded-lg bg-white p-3 text-sm sm:grid-cols-2 sm:items-center">
                 <span className="text-stone-700">{it.name}</span>
-                <Select value={o?.id ?? ""} disabled={busy || disabled} onChange={(e) => e.target.value && link(it.name, e.target.value)} className="w-full text-sm">
+                <Select value={isSelf(it.name) ? "self" : (o?.id ?? "")} disabled={busy || disabled} onChange={(e) => e.target.value && link(it.name, e.target.value)} className="w-full text-sm">
                   <option value="">— 턴업 상품 고르기 —</option>
+                  <option value="self">직접 소싱 (턴업팜 발주 안 함)</option>
                   {[...Map.groupBy(d.options, (x) => x.productName)].map(([product, opts]) => (
                     <optgroup key={product} label={product}>
                       {opts.map((x) => (

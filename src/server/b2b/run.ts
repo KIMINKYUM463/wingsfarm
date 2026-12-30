@@ -8,7 +8,7 @@ import { kstNow, type TrackingRow } from '../../lib/autoOrder.ts';
 import { aliasOf, optionFor, turnupOrders, type TurnupMapping, type TurnupOption, type TurnupOrder } from '../../lib/turnup.ts';
 import { getWingSheets, wingConfigured } from '../../lib/server/coupangWing.ts';
 import { env, memberKey } from '@/server/member/context';
-import { applyTrackings, autoStatus, flagJob, markB2b, note } from '../autoOrder/run.ts';
+import { applyTrackings, autoStatus, flagJob, markB2b, note, saveSettings } from '../autoOrder/run.ts';
 
 export const TURNUP_URL = (process.env.TURNUP_URL || 'https://wingsfarm-b2b.vercel.app').replace(/\/$/, '');
 
@@ -76,7 +76,15 @@ export async function turnupStatus() {
     options: s.options.filter((o) => !o.soldOut),
     mappings: s.mappings,
     orders: (s.orders ?? []).filter((o) => o.channel === '쿠팡' || o.source === '윙스팜AI').slice(0, 50),
+    self: (await autoStatus()).settings.turnupSelf ?? [],
   };
+}
+
+/** 직접 소싱 상품으로 표시하거나(true) 푼다 — 턴업팜에 발주하지 않는다 */
+export async function saveSelf(name: string, on: boolean) {
+  const a = aliasOf(name);
+  const cur = (await autoStatus()).settings.turnupSelf ?? [];
+  await saveSettings({ turnupSelf: on ? [...new Set([...cur, a])] : cur.filter((x) => x !== a) });
 }
 
 /** 쿠팡 상품 이름 ↔ 턴업 옵션 (포털 별칭에 저장) */
@@ -91,18 +99,22 @@ const requestId = (box: string, retry: number) => {
 /** 아직 발주 안 한 쿠팡 주문 중 턴업 상품이 모두 연결된 것을 포털에 발주 */
 export async function submitTurnup() {
   if (!wingConfigured()) throw new Error('내 API 키에서 쿠팡 윙 Open API 키를 먼저 넣어 주세요.');
-  const jobs = (await autoStatus()).jobs.filter((j) => j.state === 'new' && !j.sentAt && !j.b2b && !j.hidden);
-  if (!jobs.length) return { count: 0, unlinked: 0, failed: 0, errors: [] as string[] };
+  const st = await autoStatus();
+  const jobs = st.jobs.filter((j) => j.state === 'new' && !j.sentAt && !j.b2b && !j.hidden);
+  const selfSet = new Set(st.settings.turnupSelf ?? []);
+  if (!jobs.length) return { count: 0, unlinked: 0, self: 0, failed: 0, errors: [] as string[] };
   const s = await portal();
   // 포털에 이미 같은 묶음배송번호로 들어간 주문은 다시 보내지 않는다 (포털에서 직접 넣었거나 지난번 응답을 못 받은 경우)
   const placed = new Map((s.orders ?? []).filter((o) => o.status !== '취소' && o.externalId).map((o) => [o.externalId!, o.id]));
   for (const j of jobs) if (placed.has(j.box)) await markB2b([j.box], placed.get(j.box));
   const want = new Set(jobs.filter((j) => !placed.has(j.box)).map((j) => j.box));
-  if (!want.size) return { count: 0, unlinked: 0, failed: 0, errors: [] as string[] };
+  if (!want.size) return { count: 0, unlinked: 0, self: 0, failed: 0, errors: [] as string[] };
   const day = (n: number) => kstNow(new Date(Date.now() - n * 86400_000)).date;
   const sheets = await getWingSheets(day(30), kstNow().date, ['ACCEPT', 'INSTRUCT']);
-  const { orders, missing } = turnupOrders(sheets, want, (name) => optionFor(name, s.options, s.mappings)?.id, kstNow().date);
+  const { orders, missing, self, mixed } = turnupOrders(sheets, want, (name) => (selfSet.has(aliasOf(name)) ? null : optionFor(name, s.options, s.mappings)?.id), kstNow().date);
   for (const box of missing) await flagJob(box, '턴업팜 상품을 아직 고르지 않았어요 — 2단계 턴업팜 발주에서 상품을 골라 주세요.');
+  for (const box of self) await flagJob(box, '직접 소싱 상품이라 턴업팜에 발주하지 않아요.');
+  for (const box of mixed) await flagJob(box, '직접 소싱 상품과 턴업팜 상품이 한 묶음이라 자동 발주하지 않았어요 — 따로 처리해 주세요.');
   const cancelled = (box: string) => (s.orders ?? []).filter((o) => o.externalId === box && o.status === '취소').length;
   let count = 0;
   const errors: string[] = [];
@@ -114,14 +126,13 @@ export async function submitTurnup() {
       count++;
     } catch (err) {
       // 포털 문구 앞의 받는 분 이름은 빼고 남긴다 (받는 분 정보는 저장하지 않음)
-      let why = (err instanceof Error ? err.message : String(err)).replace(`${o.customerName}: `, '');
-      if (why.includes('전화번호')) why += ' (쿠팡 안심번호를 턴업팜이 아직 받지 않아요 — 턴업팜 관리자에게 알려 주세요. 고쳐지면 자동으로 다시 발주돼요)';
+      const why = (err instanceof Error ? err.message : String(err)).replace(`${o.customerName}: `, '');
       errors.push(`${o.items.map((it) => it.externalName).join(', ')}: ${why}`);
       await flagJob(o.externalId, `턴업팜 발주 실패: ${why}`);
     }
   }
   if (count) await note(`[턴업팜] ${count}건 발주${errors.length ? ` · 실패 ${errors.length}건` : ''}`);
-  return { count, unlinked: missing.length, failed: errors.length, errors };
+  return { count, unlinked: missing.length, self: self.length + mixed.length, failed: errors.length, errors };
 }
 
 /** 포털 주문에 붙은 운송장 → 내 쿠팡 송장 입력 */
@@ -154,6 +165,8 @@ export async function turnupTick(collected: boolean) {
   const k = memberKey('turnup');
   if (!collected && Date.now() - (lastTick.get(k) ?? 0) < 20 * 60_000) return;
   lastTick.set(k, Date.now());
-  await submitTurnup();
-  await syncTurnupTracking();
+  // 발주가 실패해도 송장은 가져온다
+  const fail = (err: unknown) => note(`[턴업팜] 실패: ${err instanceof Error ? err.message : String(err)}`);
+  await submitTurnup().catch(fail);
+  await syncTurnupTracking().catch(fail);
 }

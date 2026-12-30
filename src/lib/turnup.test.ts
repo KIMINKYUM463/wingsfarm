@@ -36,6 +36,17 @@ test("묶음배송 하나를 턴업 주문 하나로, 연결 안 된 상품이 �
   assert.deepEqual(orders[0].items, [{ optionId: "o1", qty: 2, externalName: "감귤 / 5kg" }]);
 });
 
+test("직접 소싱 상품만 든 묶음은 self, 턴업 상품과 섞인 묶음은 mixed로 빼고 발주하지 않는다", () => {
+  const sheet = (box: number, items: string[]): WingOrderSheet =>
+    ({ shipmentBoxId: box, orderId: box, receiver: {}, orderItems: items.map((n) => ({ sellerProductName: n, shippingCount: 1 })) }) as unknown as WingOrderSheet;
+  const ids: Record<string, string | null> = { 무우: null, 감귤: "o1" };
+  const r = turnupOrders([sheet(1, ["무우"]), sheet(2, ["무우", "감귤"]), sheet(3, ["감귤"])], new Set(["1", "2", "3"]), (n) => ids[n], "2026-12-30");
+  assert.deepEqual(r.self, ["1"]);
+  assert.deepEqual(r.mixed, ["2"]);
+  assert.deepEqual(r.missing, []);
+  assert.deepEqual(r.orders.map((o) => o.externalId), ["3"]);
+});
+
 test("휴대폰 번호를 먼저 쓰고, 포털 형식으로 하이픈을 넣는다", () => {
   assert.equal(phoneOf("01012345678", "050412345678"), "010-1234-5678");
   assert.equal(phoneOf(undefined, "0504-1234-5678"), "0504-1234-5678");

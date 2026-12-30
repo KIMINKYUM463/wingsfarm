@@ -64,11 +64,15 @@ export function phoneOf(...nums: (string | undefined)[]) {
 
 /**
  * 쿠팡 발주서 → 턴업 주문 (묶음배송 하나 = 주문 하나, 외부주문번호 = 묶음배송번호).
- * 상품 하나라도 턴업 옵션이 연결 안 됐으면 그 묶음은 통째로 빼서 missing에 담는다. 받는 분 정보가 들었으니 저장하지 말 것.
+ * optionId: 턴업 옵션 번호 · null = 직접 소싱(턴업팜 발주 안 함) · undefined = 아직 안 고름.
+ * 안 고른 상품이 있으면 missing, 전부 직접 소싱이면 self, 둘이 섞였으면 mixed (송장이 묶음 하나라 자동 발주하지 않음).
+ * 받는 분 정보가 들었으니 저장하지 말 것.
  */
-export function turnupOrders(sheets: WingOrderSheet[], boxes: Set<string>, optionId: (name: string) => number | string | undefined, today: string) {
+export function turnupOrders(sheets: WingOrderSheet[], boxes: Set<string>, optionId: (name: string) => number | string | null | undefined, today: string) {
   const orders: TurnupOrderInput[] = [];
   const missing: string[] = [];
+  const self: string[] = [];
+  const mixed: string[] = [];
   const done = new Set<string>();
   for (const s of sheets) {
     const box = String(s.shipmentBoxId ?? s.orderId);
@@ -78,6 +82,10 @@ export function turnupOrders(sheets: WingOrderSheet[], boxes: Set<string>, optio
     if (!lines.length) continue;
     if (lines.some((l) => l.id === undefined)) {
       missing.push(box);
+      continue;
+    }
+    if (lines.some((l) => l.id === null)) {
+      (lines.every((l) => l.id === null) ? self : mixed).push(box);
       continue;
     }
     const r = s.receiver ?? {};
@@ -97,5 +105,5 @@ export function turnupOrders(sheets: WingOrderSheet[], boxes: Set<string>, optio
       items: lines.map((l) => ({ optionId: l.id!, qty: l.qty, externalName: l.name })),
     });
   }
-  return { orders, missing };
+  return { orders, missing, self, mixed };
 }
