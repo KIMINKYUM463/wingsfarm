@@ -6,7 +6,7 @@ import 'server-only';
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createData, listFiles, readJson, removeTree, updateJson } from '@/server/lever/store';
-import { dataDir, memberId, passwordLogin, refreshKeys, runAsMember, runAsSystem } from './context';
+import { autoSignup, dataDir, memberId, passwordLogin, refreshKeys, runAsMember, runAsSystem } from './context';
 import { ADMIN_HASH, deriveKey, readSession } from './session';
 
 export interface Account {
@@ -109,7 +109,8 @@ export async function saveMemberKeys(patch: Record<string, string>) {
 /* ---------- 관리자 (회사 키를 쓰는 계정) ---------- */
 const adminPassword = () => {
   const p = process.env.ADMIN_PASSWORD?.trim() ?? '';
-  return p.length >= 4 ? p : '';
+  // 기본 가입 방식에서 ADMIN_PASSWORD가 없으면 예전 관리자 비밀번호(ADMIN_HASH)로 확인한다
+  return p.length >= 4 ? p : autoSignup() ? ADMIN_HASH : '';
 };
 /** 이보다 짧으면 알아맞히기 쉬우므로, 처음 켠 계정 하나만 관리자가 될 수 있다 */
 const LONG_ENOUGH = 10;
@@ -145,7 +146,8 @@ export async function setAdmin(id: string, password: string | null): Promise<boo
     return true;
   }
   const right = adminPassword();
-  const ok = Boolean(right) && timingSafeEqual(adminTag(id, password.trim().slice(0, 200)), adminTag(id, right));
+  const typed = password.trim().slice(0, 200);
+  const ok = right === ADMIN_HASH ? (await whichPassword(typed)) === 'admin' : Boolean(right) && timingSafeEqual(adminTag(id, typed), adminTag(id, right));
   // 맞았는지 알려 주기 전에 시도부터 기록한다 (동시에 여러 번 넣어도 셈에서 빠지지 않게)
   await patchAccount(id, (a) => {
     const wrong = (a.adminWrong ?? []).filter((t) => Date.now() - t < DAY_MS);
@@ -193,7 +195,19 @@ export async function openPlace(id: string | null): Promise<Account> {
   return (await runAsSystem(() => createData(fileOf(next), JSON.stringify(account)))) ? account : (await readAccount(next))!;
 }
 
-export const asAccount = <T>(a: Account, fn: () => T): T => runAsMember(a.id, decryptKeys(a.id, a.keys), fn, isAdminAccount(a), passwordLogin() && a.id === ADMIN_ID);
+// 관리자는 예전부터 쓰던 맨 위 폴더(함께 쓰던 자료)를 이어 쓴다
+export const asAccount = <T>(a: Account, fn: () => T): T => {
+  const admin = isAdminAccount(a);
+  return runAsMember(a.id, decryptKeys(a.id, a.keys), fn, admin, (passwordLogin() && a.id === ADMIN_ID) || (autoSignup() && admin));
+};
+
+/** 예전 비밀번호 방식에서 이 브라우저가 쓰던 자리의 키를 새 계정으로 옮긴다 (새 계정에 이미 있는 키는 그대로) */
+export async function adoptPlaceKeys(id: string, placeId: string | null) {
+  const place = placeId && placeId !== ADMIN_ID ? await readAccount(placeId) : null;
+  if (!place?.keys || place.email) return;
+  const old = decryptKeys(place.id, place.keys);
+  await patchAccount(id, (a) => ({ ...a, keys: encryptKeys(id, { ...old, ...decryptKeys(id, a.keys) }) }));
+}
 
 export async function listAccounts(): Promise<Account[]> {
   const names = await runAsSystem(() => listFiles('accounts'));
@@ -214,7 +228,8 @@ export async function deleteAccount(id: string) {
 /** 예약 실행용: 회원마다 자기 키·자기 저장소로 한 번씩. 한 명이 실패해도 나머지는 계속 */
 export async function forEachMember(fn: () => Promise<unknown>) {
   // ponytail: 5명씩 순서대로. 회원이 수백 명이 되면 작업 대기열로 나눈다
-  const accounts = await listAccounts();
+  // 기본 가입 방식에서는 가입한 계정만 (예전 비밀번호 방식의 자리는 건너뛴다)
+  const accounts = (await listAccounts()).filter((a) => !autoSignup() || a.email);
   for (let i = 0; i < accounts.length; i += 5) {
     await Promise.all(
       accounts.slice(i, i + 5).map(async (a) => {

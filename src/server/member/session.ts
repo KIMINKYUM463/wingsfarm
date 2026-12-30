@@ -3,7 +3,7 @@
  * 비밀번호를 바꾸면 버전이 바뀌어 예전 쿠키가 모두 무효가 된다(버전 확인은 accounts.ts의 openSession).
  */
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
-import { passwordLogin } from './context';
+import { autoSignup, passwordLogin } from './context';
 
 export const MEMBER_COOKIE = 'wf-member';
 /** 브라우저 저장 공간을 회원별로 나누기 위한 표시 (비밀값 아님) */
@@ -19,7 +19,7 @@ export const appSecret = () => {
   const s = process.env.APP_SECRET?.trim() || '';
   if (s.length >= 32) return s;
   // 저장소 열쇠를 아는 사람은 어차피 회원 자료를 다 볼 수 있으므로, 그 열쇠에서 만들어도 더 약해지지 않는다
-  return passwordLogin() ? `supabase:${process.env.SUPABASE_SERVICE_ROLE_KEY!.trim()}` : '';
+  return passwordLogin() || autoSignup() ? `supabase:${process.env.SUPABASE_SERVICE_ROLE_KEY!.trim()}` : '';
 };
 
 /** 용도별로 다른 열쇠를 만든다 (쿠키 서명용과 키 암호화용이 섞이지 않게) */

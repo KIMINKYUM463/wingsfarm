@@ -1,6 +1,8 @@
 import { clientIp, tooMany } from "@/lib/server/rateLimit";
-import { AccountError, checkLogin, deleteAccount, isAdminAccount, setPassword, signUp } from "@/server/member/accounts";
-import { membersOn, passwordLogin } from "@/server/member/context";
+import { AccountError, adoptPlaceKeys, checkLogin, deleteAccount, isAdminAccount, setPassword, signUp } from "@/server/member/accounts";
+import { autoSignup, membersOn, passwordLogin, signupCode } from "@/server/member/context";
+import { PLACE_COOKIE, readPlace } from "@/server/member/session";
+import { cookies } from "next/headers";
 import { clearSession, currentAccount, startSession } from "@/server/member/request";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
@@ -29,10 +31,12 @@ export async function POST(req: Request) {
       case "signup": {
         // ponytail: 횟수는 서버 메모리 기준. 서버를 여러 대로 늘리면 공용 저장소로 바꾼다
         if (tooMany(`signup:${clientIp(req)}`, 30, 60 * 60_000)) return slow();
-        const code = process.env.SIGNUP_CODE?.trim();
+        const code = signupCode();
         if (code && text("code").trim() !== code) return fail("가입 코드가 맞지 않아요.", 403);
         if (body.agree !== true) return fail("저장 동의에 체크해 주세요.");
-        await startSession(await signUp(email, password));
+        const account = await signUp(email, password);
+        if (autoSignup()) await adoptPlaceKeys(account.id, readPlace((await cookies()).get(PLACE_COOKIE)?.value));
+        await startSession(account);
         break;
       }
       case "login": {

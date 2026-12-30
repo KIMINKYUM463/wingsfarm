@@ -22,14 +22,20 @@ interface MemberContext {
 const g = globalThis as typeof globalThis & { __wingsfarmMember?: AsyncLocalStorage<MemberContext> };
 const als = (g.__wingsfarmMember ??= new AsyncLocalStorage<MemberContext>());
 
-/**
- * 비밀번호 로그인 방식: 배포 사이트에 저장소(Supabase)와 사이트 비밀번호(APP_PASSWORD)가 있으면 켜진다. MEMBERS=0이면 끈다.
- * 가입 없이 사이트 비밀번호로 들어오면 그 브라우저만의 자리가 생기고(자기 키·자기 자료), 관리자 비밀번호로 들어오면 회사 키를 쓴다.
- */
-export const passwordLogin = () =>
-  Boolean(process.env.VERCEL) && !process.env.MEMBERS?.trim() && ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'APP_PASSWORD'].every((k) => process.env[k]?.trim());
+/** 배포 사이트에 저장소(Supabase)와 사이트 비밀번호(APP_PASSWORD)가 있다 */
+const deployReady = () => Boolean(process.env.VERCEL) && ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'APP_PASSWORD'].every((k) => process.env[k]?.trim());
 
-export const membersOn = () => process.env.MEMBERS === '1' || passwordLogin();
+/**
+ * 배포 사이트 기본: 이메일 가입 (가입 코드 = 사이트 비밀번호, 관리자 비밀번호로 관리자). MEMBERS=0이면 끈다.
+ * MEMBERS=password면 예전 방식 — 가입 없이 사이트 비밀번호로 들어와 브라우저마다 자리가 생긴다.
+ */
+export const autoSignup = () => !process.env.MEMBERS?.trim() && deployReady();
+export const passwordLogin = () => process.env.MEMBERS?.trim() === 'password' && deployReady();
+
+export const membersOn = () => process.env.MEMBERS === '1' || autoSignup() || passwordLogin();
+
+/** 가입 코드: SIGNUP_CODE, 없으면 기본 가입 방식에서는 사이트 비밀번호 (수강생만 가입) */
+export const signupCode = () => process.env.SIGNUP_CODE?.trim() || (autoSignup() ? process.env.APP_PASSWORD!.trim() : '');
 
 /** '내 API 키' 화면에서 키를 바꿀 수 있는지 — 배포 서버에서는 남이 못 바꾸게 막고, 회원 웹사이트와 내 PC 개발 서버만 허용한다 */
 export const keysEditable = () => membersOn() || (process.env.NODE_ENV === 'development' && !process.env.VERCEL);

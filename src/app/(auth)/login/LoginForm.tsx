@@ -90,7 +90,7 @@ export function LoginForm({ members, needsCode }: { members: boolean; needsCode:
             <label htmlFor="code" className="mt-4 block text-sm font-medium text-white/70">
               가입 코드
             </label>
-            <input id="code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} className={INPUT} placeholder="운영자에게 받은 코드" />
+            <input id="code" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} className={INPUT} placeholder="운영자에게 받은 코드 (사이트 입장 비밀번호)" />
           </>
         )}
         {signUp && (

@@ -1,11 +1,11 @@
-/** 배포 사이트: 가입 없이 비밀번호로 일반·관리자를 나누고, Supabase에 저장된다 */
+/** 배포 사이트 MEMBERS=password (예전 방식): 가입 없이 비밀번호로 일반·관리자를 나누고, Supabase에 저장된다 */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { scryptSync } from 'node:crypto';
 
 for (const k of ['MEMBERS', 'APP_SECRET', 'SIGNUP_CODE', 'ADMIN_PASSWORD', 'SUPABASE_BUCKET']) delete process.env[k];
 const LIVE = { VERCEL: '1', SUPABASE_URL: 'https://fake.supabase.test', SUPABASE_SERVICE_ROLE_KEY: 'service-key', APP_PASSWORD: 'site password' };
-Object.assign(process.env, LIVE, { OPENAI_API_KEY: 'company-key' });
+Object.assign(process.env, LIVE, { OPENAI_API_KEY: 'company-key', MEMBERS: 'password' });
 
 const files = new Map<string, string>();
 globalThis.fetch = (async (input: string, init: RequestInit = {}) => {
@@ -42,11 +42,11 @@ test('필요한 값이 하나라도 없거나 MEMBERS가 정해져 있으면 이
     assert.equal(session.appSecret(), '', k);
     process.env[k] = LIVE[k];
   }
-  for (const v of ['0', '1']) {
+  for (const v of ['0', '1', '']) {
     process.env.MEMBERS = v;
     assert.equal(ctx.passwordLogin(), false);
   }
-  delete process.env.MEMBERS;
+  process.env.MEMBERS = 'password';
 });
 
 test('비밀번호로 일반·관리자를 가른다', async () => {
