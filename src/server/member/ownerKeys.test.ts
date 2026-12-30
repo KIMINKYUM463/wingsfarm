@@ -10,7 +10,7 @@ for (const k of ENV_GROUPS.supabase) delete process.env[k];
 
 const { env, ownEnv, runAsMember, runAsSystem, sharedReady } = await import('./context');
 const { openaiClient } = await import('@/lib/server/openai');
-const { openApiCredentials, searchAdCredentials } = await import('@/lib/server/naver');
+const { adAccountCredentials, openApiCredentials, searchAdCredentials } = await import('@/lib/server/naver');
 const { getGeminiApiKey, getFigmaConfig } = await import('@/server/lever/settings');
 const { geminiApiKey } = await import('@/server/shortform/geminiTts');
 const { replicateToken } = await import('@/server/shortform/aiScene');
@@ -46,7 +46,8 @@ test('회원 방식: 공용 키만 같이 쓰고 네이버·쿠팡·스토어·�
 test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 못 만진다', () => {
   runAsMember('nokeys', {}, () => {
     for (const k of ALL) assert.equal(ownEnv(k), undefined, k);
-    assert.equal(searchAdCredentials(), null);
+    assert.equal(searchAdCredentials()?.apiKey, 'company-key', '검색광고 조회는 공용 키');
+    assert.equal(adAccountCredentials(), null, '광고 등록은 공용 키로 못 한다');
     assert.deepEqual(openApiCredentials(), { id: 'company-key', secret: 'company-key' }, '데이터랩은 공용 키');
   });
   runAsMember('ownlab', { NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' }, () => assert.deepEqual(openApiCredentials(), { id: 'i', secret: 's' }, '자기 데이터랩 키가 먼저'));
@@ -54,9 +55,10 @@ test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 �
 
 test('자기 키를 다 넣으면 자기 것, 일부만 넣으면 회사 키와 섞지 않는다', () => {
   runAsMember('part', { KAMIS_CERT_KEY: 'mine' }, () => assert.deepEqual([env('KAMIS_CERT_KEY'), env('KAMIS_CERT_ID')], ['company-key', 'company-key']));
-  runAsMember('part2', { NAVER_AD_API_KEY: 'mine' }, () => assert.equal(searchAdCredentials(), null));
+  runAsMember('part2', { NAVER_AD_API_KEY: 'mine' }, () => assert.equal(searchAdCredentials()?.apiKey, 'company-key', '일부만 넣으면 섞지 않고 공용 키'));
   runAsMember('own', { NAVER_AD_API_KEY: 'a', NAVER_AD_SECRET_KEY: 'b', NAVER_AD_CUSTOMER_ID: 'c', OPENAI_API_KEY: 'mine' }, () => {
     assert.deepEqual(searchAdCredentials(), { apiKey: 'a', secretKey: 'b', customerId: 'c' });
+    assert.deepEqual(adAccountCredentials(), { apiKey: 'a', secretKey: 'b', customerId: 'c' }, '자기 키면 광고 등록 가능');
     assert.equal(env('OPENAI_API_KEY'), 'mine');
   });
 });

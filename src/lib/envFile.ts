@@ -33,8 +33,9 @@ export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter
  * 서버(회사) 키를 같이 쓰는 서비스. 회원이 자기 키를 다 넣었으면 그것을 먼저 쓴다.
  * kamis·farmMap: 무료 공개 자료라 한도 걱정이 없다.
  * naverDatalab: ponytail: API HUB 월 한도(5만 건)를 모두가 나눠 쓴다. 모자라면 여기서 빼서 각자 키로 돌린다.
+ * naverAd: 조회(검색량·연관 키워드)만 같이 쓴다. 월 한도는 없고 초당 속도 제한만 있다. 광고 등록은 adAccountCredentials 로 막는다.
  */
-export const SHARED_GROUPS = ["kamis", "farmMap", "naverDatalab"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
+export const SHARED_GROUPS = ["kamis", "farmMap", "naverDatalab", "naverAd"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
 
 /** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
 export function isPublicSupabaseKey(key: string): boolean {

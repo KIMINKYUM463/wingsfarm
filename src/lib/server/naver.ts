@@ -1,4 +1,4 @@
-import { env } from "@/server/member/context";
+import { env, isAdmin, membersOn, ownEnv } from "@/server/member/context";
 import { createHmac } from "node:crypto";
 import { toDateKey } from "@/lib/format";
 import type { AdGroup } from "@/lib/searchAd";
@@ -68,6 +68,13 @@ export function openApiCredentials(): OpenApiCredentials | null {
 
 export function searchAdCredentials(): SearchAdCredentials | null {
   const [apiKey, secretKey, customerId] = [env("NAVER_AD_API_KEY"), env("NAVER_AD_SECRET_KEY"), env("NAVER_AD_CUSTOMER_ID")];
+  return apiKey && secretKey && customerId ? { apiKey, secretKey, customerId } : null;
+}
+
+/** 광고 계정을 만지는 일(광고그룹·소재 등록)은 공용 키로 못 한다: 자기 키만, 관리자는 회사 키 */
+export function adAccountCredentials(): SearchAdCredentials | null {
+  const get = (k: string) => (!membersOn() || isAdmin() ? env(k) : ownEnv(k)?.trim());
+  const [apiKey, secretKey, customerId] = [get("NAVER_AD_API_KEY"), get("NAVER_AD_SECRET_KEY"), get("NAVER_AD_CUSTOMER_ID")];
   return apiKey && secretKey && customerId ? { apiKey, secretKey, customerId } : null;
 }
 

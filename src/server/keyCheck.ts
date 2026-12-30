@@ -6,7 +6,7 @@ import { env } from '@/server/member/context';
 import { isPublicSupabaseKey, PUBLIC_SUPABASE_KEY_MESSAGE, type ENV_GROUPS } from '@/lib/envFile';
 import { checkFarmMapKey } from '@/lib/server/farmMap';
 import { getKamisPrices } from '@/lib/server/kamis';
-import { completedWeeksRange, datalabKeywords, errorMessage, NaverApiError, openApiCredentials, searchAdCampaigns, searchAdCredentials } from '@/lib/server/naver';
+import { completedWeeksRange, datalabKeywords, errorMessage, NaverApiError, openApiCredentials, adAccountCredentials, searchAdCampaigns } from '@/lib/server/naver';
 import { OPENAI_MODEL } from '@/lib/server/openai';
 import { isValidGeminiKey } from './lever/gemini';
 import { supabaseConfig } from './lever/supabaseStorage';
@@ -74,7 +74,10 @@ const CHECKS: Partial<Record<Group, () => Promise<string>>> = {
     return '연결 정상';
   },
   naverAd: async () => {
-    const list = await naver(() => searchAdCampaigns(searchAdCredentials()!));
+    // 캠페인 목록은 광고 계정 정보라 공용 키로는 안 본다
+    const creds = adAccountCredentials();
+    if (!creds) throw new Error('검색광고는 운영자 키를 같이 쓰고 있어요.');
+    const list = await naver(() => searchAdCampaigns(creds));
     return `연결 정상 · 파워링크 캠페인 ${list.length}개`;
   },
   kamis: async () => {
