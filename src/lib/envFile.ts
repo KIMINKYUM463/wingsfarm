@@ -9,6 +9,7 @@ export const ENV_GROUPS = {
   pixabay: ["PIXABAY_API_KEY"],
   coupangWing: ["COUPANG_VENDOR_ID", "COUPANG_ACCESS_KEY", "COUPANG_SECRET_KEY"],
   coupangProduct: ["COUPANG_WING_USER_ID"],
+  turnup: ["TURNUP_LOGIN", "TURNUP_PASSWORD"],
   naverCommerce: ["NAVER_COMMERCE_CLIENT_ID", "NAVER_COMMERCE_CLIENT_SECRET"],
   youtubeUpload: ["YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET"],
   instagram: ["INSTAGRAM_ACCESS_TOKEN"],

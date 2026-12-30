@@ -10,6 +10,8 @@ export interface AutoSettings {
   orderOn: boolean;
   /** ["08:00", "14:00"] 한국 시각 */
   orderTimes: string[];
+  /** 모은 주문을 턴업팜에 자동 발주 (턴업 상품이 모두 연결된 주문만) */
+  turnupOn?: boolean;
 }
 
 export const DEFAULT_SETTINGS: AutoSettings = { orderOn: false, orderTimes: ["08:00"] };
@@ -76,16 +78,19 @@ export function courierCode(name: string): string {
   return rules.find(([re]) => re.test(n))?.[1] ?? "";
 }
 
-const liveQty = (it: NonNullable<WingOrderSheet["orderItems"]>[number]) => Math.max(0, (it.shippingCount ?? 0) - (it.cancelCount ?? 0) - (it.holdCountForCancel ?? 0));
+export const liveQty = (it: NonNullable<WingOrderSheet["orderItems"]>[number]) => Math.max(0, (it.shippingCount ?? 0) - (it.cancelCount ?? 0) - (it.holdCountForCancel ?? 0));
 
 /** 쿠팡 발주서 → 작업(받는 분 정보 없이). 같은 묶음배송은 하나로 */
+/** 쿠팡 상품 이름 "상품명 / 옵션명" — 진행 상황과 턴업 상품 연결이 같은 이름을 쓴다 */
+export const itemName = (it: NonNullable<WingOrderSheet["orderItems"]>[number]) => [it.sellerProductName || it.vendorItemName, it.sellerProductItemName].filter(Boolean).join(" / ");
+
 export function jobsFromSheets(sheets: WingOrderSheet[], now: string): Job[] {
   const out = new Map<string, Job>();
   for (const s of sheets) {
     const box = String(s.shipmentBoxId ?? s.orderId);
     if (out.has(box)) continue;
     const items = (s.orderItems ?? [])
-      .map((it) => ({ vendorItemId: String(it.vendorItemId ?? ""), name: [it.sellerProductName || it.vendorItemName, it.sellerProductItemName].filter(Boolean).join(" / "), qty: liveQty(it) }))
+      .map((it) => ({ vendorItemId: String(it.vendorItemId ?? ""), name: itemName(it), qty: liveQty(it) }))
       .filter((it) => it.qty > 0);
     if (items.length) out.set(box, { box, orderId: String(s.orderId), items, state: "new", at: now, updated: now });
   }

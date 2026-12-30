@@ -88,7 +88,7 @@ async function update<T>(fn: (s: Store) => T): Promise<T> {
   if (wrote) await wrote;
   return r;
 }
-const note = (text: string) => update((s) => void s.log.push({ at: new Date().toISOString(), text }));
+export const note = (text: string) => update((s) => void s.log.push({ at: new Date().toISOString(), text }));
 
 export async function autoStatus() {
   const s = await load();
@@ -199,7 +199,7 @@ export const orderSheet = (boxes?: string[], names?: Record<string, [string, str
   });
 
 /** 어드민플러스 송장 엑셀에서 읽은 운송장 → 쿠팡 송장 입력 */
-export const applyTrackings = (rows: TrackingRow[]) =>
+export const applyTrackings = (rows: TrackingRow[], label = '송장 엑셀') =>
   exclusive('송장 입력', async () => {
     needCoupang();
     // 송장 입력이 필요한 건 쿠팡에서 아직 결제완료·상품준비중인 주문뿐. 기간 전체 엑셀을 올려도
@@ -269,7 +269,7 @@ export const applyTrackings = (rows: TrackingRow[]) =>
         Object.assign(x.jobs[b.shipmentBoxId], b.ok ? { state: 'invoiced', courier: r.courier, invoice: r.invoice, message: undefined, updated: at } : { state: 'check', courier: r.courier, invoice: r.invoice, message: `쿠팡 송장 입력 실패: ${b.message}`, updated: at });
       }
     });
-    await note(`송장 엑셀: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 이미 끝났거나 30일 지난 주문 ${unknown}건 건너뜀` : ''}`);
+    await note(`${label}: 쿠팡 입력 ${uploaded}건${failed ? ` · 실패 ${failed}건` : ''}${skipped ? ` · 이미 입력 ${skipped}건` : ''}${unknown ? ` · 이미 끝났거나 30일 지난 주문 ${unknown}건 건너뜀` : ''}`);
     return { uploaded, failed, skipped, unknown };
   });
 
@@ -283,7 +283,15 @@ export function resetJob(box: string, state: 'new' | 'invoiced') {
 /** 턴업 발주 번호를 붙이거나(id) 뗀다(취소) */
 export function markB2b(boxes: string[], id?: string) {
   return edit((s) => {
-    for (const b of boxes) if (s.jobs[b]) Object.assign(s.jobs[b], { b2b: id, updated: new Date().toISOString() });
+    for (const b of boxes) if (s.jobs[b]) Object.assign(s.jobs[b], { b2b: id, message: undefined, updated: new Date().toISOString() });
+  });
+}
+
+/** 진행 상황에 이유를 남긴다 (턴업팜 발주 실패 등). 같은 말이면 그대로 */
+export function flagJob(box: string, message: string, check = false) {
+  return edit((s) => {
+    const j = s.jobs[box];
+    if (j && (j.message !== message || (check && j.state !== 'check'))) Object.assign(j, { message, ...(check && { state: 'check' as const }), updated: new Date().toISOString() });
   });
 }
 
@@ -298,8 +306,17 @@ export function hideJob(box: string) {
 /** 시각이 지난 예약을 돌린다. 돈 예약 수를 돌려준다. 다른 작업이 도는 중이면 던지고, 다음 번에 다시 시도된다 */
 export async function runDue() {
   const s = await load();
-  if (!dueSlots(s.settings, s.lastRun).length) return 0;
-  return exclusive('예약 주문 모으기', async () => {
+  const ran = dueSlots(s.settings, s.lastRun).length ? await collectDue() : 0;
+  // 턴업팜 자동 발주·송장 — 잠금 밖에서 (발주·송장 입력이 각자 잠금을 쥔다)
+  if (s.settings.turnupOn) {
+    const { turnupTick } = await import('../b2b/run.ts');
+    await turnupTick(ran > 0).catch((err) => note(`[턴업팜] 실패: ${err instanceof Error ? err.message : String(err)}`));
+  }
+  return ran;
+}
+
+const collectDue = () =>
+  exclusive('예약 주문 모으기', async () => {
     const now = await load();
     const slots = dueSlots(now.settings, now.lastRun);
     for (const slot of slots) {
@@ -314,7 +331,6 @@ export async function runDue() {
     }
     return slots.length;
   });
-}
 
 /** 회원 모드면 회원마다 자기 키·기록으로, 아니면 한 번 */
 export const runAllDue = async () => (membersOn() ? forEachMember(async () => (state().running ? 0 : runDue())) : state().running ? 0 : runDue());

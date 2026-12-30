@@ -1,4 +1,5 @@
 import { withMember } from "@/server/member/request";
+import { submitTurnup } from "@/server/b2b/run";
 import { autoStatus, applyTrackings, hideJob, orderSheet, resetJob, runCollect, saveSettings } from "@/server/autoOrder/run";
 
 export const dynamic = "force-dynamic";
@@ -25,12 +26,17 @@ export const POST = withMember(async (req: Request) => {
         const p = (body.settings ?? {}) as Record<string, unknown>;
         const patch: Record<string, unknown> = {};
         if (typeof p.orderOn === "boolean") patch.orderOn = p.orderOn;
+        if (typeof p.turnupOn === "boolean") patch.turnupOn = p.turnupOn;
         if (Array.isArray(p.orderTimes)) patch.orderTimes = p.orderTimes.filter((t) => typeof t === "string" && TIME.test(t));
         await saveSettings(patch);
         break;
       }
-      case "collect":
-        return Response.json({ result: await runCollect(), ...(await autoStatus()) });
+      case "collect": {
+        const result: Record<string, unknown> = await runCollect();
+        // 턴업팜 자동 발주를 켰으면 모은 주문을 바로 발주
+        if ((await autoStatus()).settings.turnupOn) result.turnup = await submitTurnup().catch((err) => ({ error: err instanceof Error ? err.message : String(err) }));
+        return Response.json({ result, ...(await autoStatus()) });
+      }
       case "sheet": {
         // 받는 분 정보가 든 행 — 화면이 바로 엑셀로 만들고, 서버에는 남기지 않는다
         const box = body.box === undefined ? undefined : [String(body.box)];
