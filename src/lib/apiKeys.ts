@@ -42,10 +42,6 @@ export const KEY_ITEMS: KeyItem[] = [
   { key: "turnup", label: "턴업팜 파트너", use: "쿠팡 주문을 턴업팜에 자동 발주하고 운송장을 받아오는 데 사용돼요", features: { market: false }, url: "https://wingsfarm-b2b.vercel.app", note: "턴업팜 포털에 로그인하는 아이디·비밀번호" },
   { key: "naverCommerce", label: "스마트스토어", use: "스마트스토어 상품 등록에 사용돼요", features: { market: false }, url: "https://apicenter.commerce.naver.com" },
   { key: "supabase", label: "이미지 저장소 (Supabase)", use: "쿠팡·인스타에 넣을 사진을 잠깐 올리는 데 사용돼요", features: { market: false, sns: false }, url: "https://supabase.com/dashboard" },
-  { key: "youtubeUpload", label: "유튜브 업로드", use: "완성 영상을 쇼츠로 올리는 데 사용돼요", features: { sns: false }, url: "https://console.cloud.google.com/apis/credentials", note: "키를 넣은 뒤 숏폼 → 업로드에서 구글 계정 연결" },
-  { key: "instagram", label: "인스타그램", use: "릴스·카드뉴스 올리기에 사용돼요", features: { sns: false }, url: "https://developers.facebook.com/apps", note: "비즈니스·크리에이터 계정 필요" },
-  { key: "threads", label: "쓰레드", use: "쓰레드 글 올리기에 사용돼요", features: { sns: false }, url: "https://developers.facebook.com/apps" },
-  { key: "tiktok", label: "틱톡", use: "완성 영상을 틱톡에 올리는 데 사용돼요", features: { sns: false }, url: "https://developers.tiktok.com/apps", note: "앱 심사 전에는 ‘나만 보기’로만 올라가요" },
 ];
 
 /** 입력 칸 이름과 예시. 없으면 "API 키" */

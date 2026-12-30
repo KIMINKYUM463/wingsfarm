@@ -2,16 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button, CopyButton } from "@/components/ui";
-import { cardBlob, cardDataUrl, drawCard, type CardPhoto } from "@/lib/cardNews";
+import { cardBlob, drawCard, type CardPhoto } from "@/lib/cardNews";
 import { copyRich } from "@/lib/copyRich";
 import { downloadBlob } from "@/lib/file";
 import type { MarketingResult } from "@/lib/marketingAi";
 import { THREADS_MAX, threadsLength } from "@/lib/threadsText";
 import { setSession, useMarketingSession } from "@/store/marketingSession";
-import { AdsPublish } from "./AdsPublish";
-import { CarouselPublish } from "./CarouselPublish";
 import { Hashtags, TipList } from "./studioUi";
-import { ThreadsPublish } from "./ThreadsPublish";
 
 type Of<F extends MarketingResult["format"]> = Extract<MarketingResult, { format: F }>;
 export type ImageStatus = "pending" | "done" | "error";
@@ -115,7 +112,6 @@ function ThreadsStudio({ data }: { data: Of<"threads"> }) {
   };
   return (
     <div className="mx-auto max-w-lg space-y-4">
-      <ThreadsPublish data={data} />
       <div className="rounded-2xl border border-stone-800 bg-[#0a0a0a] p-4 text-white">
         <p className="text-[length:calc(11px*var(--font-scale,1))] text-emerald-400/80">Threads · opener</p>
         <p className="mt-2 text-lg font-bold leading-snug">{data.hook}</p>
@@ -196,9 +192,6 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
   const slide = data.slides[index];
   const photo = cardPhoto(media, slide.number);
   const pending = status[slide.number] === "pending";
-  const { busy, done } = useMarketingSession((s) => s.posting);
-  const locked = busy || done.length > 0;
-  const photos = data.slides.map((s) => cardPhoto(media, s.number));
   const caption = hashtagText(data.caption, data.hashtags);
   const patch = (next: Partial<Of<"carousel">>) => setSession({ result: { ...data, ...next } });
   const edit = (next: Partial<typeof slide>) => patch({ slides: data.slides.map((s, i) => (i === index ? { ...s, ...next } : s)) });
@@ -206,15 +199,6 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
 
   return (
     <div className="space-y-5">
-      <CarouselPublish
-        count={data.slides.length}
-        render={() => Promise.all(data.slides.map((_, i) => cardDataUrl(data, i, photos[i])))}
-        caption={caption}
-        ai={photos.some((p) => p?.ai)}
-        missing={photos.filter((p) => !p).length}
-        waiting={data.slides.some((s) => status[s.number] === "pending")}
-      />
-
       <div className="mx-auto w-full max-w-sm">
         <div className="relative overflow-hidden rounded-lg shadow-xl ring-1 ring-black/10">
           <CardCanvas data={data} index={index} media={media} />
@@ -266,14 +250,14 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
       <div className="space-y-3 rounded-2xl bg-stone-50 p-4">
         <p className="text-sm font-bold text-stone-900">{slide.number}장 글 고치기</p>
         {(slide.kind === "cover" || slide.kind === "tip") && (
-          <textarea aria-label="작은 제목" placeholder="작은 제목" readOnly={locked} value={slide.badge} onChange={(e) => edit({ badge: e.target.value })} className={field} />
+          <textarea aria-label="작은 제목" placeholder="작은 제목" value={slide.badge} onChange={(e) => edit({ badge: e.target.value })} className={field} />
         )}
-        <textarea aria-label="제목" readOnly={locked} value={slide.headline} onChange={(e) => edit({ headline: e.target.value })} className={`${field} font-bold`} />
+        <textarea aria-label="제목" value={slide.headline} onChange={(e) => edit({ headline: e.target.value })} className={`${field} font-bold`} />
         {slide.kind !== "cover" && (
-          <textarea aria-label="내용" readOnly={locked} value={slide.lines.join("\n")} onChange={(e) => edit({ lines: e.target.value.split("\n") })} className={field} />
+          <textarea aria-label="내용" value={slide.lines.join("\n")} onChange={(e) => edit({ lines: e.target.value.split("\n") })} className={field} />
         )}
         {slide.kind === "summary" && (
-          <textarea aria-label="마지막 한마디" readOnly={locked} value={data.closingCta} onChange={(e) => patch({ closingCta: e.target.value })} className={field} />
+          <textarea aria-label="마지막 한마디" value={data.closingCta} onChange={(e) => patch({ closingCta: e.target.value })} className={field} />
         )}
       </div>
 
@@ -282,7 +266,7 @@ function CarouselStudio({ data, media }: { data: Of<"carousel">; media: ContentI
           <p className="text-sm font-bold text-stone-900">올릴 글</p>
           <CopyButton text={caption} />
         </div>
-        <textarea aria-label="올릴 글" readOnly={locked} value={data.caption} onChange={(e) => patch({ caption: e.target.value })} className={`${field} mt-2`} />
+        <textarea aria-label="올릴 글" value={data.caption} onChange={(e) => patch({ caption: e.target.value })} className={`${field} mt-2`} />
         <p className="mt-3 text-sm text-violet-700">{data.hashtags.map((h) => `#${h}`).join(" ")}</p>
       </div>
       <TipList tips={data.tips} />
@@ -517,7 +501,6 @@ function AdsStudio({ data }: { data: Of<"ads"> }) {
   return (
     <div className="space-y-5">
       <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{data.goalNote}</p>
-      <AdsPublish headlines={data.headlines.map((h) => h.text)} descriptions={data.descriptions.map((d) => d.text)} />
       <AdsCopyList label="제목" items={data.headlines} limit={15} />
       <AdsCopyList label="설명" items={data.descriptions} limit={45} />
       <TipList tips={data.tips} />
