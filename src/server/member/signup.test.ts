@@ -79,14 +79,16 @@ test('관리자 비밀번호(ADMIN_HASH)로 관리자가 되면 회사 키·예�
 test('사이트 비밀번호 → 이메일 로그인 순서로만 들어온다', async () => {
   const { proxy } = await import('../../proxy');
   const { NextRequest } = await import('next/server');
-  const { AUTH_COOKIE, sessionToken } = await import('@/lib/server/appAuth');
+  const { AUTH_COOKIE, GATE_COOKIE, gateToken, sessionToken } = await import('@/lib/server/appAuth');
   const session = await import('./session');
-  const gate = `${AUTH_COOKIE}=${sessionToken('site password')}`;
+  const gate = `${GATE_COOKIE}=${gateToken('site password')}`;
+  const oldAuth = `${AUTH_COOKIE}=${sessionToken('site password')}`;
   const member = `${session.MEMBER_COOKIE}=${session.createSession('c'.repeat(32), 'd'.repeat(16))}`;
   const go = async (cookie?: string) => proxy(new NextRequest('https://wingsfarm.test/orders', { headers: cookie ? { cookie } : {} }));
   const where = (r: Response) => r.headers.get('location') ?? (r.headers.get('x-middleware-next') ? 'next' : String(r.status));
   assert.match(where(await go()), /\/login\?next=%2Forders$/, '아무것도 없으면 로그인 화면(비밀번호)');
   assert.match(where(await go(gate)), /\/login/, '비밀번호만 넣었으면 이메일 로그인 화면');
   assert.match(where(await go(member)), /\/login/, '사이트 비밀번호 없이 회원 쿠키만으로는 못 들어온다');
+  assert.match(where(await go(`${oldAuth}; ${member}`)), /\/login/, '예전 방식 쿠키(wf-auth)로는 비밀번호를 건너뛰지 못한다');
   assert.equal(where(await go(`${gate}; ${member}`)), 'next');
 });

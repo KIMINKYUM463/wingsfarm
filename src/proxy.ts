@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { autoSignup, env, membersOn } from "@/server/member/context";
 import { asAccount, openSession } from "@/server/member/accounts";
 import { appSecret, MEMBER_COOKIE, readSession } from "@/server/member/session";
-import { AUTH_COOKIE, appPassword, isValidSession, needsPassword } from "@/lib/server/appAuth";
+import { AUTH_COOKIE, GATE_COOKIE, appPassword, isValidGate, isValidSession, needsPassword } from "@/lib/server/appAuth";
 
 /** 로그인 화면이 쓰는 주소는 로그인 없이 열린다 */
 const PUBLIC_PATHS = new Set(["/login", "/api/login", "/api/account", "/assistant-robot.webp", "/api/auto-order/cron"]); // cron은 CRON_SECRET으로 따로 확인
@@ -27,7 +27,7 @@ export function proxy(request: NextRequest) {
     return route(request);
   }
   // 기본 가입 방식: 사이트 비밀번호 문을 먼저 지나야 한다 (그다음 이메일 로그인)
-  const gate = !autoSignup() || isValidSession(request.cookies.get(AUTH_COOKIE)?.value, password);
+  const gate = !autoSignup() || isValidGate(request.cookies.get(GATE_COOKIE)?.value, password);
   // 여기서는 서명만 보고, 비밀번호 변경·탈퇴로 끊긴 로그인은 각 API가 다시 확인한다
   if (gate && (members ? readSession(request.cookies.get(MEMBER_COOKIE)?.value) : isValidSession(request.cookies.get(AUTH_COOKIE)?.value, password))) return route(request);
 

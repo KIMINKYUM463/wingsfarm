@@ -3,7 +3,7 @@ import { whichPassword } from "@/server/member/accounts";
 import { enterPlace } from "@/server/member/request";
 import { clientIp, tooMany } from "@/lib/server/rateLimit";
 import { cookies } from "next/headers";
-import { AUTH_COOKIE, AUTH_MAX_AGE, appPassword, isValidPassword, sessionToken } from "@/lib/server/appAuth";
+import { AUTH_COOKIE, AUTH_MAX_AGE, GATE_COOKIE, appPassword, gateToken, isValidPassword, sessionToken } from "@/lib/server/appAuth";
 
 /** 틀렸을 때 바로 답하지 않아 비밀번호를 빠르게 대입해 보는 것을 늦춘다 */
 const FAIL_DELAY_MS = 800;
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       await new Promise((r) => setTimeout(r, FAIL_DELAY_MS));
       return Response.json({ error: "비밀번호가 맞지 않아요." }, { status: 401 });
     }
-    (await cookies()).set(AUTH_COOKIE, sessionToken(appPassword()), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: AUTH_MAX_AGE });
+    (await cookies()).set(GATE_COOKIE, gateToken(appPassword()), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: AUTH_MAX_AGE });
     return Response.json({ ok: true });
   }
   if (membersOn()) return Response.json({ error: "이메일로 로그인해 주세요." }, { status: 400 });

@@ -3,7 +3,7 @@ import { AccountError, adoptPlaceKeys, checkLogin, deleteAccount, isAdminAccount
 import { autoSignup, membersOn, passwordLogin, signupCode } from "@/server/member/context";
 import { PLACE_COOKIE, readPlace } from "@/server/member/session";
 import { cookies } from "next/headers";
-import { AUTH_COOKIE, appPassword, isValidSession } from "@/lib/server/appAuth";
+import { GATE_COOKIE, appPassword, isValidGate } from "@/lib/server/appAuth";
 import { clearSession, currentAccount, startSession } from "@/server/member/request";
 
 const fail = (error: string, status = 400) => Response.json({ error }, { status });
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const password = text("password");
   const slow = () => fail("시도가 너무 많아요. 10분 뒤 다시 해 주세요.", 429);
   // 기본 가입 방식: 사이트 비밀번호를 먼저 넣은 브라우저만 가입·로그인할 수 있다
-  if (autoSignup() && body.action !== "logout" && !isValidSession((await cookies()).get(AUTH_COOKIE)?.value, appPassword())) return fail("사이트 비밀번호를 먼저 넣어 주세요.", 401);
+  if (autoSignup() && body.action !== "logout" && !isValidGate((await cookies()).get(GATE_COOKIE)?.value, appPassword())) return fail("사이트 비밀번호를 먼저 넣어 주세요.", 401);
 
   try {
     switch (body.action) {
@@ -51,6 +51,8 @@ export async function POST(req: Request) {
       }
       case "logout":
         await clearSession();
+        // 다음에 들어올 때 사이트 비밀번호부터 다시 묻는다
+        if (autoSignup()) (await cookies()).delete(GATE_COOKIE);
         break;
       case "password":
       case "delete": {

@@ -28,3 +28,8 @@ export const isCronRequest = (header: string | null, secret = process.env.CRON_S
 export const needsPassword = (pathname: string, onVercel = Boolean(process.env.VERCEL)) => onVercel && /^\/api\/(auto-order|coupang|market)(\/|$)/.test(pathname);
 
 export const isValidSession = (token: string | undefined, password: string) => Boolean(password && token) && sameText(token!, sessionToken(password));
+
+/** 이메일 가입 방식의 사이트 비밀번호 문. 예전 방식의 wf-auth 쿠키로는 열리지 않게 이름·서명을 따로 쓴다. 로그아웃하면 지운다 */
+export const GATE_COOKIE = "wf-gate";
+export const gateToken = (password: string) => createHmac("sha256", password).update("wingsfarm-gate-v1").digest("hex");
+export const isValidGate = (token: string | undefined, password: string) => Boolean(password && token) && sameText(token!, gateToken(password));
