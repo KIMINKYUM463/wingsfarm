@@ -106,8 +106,8 @@ const SETUP_GUIDE: Record<KeywordReport["notices"][number]["service"], { title: 
   },
   datalab: {
     title: "네이버 데이터랩 연결",
-    steps: ["네이버 개발자센터 > 내 애플리케이션 > API 설정", "사용 API에 '데이터랩(쇼핑인사이트)' 추가"],
-    link: "https://developers.naver.com/apps/#/list",
+    steps: ["네이버클라우드 콘솔 > NAVER API HUB > Application", "Data Lab > 쇼핑 인사이트를 넣고 인증 정보의 Client ID·Secret 복사"],
+    link: "https://console.ncloud.com/naver-api-hub",
   },
 };
 

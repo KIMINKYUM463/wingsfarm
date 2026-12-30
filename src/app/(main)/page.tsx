@@ -468,10 +468,10 @@ function ConnectNaverNotice() {
       </p>
       <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-stone-600">
         <li>
-          <a href="https://developers.naver.com/apps/#/register" target="_blank" rel="noreferrer" className="text-emerald-700 underline">
-            네이버 개발자센터
+          <a href="https://console.ncloud.com/naver-api-hub" target="_blank" rel="noreferrer" className="text-emerald-700 underline">
+            네이버클라우드 NAVER API HUB
           </a>
-          에서 애플리케이션 등록 → 사용 API에 <b>데이터랩(쇼핑인사이트)</b> 선택
+          에서 이용 신청 → Application 등록 → <b>Data Lab &gt; 쇼핑 인사이트</b> 선택 → 인증 정보의 Client ID·Secret
         </li>
         <li>
           <Link href="/keys" className="text-emerald-700 underline">내 API 키</Link>에 Client ID와 Client Secret을 넣고 저장
