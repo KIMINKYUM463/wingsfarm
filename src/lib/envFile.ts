@@ -29,8 +29,12 @@ export const EDITABLE_ENV_KEYS = new Set<string>(Object.values(ENV_GROUPS).flat(
 export const SERVER_ONLY_GROUPS = new Set<string>(["supabase", "passwordLock"]);
 export const MEMBER_ENV_KEYS = new Set<string>(Object.entries(ENV_GROUPS).filter(([g]) => !SERVER_ONLY_GROUPS.has(g)).flatMap(([, keys]) => keys));
 
-/** 무료 공개 자료이고 모두가 같은 결과를 봐서(저장해 둔 것을 같이 씀) 사용자가 늘어도 한도에 안 걸리는 서비스 — 서버(회사) 키를 같이 쓴다 */
-export const SHARED_GROUPS = ["kamis", "farmMap"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
+/**
+ * 서버(회사) 키를 같이 쓰는 서비스. 회원이 자기 키를 다 넣었으면 그것을 먼저 쓴다.
+ * kamis·farmMap: 무료 공개 자료라 한도 걱정이 없다.
+ * naverDatalab: ponytail: API HUB 월 한도(5만 건)를 모두가 나눠 쓴다. 모자라면 여기서 빼서 각자 키로 돌린다.
+ */
+export const SHARED_GROUPS = ["kamis", "farmMap", "naverDatalab"] as const satisfies readonly (keyof typeof ENV_GROUPS)[];
 
 /** Supabase 공개용 키(publishable·anon)인지 — 저장소를 만들 권한이 없어 비밀 키 자리에 넣으면 안 된다 */
 export function isPublicSupabaseKey(key: string): boolean {

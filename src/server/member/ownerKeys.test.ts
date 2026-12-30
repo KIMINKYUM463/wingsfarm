@@ -47,8 +47,9 @@ test('공용 키 값은 회원에게 보이지 않고, 회사 광고 계정도 �
   runAsMember('nokeys', {}, () => {
     for (const k of ALL) assert.equal(ownEnv(k), undefined, k);
     assert.equal(searchAdCredentials(), null);
-    assert.equal(openApiCredentials(), null);
+    assert.deepEqual(openApiCredentials(), { id: 'company-key', secret: 'company-key' }, '데이터랩은 공용 키');
   });
+  runAsMember('ownlab', { NAVER_CLIENT_ID: 'i', NAVER_CLIENT_SECRET: 's' }, () => assert.deepEqual(openApiCredentials(), { id: 'i', secret: 's' }, '자기 데이터랩 키가 먼저'));
 });
 
 test('자기 키를 다 넣으면 자기 것, 일부만 넣으면 회사 키와 섞지 않는다', () => {
