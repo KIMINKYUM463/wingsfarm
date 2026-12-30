@@ -46,7 +46,7 @@ export function AdminDoor() {
   if (!me || me.passwordLogin) return null; // 비밀번호로 나누는 방식에서는 로그인 화면이 관리자를 가른다
   return (
     <>
-      <div aria-hidden="true" onClick={tap} className="absolute inset-y-0 right-0 z-10 w-1/3 min-w-40 select-none" style={{ WebkitTapHighlightColor: "transparent" }} />
+      <div aria-hidden="true" onPointerDown={tap} onContextMenu={(e) => e.preventDefault()} className="absolute inset-y-0 right-0 z-10 w-1/3 min-w-40 select-none" style={{ WebkitTapHighlightColor: "transparent" }} />
       <Modal open={open} title="비밀번호" onClose={() => setOpen(false)}>
         <form onSubmit={submit} className="space-y-4">
           <Field label="비밀번호">
