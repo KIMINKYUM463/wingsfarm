@@ -11,6 +11,7 @@ import { OPENAI_MODEL } from '@/lib/server/openai';
 import { isValidGeminiKey } from './lever/gemini';
 import { supabaseConfig } from './lever/supabaseStorage';
 import { coupangCheck } from './market/coupang';
+import { turnupStatus } from './b2b/run';
 import { accessToken as naverCommerceToken } from './market/naver';
 import { instagramMe } from './social/instagram';
 import { load } from './social/publish';
@@ -91,6 +92,10 @@ const CHECKS: Partial<Record<Group, () => Promise<string>>> = {
     return 'Pixabay 정상';
   },
   coupangWing: coupangCheck,
+  turnup: async () => {
+    const s = await turnupStatus();
+    return s.configured ? `연결 정상 · ${s.user} · 예치금 ${s.deposit.toLocaleString('ko-KR')}원` : '아이디·비밀번호를 넣어 주세요';
+  },
   coupangProduct: async () => '윙 로그인 아이디 입력됨 (맞는지는 등록할 때 확인돼요)',
   naverCommerce: async () => {
     await naverCommerceToken(true);

@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Card, Notice, PageHeader, Tabs } from "@/components/ui";
 import { AutoOrderPanel } from "@/components/orders/AutoOrderPanel";
-import { TurnupAdmin } from "@/components/orders/TurnupAdmin";
-import { b2bCall } from "@/components/orders/TurnupOrder";
 import { CoupangOrderLoader } from "@/components/orders/CoupangOrderLoader";
 import { InvoiceMatcher } from "@/components/orders/InvoiceMatcher";
 import { OrderBuilder, type OrderSource } from "@/components/orders/OrderBuilder";
@@ -18,8 +16,7 @@ const TABS = [
   { id: "auto", label: "⚡ 자동 발주·송장" },
   { id: "manual", label: "🧾 개별 작업" },
 ] as const;
-const ADMIN_TAB = { id: "turnup", label: "🏢 턴업 발주 관리" } as const;
-type Tab = (typeof TABS)[number]["id"] | typeof ADMIN_TAB.id;
+type Tab = (typeof TABS)[number]["id"];
 
 const LOAD_TABS = [
   { id: "coupang", label: "쿠팡에서 가져오기" },
@@ -38,12 +35,6 @@ export default function OrdersPage() {
   const [tab, setTab] = useState<Tab>("auto");
   const [loadTab, setLoadTab] = useState<LoadTab>("coupang");
   const [source, setSource] = useState<OrderSource | null>(null);
-  const [operator, setOperator] = useState(false);
-  useEffect(() => {
-    b2bCall()
-      .then((j) => setOperator(!!j.operator))
-      .catch(() => {});
-  }, []);
 
   const orders = source ? toOrders(source.body, source.mapping).map((o) => ({ ...o, sku: matchSku(o, skus) })) : [];
 
@@ -71,9 +62,9 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="발주 자동화"
-        description="쿠팡 주문을 모아 턴업에 발주하면, 송장은 턴업이 쿠팡에 넣어 줘요."
+        description="쿠팡 주문을 모아 턴업팜에 발주하고, 송장은 쿠팡에 자동으로 넣어요."
       />
-      <Tabs tabs={operator ? [...TABS, ADMIN_TAB] : TABS} value={tab} onChange={setTab} className="mb-5" />
+      <Tabs tabs={TABS} value={tab} onChange={setTab} className="mb-5" />
 
       {source && tab === "manual" && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-100 px-4 py-2 text-sm text-stone-600">
@@ -89,7 +80,6 @@ export default function OrdersPage() {
       <div hidden={tab !== "auto"}>
         <AutoOrderPanel />
       </div>
-      {tab === ADMIN_TAB.id && <TurnupAdmin />}
       <div hidden={tab !== "manual"} className="grid items-start gap-5 lg:grid-cols-2">
         <section className="min-w-0">
           <h2 className="mb-3 text-lg font-bold text-stone-800">📦 발주서 만들기</h2>

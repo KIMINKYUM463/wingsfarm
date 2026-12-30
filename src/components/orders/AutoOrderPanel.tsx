@@ -50,7 +50,7 @@ export function AutoOrderPanel() {
     setMsg(null);
     try {
       const res = await fetch("/api/auto-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const json = (await res.json()) as Status & { error?: string; result?: Record<string, number> };
+      const json = (await res.json()) as Status & { error?: string; result?: { added: number; turnup?: { count?: number; unlinked?: number; failed?: number; error?: string } } };
       if (json.settings) setS(json);
       if (json.error) setMsg({ tone: "loss", text: json.error });
       return json;
@@ -78,7 +78,9 @@ export function AutoOrderPanel() {
 
   const collectNow = async () => {
     const j = await post({ action: "collect" }, "주문 모으기");
-    if (j?.result) setMsg({ tone: "good", text: `새 주문 ${j.result.added}건을 모았어요.${j.counts.unsent ? " 아래 2단계에서 턴업에 발주해 주세요." : ""}` });
+    const t = j?.result?.turnup;
+    const turnup = t ? (t.error ? ` 턴업팜 발주 실패: ${t.error}` : ` 턴업팜에 ${t.count ?? 0}건 발주했어요.${t.unlinked ? ` 상품을 못 고른 ${t.unlinked}건은 2단계에서 골라 주세요.` : ""}${t.failed ? ` 실패 ${t.failed}건` : ""}`) : "";
+    if (j?.result) setMsg({ tone: t?.error || t?.failed ? "loss" : "good", text: `새 주문 ${j.result.added}건을 모았어요.${turnup || (j.counts.unsent ? " 아래 2단계에서 턴업팜에 발주해 주세요." : "")}` });
   };
 
   if (!s) return msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : <Card>불러오는 중…</Card>;
@@ -91,7 +93,7 @@ export function AutoOrderPanel() {
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 
       <Card title="하루 흐름">
-        <p className="mb-4 text-sm text-stone-600">주문은 윙스팜이 모으고, 발주는 턴업에 넣어요.<br />노란 단계(발주·입금)만 직접 하면, 출고와 송장은 턴업이 해요.</p>
+        <p className="mb-4 text-sm text-stone-600">주문은 윙스팜이 모으고, 발주는 턴업에 넣어요.</p>
         <ol className="max-w-3xl">
           <Step n={1} who="auto" title="쿠팡 주문 모으기">
             <p className="mb-3 text-sm text-stone-600">결제완료 주문을 모아 쿠팡에서 상품준비중으로 바꿔요. 고객 단순 취소를 막아 줘요. 두 가지 방법 중 편한 걸 쓰세요.</p>
@@ -123,12 +125,16 @@ export function AutoOrderPanel() {
             </div>
           </Step>
 
-          <Step n={2} who="me" title="턴업에 발주하고 입금">
-            <TurnupOrder jobs={s.jobs.filter(needsSheet)} reload={load} disabled={!!busy || !s.coupang} />
+          <Step n={2} who={s.settings.turnupOn ? "auto" : "me"} title="턴업팜에 발주">
+            <TurnupOrder jobs={s.jobs.filter(needsSheet)} reload={load} disabled={!!busy || !s.coupang} auto={!!s.settings.turnupOn} setAuto={(v) => set(v ? { turnupOn: true, orderOn: true } : { turnupOn: false })} />
           </Step>
 
-          <Step n={3} who="auto" title="턴업이 출고하고 송장 입력" badge="자동" last>
-            <p className="text-sm text-stone-600">입금이 확인되면 턴업이 발주하고, 운송장이 나오면 <b>내 쿠팡 윙에 송장을 자동으로 넣어 줘요.</b></p>
+          <Step n={3} who="me" title="턴업팜에서 입금·결제">
+            <p className="text-sm text-stone-600">턴업팜 <b>예치금·결제</b>에서 예치금을 충전(입금)하고 발주를 결제하면 턴업이 출고해요.</p>
+          </Step>
+
+          <Step n={4} who="auto" title="쿠팡 송장 자동 입력" last>
+            <p className="text-sm text-stone-600">턴업팜 발주에 운송장이 붙으면 <b>내 쿠팡 윙에 송장을 자동으로 넣어요.</b> (자동 발주를 켰을 때 20분마다)</p>
           </Step>
         </ol>
         <p className="mt-1 text-xs text-stone-500">{s.setup ? "예약은 정한 시각이 지나고 10분 안에 돌아요." : "예약은 윙스팜 서버가 켜져 있을 때 돌아요. 꺼져 있던 동안의 예약은 켜지면 바로 한 번 돌아요."}</p>
