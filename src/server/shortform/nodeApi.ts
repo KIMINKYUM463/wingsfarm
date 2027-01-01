@@ -3,6 +3,7 @@
  * 렌더는 사진만 모드(OpenAI TTS + ffmpeg-static). AI 장면·Remotion은 이후 확장.
  */
 import { dataDir, env, membersOn } from '@/server/member/context';
+import { readJson, writeJson } from '@/server/lever/store';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chatEdit, cloneDraft, draftFields, hookVariants, lintTexts, postPack, suggestTraits } from '@/server/shortform/copywriter';
@@ -139,8 +140,16 @@ function attachTemplateSamples(
 
 /** 내가 추가한 참고 영상 목록 (회원별) */
 const userRefsFile = () => (membersOn() ? path.join(dataDir(), 'user_refs.json') : path.join(studioRoot(), 'data', 'user_refs.json'));
+const USER_REFS_STORE = 'shortform/user_refs.json';
+const readUserRefs = () =>
+  process.env.VERCEL ? readJson<Array<Record<string, unknown>>>(USER_REFS_STORE, []) : Promise.resolve(readJsonFile<Array<Record<string, unknown>>>(userRefsFile(), []));
+async function saveUserRefs(list: Array<Record<string, unknown>>) {
+  if (process.env.VERCEL) return writeJson(USER_REFS_STORE, list);
+  mkdirSync(path.dirname(userRefsFile()), { recursive: true });
+  writeFileSync(userRefsFile(), JSON.stringify(list, null, 1), 'utf8');
+}
 
-function loadReferences() {
+async function loadReferences() {
   const raw = readJsonFile<{
     collected?: string;
     hooks?: Record<string, { label?: string; formula?: string }>;
@@ -165,8 +174,7 @@ function loadReferences() {
   });
 
   for (const rel of ['user_refs.json', 'refs_auto.json'] as const) {
-    const filePath = rel === 'user_refs.json' ? userRefsFile() : path.join(studioRoot(), 'data', rel);
-    const extra = readJsonFile<Array<Record<string, unknown>>>(filePath, []);
+    const extra = rel === 'user_refs.json' ? await readUserRefs() : readJsonFile<Array<Record<string, unknown>>>(path.join(studioRoot(), 'data', rel), []);
     const seen = new Set(items.map((r) => String(r.id ?? '')));
     for (const r of extra) {
       const id = String(r.id ?? '');
@@ -175,7 +183,8 @@ function loadReferences() {
       items.push({
         ...r,
         source: rel === 'user_refs.json' ? 'user' : 'auto',
-        analyzed: existsSync(path.join(analysisDir, `${id}.json`)),
+        // 내가 추가한 영상은 분석한 뒤에만 목록에 들어간다
+        analyzed: rel === 'user_refs.json' || existsSync(path.join(analysisDir, `${id}.json`)),
       });
     }
   }
@@ -183,10 +192,23 @@ function loadReferences() {
   return { collected: String(raw.collected ?? ''), hooks, items };
 }
 
-function loadAnalysis(id: string) {
+/** 함께 들어 있는 분석(레퍼런스) → 없으면 사용자가 분석한 것(저장소) */
+async function loadAnalysis(id: string) {
+  if (!/^[\w-]{1,80}$/.test(id)) return null;
   const filePath = path.join(studioRoot(), 'data', 'analysis', `${id}.json`);
-  if (!existsSync(filePath)) return null;
-  return readJsonFile<Record<string, unknown>>(filePath, {});
+  if (existsSync(filePath)) return readJsonFile<Record<string, unknown>>(filePath, {});
+  return readJson<Record<string, unknown> | null>(`${ANALYSIS_STORE}/${id}.json`, null);
+}
+
+/** 배포 서버는 폴더가 읽기 전용이라 저장소에, 내 PC 에서는 예전처럼 studio/data/analysis 에 */
+const ANALYSIS_STORE = 'shortform/analysis';
+async function saveAnalysis(id: string, analysis: Record<string, unknown>) {
+  const body = { ...analysis };
+  delete body.frames;
+  if (process.env.VERCEL) return writeJson(`${ANALYSIS_STORE}/${id}.json`, body);
+  const analysisDir = path.join(studioRoot(), 'data', 'analysis');
+  mkdirSync(analysisDir, { recursive: true });
+  writeFileSync(path.join(analysisDir, `${id}.json`), JSON.stringify(body, null, 1), 'utf8');
 }
 
 /** 로컬 shortform/products 도 있으면 합친다(개발 편의). 배포는 웹 저장소만. */
@@ -248,7 +270,7 @@ export async function handleShortformNode(
         return { ok: true, result: { pong: true, engine: 'web' } };
 
       case 'bootstrap': {
-        const refs = loadReferences();
+        const refs = await loadReferences();
         const products = await attachAssetsToProducts(await mergedProducts());
         return {
           ok: true,
@@ -407,7 +429,7 @@ export async function handleShortformNode(
       }
 
       case 'analysis': {
-        const analysis = loadAnalysis(String(params.id ?? ''));
+        const analysis = await loadAnalysis(String(params.id ?? ''));
         if (!analysis) return { ok: false, error: '아직 분석하지 않은 영상이에요', status: 404 };
         return { ok: true, result: analysis };
       }
@@ -421,7 +443,7 @@ export async function handleShortformNode(
           (await readWebProduct(String(params.product ?? ''))) ||
           loadDiskProducts().find((p) => p && p.folder === params.product);
         if (!product) return { ok: false, error: '상품을 먼저 저장해 주세요', status: 400 };
-        const refs = loadReferences();
+        const refs = await loadReferences();
         const ref = refs.items.find((r) => r.id === params.ref) ?? null;
         const { fields, via } = await draftFields(tplId, tpl, product as Record<string, unknown>, ref, refs.hooks);
         return { ok: true, result: { fields, via } };
@@ -431,7 +453,7 @@ export async function handleShortformNode(
         const product = await readWebProduct(String(params.product ?? ''));
         if (!product) return { ok: false, error: '상품을 먼저 저장해 주세요', status: 400 };
         const rid = String(params.ref ?? '');
-        let analysis = loadAnalysis(rid);
+        let analysis = await loadAnalysis(rid);
         if (!analysis) {
           return {
             ok: false,
@@ -444,13 +466,7 @@ export async function handleShortformNode(
           try {
             const captured = await captureScenes(rid);
             analysis = mergeCaptureIntoAnalysis(analysis, captured);
-            const analysisDir = path.join(studioRoot(), 'data', 'analysis');
-            mkdirSync(analysisDir, { recursive: true });
-            writeFileSync(
-              path.join(analysisDir, `${rid}.json`),
-              JSON.stringify(analysis, null, 1),
-              'utf8',
-            );
+            await saveAnalysis(rid, analysis);
           } catch (e) {
             console.warn('[shortform] capture on clone_draft', e);
           }
@@ -555,7 +571,7 @@ export async function handleShortformNode(
         if (!/^[\w-]{11}$/.test(vid)) {
           return { ok: false, error: '유튜브 쇼츠 주소나 영상 id를 넣어 주세요', status: 400 };
         }
-        let analysis = loadAnalysis(vid);
+        let analysis = await loadAnalysis(vid);
         const force = Boolean(params.force);
         let captured = force ? null : loadCapturedScenes(vid);
         try {
@@ -593,11 +609,7 @@ export async function handleShortformNode(
             },
             captured,
           );
-          const analysisDir = path.join(studioRoot(), 'data', 'analysis');
-          mkdirSync(analysisDir, { recursive: true });
-          const body = { ...analysis };
-          delete body.frames;
-          writeFileSync(path.join(analysisDir, `${vid}.json`), JSON.stringify(body, null, 1), 'utf8');
+          await saveAnalysis(vid, analysis);
           analysis.frames = captured.map((s) => `${s.t0.toFixed(1)}–${s.t1.toFixed(1)}s`);
         }
         if (!analysis) {
@@ -605,10 +617,9 @@ export async function handleShortformNode(
         }
         // references 에 없으면 user_refs 에 추가
         try {
-          const refs = loadReferences();
+          const refs = await loadReferences();
           if (!refs.items.some((r) => String(r.id) === vid)) {
-            const userPath = userRefsFile();
-            const list = readJsonFile<Array<Record<string, unknown>>>(userPath, []);
+            const list = await readUserRefs();
             if (!list.some((r) => String(r.id) === vid)) {
               list.push({
                 id: vid,
@@ -620,8 +631,7 @@ export async function handleShortformNode(
                 category: String(analysis.category || ''),
                 source: 'user',
               });
-              mkdirSync(path.dirname(userPath), { recursive: true });
-              writeFileSync(userPath, JSON.stringify(list, null, 1), 'utf8');
+              await saveUserRefs(list);
             }
           }
         } catch {

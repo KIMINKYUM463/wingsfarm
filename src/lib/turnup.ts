@@ -5,6 +5,9 @@
 import { itemName, liveQty } from "./autoOrder.ts";
 import type { WingOrderSheet } from "./coupangWing.ts";
 
+/** 턴업팜(윙스팜 B2B) 파트너 포털 주소 */
+export const TURNUP_URL = (process.env.TURNUP_URL || "https://wingsfarm-b2b.vercel.app").replace(/\/$/, "");
+
 /** 포털 /api/state 의 상품 옵션 (필요한 것만) */
 /** 포털 옵션 번호는 숫자로 온다 — 비교는 늘 String()으로 */
 export type TurnupOption = { id: number | string; productName: string; name: string; price: number; soldOut?: boolean };

@@ -193,6 +193,8 @@ export const useAssetUpload = (options?: UseAssetUploadOptions) => {
     inputRef,
     openFilePicker,
     handleFileChange,
+    /** 파일을 바로 올린다 (끌어다 놓기 등 input 없이) */
+    uploadAssets,
     isPending,
     /** waitForCallback 옵션 사용 시 콜백 처리 완료를 알리는 함수 */
     markComplete,

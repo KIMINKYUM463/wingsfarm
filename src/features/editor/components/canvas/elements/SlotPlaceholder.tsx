@@ -33,7 +33,7 @@ const SlotPlaceholder = React.memo<SlotPlaceholderProps>(({ x, y, width, height,
           {showGuide && (
             <>
               <Text x={x} y={iconY + size + 14} width={width} align="center" text="사진을 넣어 주세요" fontSize={18} fontStyle="bold" fill="#6B7280" />
-              <Text x={x} y={iconY + size + 40} width={width} align="center" text="클릭해서 내 사진 넣기 · ✦ AI로 만들기" fontSize={14} fill={GUIDE_COLOR} />
+              <Text x={x} y={iconY + size + 40} width={width} align="center" text="클릭하거나 끌어다 놓기 · ✦ AI로 만들기" fontSize={14} fill={GUIDE_COLOR} />
             </>
           )}
         </Group>

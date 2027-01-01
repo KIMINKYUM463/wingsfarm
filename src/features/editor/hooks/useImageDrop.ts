@@ -18,6 +18,7 @@ import { useElementStore } from '@/features/editor/store/useElementStore';
 import { useCanvasDataStore } from '@/features/editor/store/useCanvasDataStore';
 import { useImageDropTargetStore } from '@/features/editor/store/useImageDropTargetStore';
 import { isImageElement } from '@/features/editor/lib/element-finder';
+import { useAssetUpload } from '@/features/editor/hooks/useAssetUpload';
 
 /** dragOver 이벤트 throttle 간격 (60fps) */
 const DRAG_OVER_THROTTLE_MS = 16;
@@ -58,6 +59,9 @@ export function useImageDrop({
   const setAssetUrl = useCanvasDataStore((state) => state.setAssetUrl);
   const updateElement = useCanvasDataStore((state) => state.updateElement);
   const { setDropTarget, clearDropTarget } = useImageDropTargetStore();
+
+  // 내 컴퓨터에서 끌어온 사진 파일은 '클릭해서 내 사진 넣기'와 같은 업로드를 거친다
+  const { uploadAssets, isPending: uploading } = useAssetUpload({ single: true });
 
   const lastDragOverTime = useRef(0);
 
@@ -110,6 +114,26 @@ export function useImageDrop({
     (e: React.DragEvent) => {
       e.preventDefault();
       clearDropTarget();
+
+      const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/'));
+      if (file) {
+        if (uploading) return;
+        const targetImageId = findImageElementAtPoint(e.clientX, e.clientY);
+        const containerRect = e.currentTarget.getBoundingClientRect();
+        const x = (e.clientX - containerRect.left - layerOffsetX) / scale;
+        const y = (e.clientY - containerRect.top - layerOffsetY) / scale;
+        if (!targetImageId && (x < 0 || x > frameWidth || y < 0 || y > frameHeight)) return;
+        uploadAssets([file], {
+          onSuccess: ([asset]) => {
+            if (!asset) return;
+            if (targetImageId) {
+              setAssetUrl(asset.assetId, asset.signedUrl);
+              updateElement(targetImageId, { assetId: asset.assetId });
+            } else addImageToFrame(frameId, asset.assetId, asset.signedUrl, { x, y });
+          },
+        });
+        return;
+      }
 
       const jsonData = e.dataTransfer.getData('application/json');
       if (!jsonData) return;
@@ -165,6 +189,8 @@ export function useImageDrop({
       setAssetUrl,
       updateElement,
       clearDropTarget,
+      uploadAssets,
+      uploading,
     ],
   );
 

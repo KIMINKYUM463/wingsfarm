@@ -7,6 +7,8 @@ import 'server-only';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { readBinary, writeData } from '@/server/lever/store';
 
 export type CapturedScene = {
   index: number;
@@ -45,16 +47,63 @@ export function keyframeAbsPath(keyframe: string): string | null {
   return existsSync(abs) ? abs : null;
 }
 
-/** scene_capture.py 실행. 이미 캐시가 있으면 그걸 읽는다. */
+/** 배포 서버(Vercel)에는 파이썬 도구·yt-dlp 가 없고 폴더도 읽기 전용이라, 장면 사진은 저장소에 둔다 */
+export const FRAMES_STORE = 'shortform/frames';
+export const readStoredFrame = (rel: string) => readBinary(`${FRAMES_STORE}/${rel}`);
+
+const THUMBS = ['frame0', 'maxres1', 'maxres2', 'maxres3', 'oar2'];
+
+/**
+ * 영상을 받지 못할 때: 유튜브가 공개하는 장면 사진(최대 5장)으로 구간을 균등하게 나눈다.
+ * scene_capture.py build_from_youtube_thumbs 와 같은 결과를 Node 로 만든다.
+ */
+export async function captureFromThumbs(vid: string, length = 0): Promise<CapturedScene[]> {
+  if (!/^[\w-]{11}$/.test(vid)) throw new Error('유튜브 영상 id가 아니에요');
+  const tiles: Buffer[] = [];
+  for (const name of THUMBS) {
+    try {
+      const res = await fetch(`https://i.ytimg.com/vi/${vid}/${name}.jpg`, { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) continue;
+      const img = await loadImage(Buffer.from(await res.arrayBuffer()));
+      // 가로 사진이면 가운데를 세로(9:16)로 자른다
+      const w = img.width > img.height ? Math.round((img.height * 9) / 16) : img.width;
+      const canvas = createCanvas(540, 960);
+      canvas.getContext('2d').drawImage(img, (img.width - w) / 2, 0, w, img.height, 0, 0, 540, 960);
+      tiles.push(canvas.toBuffer('image/jpeg', 88));
+    } catch {
+      /* 그 장면은 건너뛴다 */
+    }
+  }
+  if (tiles.length < 2) throw new Error('이 영상의 장면 사진을 가져오지 못했어요. 공개된 쇼츠 주소인지 확인해 주세요.');
+  const each = Math.round(((length > 0 ? length : Math.max(8, tiles.length * 2.5)) / tiles.length) * 100) / 100;
+  const scenes = await Promise.all(
+    tiles.map(async (jpg, i) => {
+      const file = `${vid}/scene_${String(i).padStart(2, '0')}.jpg`;
+      await writeData(`${FRAMES_STORE}/${file}`, jpg);
+      const t0 = Math.round(i * each * 100) / 100;
+      return { index: i, t0, t1: Math.round((t0 + each) * 100) / 100, seconds: each, file, keyframe: file };
+    }),
+  );
+  return scenes;
+}
+
+/** scene_capture.py 실행. 이미 캐시가 있으면 그걸 읽는다. 배포 서버에서는 장면 사진으로 바로 만든다. */
 export function captureScenes(vid: string, force = false): Promise<CapturedScene[]> {
+  if (process.env.VERCEL) return captureFromThumbs(vid);
   const cached = force ? null : loadCapturedScenes(vid);
   if (cached?.length) return Promise.resolve(cached);
 
   const script = path.join(studioRoot(), 'scene_capture.py');
-  if (!existsSync(script)) {
-    return Promise.reject(new Error('scene_capture.py 를 찾지 못했어요'));
-  }
+  if (!existsSync(script)) return captureFromThumbs(vid);
 
+  // 파이썬이 없거나 도구(Pillow 등)가 빠져 실패해도 장면 사진으로 이어 간다
+  return runSceneCapture(script, vid, force).catch((err) => {
+    console.warn('[shortform] scene_capture.py 실패 → 장면 사진으로', err);
+    return captureFromThumbs(vid);
+  });
+}
+
+function runSceneCapture(script: string, vid: string, force: boolean): Promise<CapturedScene[]> {
   return new Promise((resolve, reject) => {
     const args = [script, vid];
     if (force) args.push('--force');

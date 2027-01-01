@@ -148,3 +148,10 @@ describe('템플릿 문구 → 상품 문구', () => {
     assert.equal(brief, '상품명: 참외\n카테고리: 기타\n업체명: 윙스팜\n요약: 참외 — 생과\n핵심 장점: 당도 선별');
   });
 });
+
+it('손님에게 하는 부탁은 채울 문구가 아니다', () => {
+  assert.ok(!hasPlaceholder('받으실 주소는 동·호수까지 정확히 적어 주세요.'));
+  assert.ok(!hasPlaceholder('주문 시 배송 메모에 요청 사항을 적어 주세요'));
+  assert.ok(hasPlaceholder('이 상품을 만들게 된 이유를 적어 주세요.'));
+  assert.ok(hasPlaceholder('[출고 기준과 배송 기간을 적어 주세요]'), '괄호 자리표시는 주소 얘기가 있어도 채울 문구');
+});

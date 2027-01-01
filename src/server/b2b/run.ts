@@ -5,12 +5,12 @@
  */
 import { createHash } from 'node:crypto';
 import { kstNow, type TrackingRow } from '../../lib/autoOrder.ts';
-import { aliasOf, optionFor, turnupOrders, type TurnupMapping, type TurnupOption, type TurnupOrder } from '../../lib/turnup.ts';
+import { aliasOf, optionFor, TURNUP_URL, turnupOrders, type TurnupMapping, type TurnupOption, type TurnupOrder } from '../../lib/turnup.ts';
 import { getWingSheets, wingConfigured } from '../../lib/server/coupangWing.ts';
 import { env, memberKey } from '@/server/member/context';
 import { applyTrackings, autoStatus, flagJob, markB2b, note, saveSettings } from '../autoOrder/run.ts';
 
-export const TURNUP_URL = (process.env.TURNUP_URL || 'https://wingsfarm-b2b.vercel.app').replace(/\/$/, '');
+export { TURNUP_URL };
 
 const login = () => env('TURNUP_LOGIN')?.trim() ?? '';
 export const turnupConfigured = () => Boolean(login() && env('TURNUP_PASSWORD')?.trim());

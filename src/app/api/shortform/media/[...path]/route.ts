@@ -1,6 +1,7 @@
 import { withMember } from '@/server/member/request';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { readStoredFrame } from '@/server/shortform/sceneCapture';
 import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
 import { membersOn, shortformProductsDir } from '@/server/member/context';
@@ -28,6 +29,9 @@ export const GET = withMember(async (req: Request, ctx: RouteContext<'/api/short
 
   const file = resolveSafe(base, rest);
   if (!file || !existsSync(file) || !statSync(file).isFile()) {
+    // 배포 서버에서 분석한 장면 사진은 저장소에 있다
+    const stored = kind === 'frames' && file && rest.every((p) => /^[\w.-]+$/.test(p)) ? await readStoredFrame(rest.join('/')).catch(() => null) : null;
+    if (stored) return new NextResponse(new Uint8Array(stored), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' } });
     return NextResponse.json({ error: 'not found' }, { status: 404 });
   }
   if (kind === 'products' && !PHOTO.has(path.extname(file).toLowerCase())) {
